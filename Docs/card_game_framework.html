@@ -1,0 +1,501 @@
+
+<style>
+  :root { --tab-h: 40px; }
+  .tabs { display:flex; gap:4px; margin-bottom:16px; }
+  .tab-btn { padding:8px 18px; font-size:13px; font-weight:500; border:0.5px solid var(--color-border-secondary); border-radius:var(--border-radius-md); background:transparent; color:var(--color-text-secondary); cursor:pointer; transition:all .15s; }
+  .tab-btn.active { background:var(--color-background-secondary); color:var(--color-text-primary); border-color:var(--color-border-primary); }
+  .tab-panel { display:none; } .tab-panel.active { display:block; }
+
+  /* Tree */
+  .tree { font-size:13px; line-height:1.8; font-family:var(--font-mono); }
+  .tree-node { cursor:pointer; }
+  .tree-node .label { display:inline-flex; align-items:center; gap:6px; padding:2px 6px; border-radius:4px; transition:background .1s; }
+  .tree-node .label:hover { background:var(--color-background-secondary); }
+  .tree-node .label .icon { font-size:10px; width:12px; display:inline-block; color:var(--color-text-tertiary); transition:transform .15s; }
+  .tree-node .label .icon.open { transform:rotate(90deg); }
+  .tree-children { padding-left:20px; border-left:1px dashed var(--color-border-tertiary); margin-left:6px; overflow:hidden; max-height:3000px; transition:max-height .3s; }
+  .tree-children.collapsed { max-height:0; }
+  .tag { font-size:10px; padding:1px 6px; border-radius:10px; font-family:var(--font-sans); font-weight:500; margin-left:4px; }
+  .tag-core { background:var(--color-background-info); color:var(--color-text-info); }
+  .tag-data { background:var(--color-background-success); color:var(--color-text-success); }
+  .tag-logic { background:var(--color-background-warning); color:var(--color-text-warning); }
+  .tag-ui { background:#EEEDFE; color:#534AB7; }
+  .tag-ai { background:#FBEAF0; color:#993556; }
+  .tag-mgr { background:#E6F1FB; color:#185FA5; }
+  .detail-box { margin-top:8px; padding:10px 14px; background:var(--color-background-secondary); border-radius:var(--border-radius-md); border:0.5px solid var(--color-border-tertiary); font-size:12px; color:var(--color-text-secondary); font-family:var(--font-sans); line-height:1.7; display:none; }
+  .detail-box.show { display:block; }
+  .fname { color:var(--color-text-primary); font-family:var(--font-mono); font-size:12px; }
+
+  /* Manager cards */
+  .mgr-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-bottom:18px; }
+  .mgr-card { background:var(--color-background-secondary); border:0.5px solid var(--color-border-tertiary); border-radius:var(--border-radius-lg); padding:12px 14px; }
+  .mgr-name { font-size:13px; font-weight:500; font-family:var(--font-mono); color:var(--color-text-primary); margin-bottom:4px; }
+  .mgr-role { font-size:11px; color:var(--color-text-secondary); line-height:1.6; }
+  .mgr-badge { display:inline-block; font-size:10px; padding:1px 7px; border-radius:10px; margin-bottom:6px; background:#E6F1FB; color:#185FA5; font-weight:500; }
+
+  /* Flow stepper */
+  .flow-steps { display:flex; flex-direction:column; gap:0; }
+  .flow-step { display:flex; gap:0; cursor:pointer; }
+  .flow-left { display:flex; flex-direction:column; align-items:center; width:36px; flex-shrink:0; }
+  .flow-dot { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:500; flex-shrink:0; transition:all .2s; border:0.5px solid transparent; }
+  .flow-line { width:1px; flex:1; min-height:8px; background:var(--color-border-secondary); }
+  .flow-content { flex:1; padding:0 0 18px 12px; }
+  .flow-header { display:flex; align-items:center; gap:8px; margin-bottom:0; }
+  .flow-title { font-size:13px; font-weight:500; color:var(--color-text-primary); }
+  .flow-layer { font-size:10px; padding:1px 7px; border-radius:10px; font-weight:500; }
+  .flow-body { margin-top:8px; padding:10px 12px; background:var(--color-background-secondary); border-radius:var(--border-radius-md); border:0.5px solid var(--color-border-tertiary); font-size:12px; color:var(--color-text-secondary); line-height:1.7; display:none; }
+  .flow-body.open { display:block; }
+  .flow-call { font-family:var(--font-mono); font-size:11px; color:var(--color-text-info); background:var(--color-background-info); padding:2px 7px; border-radius:4px; margin:4px 0; display:inline-block; }
+  .flow-arrow { font-family:var(--font-mono); font-size:11px; color:var(--color-text-tertiary); margin:2px 4px; }
+
+  /* Timeline */
+  .phase { margin-bottom:14px; border:0.5px solid var(--color-border-tertiary); border-radius:var(--border-radius-lg); overflow:hidden; }
+  .phase-header { display:flex; align-items:center; gap:10px; padding:10px 14px; cursor:pointer; background:var(--color-background-secondary); }
+  .phase-badge { font-size:11px; font-weight:500; padding:2px 10px; border-radius:10px; }
+  .phase-title { font-size:14px; font-weight:500; flex:1; }
+  .phase-dur { font-size:12px; color:var(--color-text-secondary); }
+  .phase-body { padding:12px 14px; border-top:0.5px solid var(--color-border-tertiary); display:none; }
+  .phase-body.open { display:block; }
+  .week-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .week-label { font-size:11px; color:var(--color-text-secondary); width:48px; flex-shrink:0; }
+  .bar-wrap { flex:1; background:var(--color-background-secondary); border-radius:4px; overflow:hidden; height:20px; }
+  .bar { height:100%; border-radius:4px; display:flex; align-items:center; padding:0 8px; font-size:10px; font-weight:500; transition:width .5s ease; }
+  .task-list { margin-top:10px; }
+  .task { display:flex; gap:6px; font-size:12px; line-height:1.6; color:var(--color-text-secondary); }
+  .task::before { content:"•"; color:var(--color-text-tertiary); flex-shrink:0; }
+  .task b { color:var(--color-text-primary); font-weight:500; }
+  .total-bar { margin-top:14px; padding:12px 14px; background:var(--color-background-secondary); border-radius:var(--border-radius-md); display:flex; justify-content:space-between; align-items:center; }
+  .legend { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+  .legend-item { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--color-text-secondary); }
+  .legend-dot { width:10px; height:10px; border-radius:2px; }
+
+  /* Action system section */
+  .section-label { font-size:11px; font-weight:500; color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:.06em; margin:16px 0 8px; }
+  .info-row { display:flex; gap:8px; align-items:flex-start; margin-bottom:8px; font-size:12px; color:var(--color-text-secondary); line-height:1.6; }
+  .info-row .dot { width:5px; height:5px; border-radius:50%; background:var(--color-text-tertiary); flex-shrink:0; margin-top:5px; }
+  .info-row b { color:var(--color-text-primary); font-weight:500; }
+</style>
+
+<h2 class="sr-only">Unity TCG 卡牌游戏 — 最小可行架构重设计 v2</h2>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('tree',this)">① 模块架构</button>
+  <button class="tab-btn" onclick="switchTab('flow',this)">② 核心流程</button>
+  <button class="tab-btn" onclick="switchTab('time',this)">③ 实现时间线</button>
+</div>
+
+<!-- ═══════════════ TAB 1: ARCH TREE ═══════════════ -->
+<div id="tab-tree" class="tab-panel active">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
+    <span style="font-size:11px;color:var(--color-text-secondary);">最小可行架构 · 点击目录展开，点击文件名查看说明</span>
+    <span style="font-size:10px;padding:1px 8px;border-radius:10px;background:var(--color-background-success);color:var(--color-text-success);">删减 40% 模块</span>
+  </div>
+
+  <div class="section-label">Manager 体系（4 个）</div>
+  <div class="mgr-grid" id="mgr-grid"></div>
+
+  <div class="section-label">目录结构</div>
+  <div class="tree" id="tree-root"></div>
+</div>
+
+<!-- ═══════════════ TAB 2: CORE FLOW ═══════════════ -->
+<div id="tab-flow" class="tab-panel">
+  <div style="margin-bottom:14px;">
+    <div style="font-size:13px;font-weight:500;color:var(--color-text-primary);margin-bottom:4px;">从「打出一张卡牌」到「效果结算完成」</div>
+    <div style="font-size:12px;color:var(--color-text-secondary);">点击每一步展开调用链详情</div>
+  </div>
+  <div class="flow-steps" id="flow-root"></div>
+</div>
+
+<!-- ═══════════════ TAB 3: TIMELINE ═══════════════ -->
+<div id="tab-time" class="tab-panel">
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#7F77DD"></div>基础架构</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#1D9E75"></div>游戏逻辑</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#EF9F27"></div>AI/联机</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>联机网络</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#D85A30"></div>拓展</div>
+  </div>
+  <div id="timeline-root"></div>
+  <div class="total-bar">
+    <span style="font-size:13px;font-weight:500;">全程估算</span>
+    <span style="font-size:13px;color:var(--color-text-secondary);">约 <b style="color:var(--color-text-primary);">20 周</b>（每天 1~2 小时，总计约 <b style="color:var(--color-text-primary);">180+ 小时</b>）</span>
+  </div>
+</div>
+
+<script>
+/* ─── MANAGER DATA ─── */
+const MANAGERS = [
+  { name:'GameManager.cs', badge:'单例入口', role:'游戏生命周期总控，持有其他 Manager 引用，协调初始化顺序。是唯一的 "Manager of Managers"，替代原 MasterManager + ServiceLocator 两层。' },
+  { name:'BattleManager.cs', badge:'战斗核心', role:'维护 GameState 状态机（准备/我方回合/对手回合/结束），协调 TurnSystem / ManaSystem / HandSystem / BoardSystem 的调用时序。' },
+  { name:'UIManager.cs', badge:'界面调度', role:'管理所有 View 的显隐与切换（战斗/卡组构建/大厅），订阅 EventBus 更新 HUD 数字动画。视图本身的逻辑仍在各 View 内。' },
+  { name:'AudioManager.cs', badge:'音效调度', role:'持有对象池管理 AudioSource，订阅 EventBus 的 OnActionExecuted 等事件，按效果类型播放对应 SFX/BGM。' },
+];
+
+/* ─── TREE DATA ─── */
+const TREE_DATA = [
+  { id:'core', name:'_Core', tag:'core', label:'基础设施（精简为 2 个）', children:[
+    { id:'eb', name:'EventBus.cs', file:true, desc:'全局事件总线，基于泛型 Action<T>。所有系统间通信均通过此处解耦。核心事件：OnCardPlayed / OnActionExecuted / OnTurnEnd / OnUnitDied。' },
+    { id:'op', name:'ObjectPool.cs', file:true, desc:'泛型对象池。卡牌 View 预制件、VFX 粒子、浮动数字文本均通过此池分配，避免运行时 GC Alloc。替代原来分散的 ParticlePool + VFXManager 两层。' },
+  ]},
+  { id:'data', name:'_Data', tag:'data', label:'数据驱动层', children:[
+    { id:'cso', name:'CardDataSO.cs', file:true, desc:'卡牌 ScriptableObject：ID / 名称 / 费用 / 攻击 / 生命 / ActionList（EffectType + 参数列表）/ 关键字 Flags / 美术引用。运行时只读。' },
+    { id:'db', name:'CardDatabase.cs', file:true, desc:'全局卡牌注册表 Dictionary<int, CardDataSO>，在 GameManager.Awake 中从 Resources 加载所有 SO 并注册，支持按 ID / 费用 / Tag 查询。' },
+    { id:'gcon', name:'GameConfigSO.cs', file:true, desc:'全局数值配置：初始手牌数 / 最大法力 / 每回合抽牌数 / 随从场上限 / AI 思考延迟等，修改无需重新编译。' },
+  ]},
+  { id:'mgr', name:'_Manager', tag:'mgr', label:'Manager 体系（4 个）', children:[
+    { id:'gm', name:'GameManager.cs', file:true, desc:'单例入口，持有 BattleManager / UIManager / AudioManager 引用，控制初始化顺序与场景加载。替代原 MasterManager + ServiceLocator 两层。' },
+    { id:'bm', name:'BattleManager.cs', file:true, desc:'战斗总控：维护 GameState FSM，暴露 TryPlayCard / TryAttack 两个核心 API，内部协调 TurnSystem / ManaSystem / HandSystem / ActionQueue。' },
+    { id:'uim', name:'UIManager.cs', file:true, desc:'界面调度，管理 BattleScene / DeckBuilder / LobbyUI 的显隐，订阅 EventBus 驱动 HUD 数字滚动动画。' },
+    { id:'am', name:'AudioManager.cs', file:true, desc:'音频调度，用对象池复用 AudioSource，订阅 OnActionExecuted 等事件，按 ActionType 播放对应 SFX，独立管理 BGM 淡入淡出。' },
+  ]},
+  { id:'logic', name:'_Gameplay', tag:'logic', label:'游戏逻辑层', children:[
+    { id:'ts', name:'TurnSystem.cs', file:true, desc:'回合引擎：PreTurn → Draw → Main → EndTurn 四态 FSM，处理回合开始触发器、抽牌、费用补充、超时自动结束。由 BattleManager 持有并调用。' },
+    { id:'ms', name:'ManaSystem.cs', file:true, desc:'法力值系统：当前 / 最大法力，每回合 Refill，暴露 CanAfford / Spend 接口，支持 Overload 关键字的锁定逻辑。' },
+    { id:'hs', name:'HandSystem.cs', file:true, desc:'手牌管理：Draw / Discard / Shuffle（Fisher-Yates），上限检测。不再区分 HandManager + DeckManager 两层，合并为一个职责清晰的系统。' },
+    { id:'bs', name:'BoardSystem.cs', file:true, desc:'战场管理：己方 / 敌方随从槽位分配，随从存活状态追踪，嘲讽目标过滤，攻击合法性判断。' },
+    { id:'act', name:'ActionSystem/', tag:'logic', label:'效果系统（重构）', children:[
+      { id:'actx', name:'ActionContext.cs', file:true, desc:'纯数据类（无逻辑）：携带一次 Action 执行所需的全部上下文——来源单位、目标单位、效果类型、数值参数、关键字 Flags。序列化友好，可用于网络传输与录像回放。' },
+      { id:'actb', name:'ActionBase.cs', file:true, desc:'Action 执行基类，只定义 Execute(ActionContext ctx) 接口。每种效果对应一个子类，职责单一。数据与逻辑分离：数据在 Context，逻辑在 Action 子类。' },
+      { id:'actq', name:'ActionQueue.cs', file:true, desc:'核心调度器：维护一个优先队列，按触发时机（OnPlay / OnDamaged / OnDeath / OnTurnEnd）分组入队，协程逐步 Execute，每步后检测死亡并插入 DeathAction，支持连锁结算。' },
+      { id:'da', name:'DamageAction.cs', file:true, desc:'伤害 Action：读取 Context 中的数值与关键字，处理圣盾 / 护甲 / 免疫分支，修改目标 HP，通过 EventBus 发布 OnDamageTaken 以供被动效果监听。' },
+      { id:'ha', name:'HealAction.cs', file:true, desc:'治疗 Action：上限为目标最大 HP，发布 OnHealed 事件，可触发「治疗时」类被动效果的连锁。' },
+      { id:'ba', name:'BuffAction.cs', file:true, desc:'增益 / 减益 Action：管理攻击力 / 生命力的临时 / 永久修改，支持持续回合数与叠加逻辑，到期时自动入队 RemoveBuffAction。' },
+      { id:'sa', name:'SummonAction.cs', file:true, desc:'召唤 Action：从 CardDatabase 查 CardDataSO，在 BoardSystem 分配槽位，实例化随从 View，随后将该随从的「战吼」EffectList 依次推入 ActionQueue。' },
+    ]},
+  ]},
+  { id:'ui', name:'_UI', tag:'ui', label:'界面层', children:[
+    { id:'cv', name:'CardView.cs', file:true, desc:'卡牌 View：监听对应 CardModel 的 EventBus 事件更新数值 / 高亮 / 禁用状态。动画通过 CardAnimator（DOTween）驱动，不持有任何逻辑。' },
+    { id:'cdh', name:'CardDragHandler.cs', file:true, desc:'拖拽控制器：IBeginDrag / IDrag / IEndDrag 实现，检测 DropZone 后调用 BattleManager.TryPlayCard，不合法则触发弹回动画。' },
+    { id:'hv', name:'HandView.cs', file:true, desc:'手牌区视图：扇形排列算法，动态调整间距 / 角度，订阅 HandSystem 的 OnDraw / OnDiscard 事件更新布局。' },
+    { id:'bv', name:'BoardView.cs', file:true, desc:'战场视图：管理随从槽位 GameObject，订阅 EventBus 显示攻击目标高亮，处理攻击冲刺动画。' },
+    { id:'hud', name:'BattleHUD.cs', file:true, desc:'战斗 HUD：血量 / 法力数字，订阅 EventBus 的 OnManaChanged / OnHeroHPChanged 事件，DOTween 数字滚动动画。' },
+  ]},
+  { id:'ai', name:'_AI', tag:'ai', label:'AI 系统（精简）', children:[
+    { id:'aic', name:'AIController.cs', file:true, desc:'AI 主控：每回合调用 BoardEvaluator 评估局面，按优先级决定出牌 / 攻击 / 结束回合，模拟 0.8s 思考延迟后调用 BattleManager 的公开 API，不绕过验证。' },
+    { id:'bev', name:'BoardEvaluator.cs', file:true, desc:'局面评估：计算 Σ(己方随从攻+血) − Σ(敌方随从攻+血) + 英雄血差×0.5，输出局面分指导 AI 决策。原两个 Evaluator 合并，避免过度拆分。' },
+  ]},
+];
+
+/* ─── FLOW DATA ─── */
+const FLOW_STEPS = [
+  {
+    id:'s1', num:'1', color:'#534AB7', bg:'#EEEDFE',
+    title:'玩家拖拽 → 释放卡牌',
+    layer:'输入层', layerColor:'#534AB7', layerBg:'#EEEDFE',
+    calls:['CardDragHandler.OnEndDrag()', '→ DropZone.Raycast() 检测落点'],
+    detail:`CardDragHandler 监听 Unity 的 IEndDragHandler 事件。松手时对战场区域做射线检测：<br>
+    · 落在「随从区」：普通随从召唤（无需选择目标）<br>
+    · 落在「敌方单位/英雄」：带目标卡牌，记录 targetId<br>
+    · 落在「无效区域」：触发弹回动画，流程终止<br>
+    检测通过后，将 <span style="font-family:var(--font-mono);font-size:11px">(cardId, targetId)</span> 传递给 BattleManager。`,
+  },
+  {
+    id:'s2', num:'2', color:'#185FA5', bg:'#E6F1FB',
+    title:'合法性验证',
+    layer:'验证层', layerColor:'#185FA5', layerBg:'#E6F1FB',
+    calls:['BattleManager.TryPlayCard(cardId, targetId)', '→ ManaSystem.CanAfford(cost)', '→ BoardSystem.HasSlot()', '→ CardData.RequiresTarget 校验'],
+    detail:`BattleManager 是唯一入口，AI 和网络指令同样经过此处，保证规则一致性：<br>
+    · 检查当前是否处于 MyTurn 状态<br>
+    · <span style="font-family:var(--font-mono);font-size:11px">ManaSystem.CanAfford(card.cost)</span> 法力是否充足<br>
+    · <span style="font-family:var(--font-mono);font-size:11px">BoardSystem.HasSlot()</span> 随从场是否已满（仅随从牌）<br>
+    · 若带目标，检查 targetId 对应单位是否合法（嘲讽过滤）<br>
+    任一条件不满足 → 返回失败，UIManager 弹出 Toast 提示。`,
+  },
+  {
+    id:'s3', num:'3', color:'#0F6E56', bg:'#E1F5EE',
+    title:'消费资源 + 移除手牌',
+    layer:'状态变更', layerColor:'#0F6E56', layerBg:'#E1F5EE',
+    calls:['ManaSystem.Spend(cost)', 'HandSystem.Remove(cardId)', 'EventBus.Publish(OnCardPlayed)'],
+    detail:`验证通过后，立即执行不可撤销的资源消费：<br>
+    · <span style="font-family:var(--font-mono);font-size:11px">ManaSystem.Spend(card.cost)</span> 扣除法力，触发 OnManaChanged 更新 HUD<br>
+    · <span style="font-family:var(--font-mono);font-size:11px">HandSystem.Remove(cardId)</span> 从手牌列表移除，触发 OnDiscard 更新手牌 View 布局<br>
+    · <span style="font-family:var(--font-mono);font-size:11px">EventBus.Publish(OnCardPlayed, cardId)</span> 广播出牌事件，供被动效果（如「每当你打出一张牌」类效果）监听响应`,
+  },
+  {
+    id:'s4', num:'4', color:'#854F0B', bg:'#FAEEDA',
+    title:'构建 ActionContext 列表',
+    layer:'Action 构建', layerColor:'#854F0B', layerBg:'#FAEEDA',
+    calls:['CardDataSO.ActionList → foreach EffectDef', '→ new ActionContext { type, source, target, value, keywords }'],
+    detail:`从 CardDataSO 读取该卡牌的 <span style="font-family:var(--font-mono);font-size:11px">ActionList</span>（纯数据，Designer 在 Inspector 填写）：<br>
+    每条 EffectDef 被转化为一个 <span style="font-family:var(--font-mono);font-size:11px">ActionContext</span> 对象：<br>
+    · <b>type</b>：ActionType 枚举（Damage / Heal / Buff / Summon …）<br>
+    · <b>source</b>：施法者 UnitModel<br>
+    · <b>target</b>：目标 UnitModel（或 ALL / RANDOM 标记）<br>
+    · <b>value</b>：数值参数（如伤害量 / Buff 幅度）<br>
+    · <b>keywords</b>：关键字 Flags（圣盾 / 嘲讽 / 冲锋 …）<br>
+    数据与执行逻辑完全解耦，Context 可序列化用于录像/网络同步。`,
+  },
+  {
+    id:'s5', num:'5', color:'#993556', bg:'#FBEAF0',
+    title:'入队 → ActionQueue 逐步执行',
+    layer:'ActionSystem 核心', layerColor:'#993556', layerBg:'#FBEAF0',
+    calls:['ActionQueue.EnqueueRange(contexts)', '→ Coroutine: while(queue.Count > 0)', '  → ActionBase.Execute(ctx)', '  → yield return 等待动画'],
+    detail:`<b>ActionQueue</b> 是整个效果结算的调度核心：<br>
+    · 将本次出牌产生的所有 ActionContext 按顺序入队<br>
+    · 协程逐步出队，从 <span style="font-family:var(--font-mono);font-size:11px">ActionFactory</span> 取对应子类（DamageAction / HealAction / …）<br>
+    · 调用 <span style="font-family:var(--font-mono);font-size:11px">action.Execute(ctx)</span> 执行逻辑（修改 Model 数据）<br>
+    · <span style="font-family:var(--font-mono);font-size:11px">yield return new WaitForSeconds(animDuration)</span> 等待 View 动画播完<br>
+    · 每次 Execute 后检查死亡（HP ≤ 0），若有则<b>立即插入 DeathAction</b>（优先级更高）<br>
+    · DeathAction 触发的连锁效果（亡语、战场变化）再次入队，形成完整的连锁结算`,
+  },
+  {
+    id:'s6', num:'6', color:'#185FA5', bg:'#E6F1FB',
+    title:'EventBus 广播 → 被动效果响应',
+    layer:'事件驱动', layerColor:'#185FA5', layerBg:'#E6F1FB',
+    calls:['EventBus.Publish(OnActionExecuted, ctx)', '→ 被动效果监听器: IActionListener.OnEvent(ctx)', '→ 符合条件者将新 ActionContext 插入 ActionQueue'],
+    detail:`每次 Execute 后，ActionQueue 通过 EventBus 广播 <span style="font-family:var(--font-mono);font-size:11px">OnActionExecuted</span>。<br>
+    所有关心该事件的单位（实现 <span style="font-family:var(--font-mono);font-size:11px">IActionListener</span>）收到通知，判断是否触发被动：<br>
+    · 「每受到伤害时获得+1攻击」→ 受到 DamageAction 后，将 BuffAction 插入队列<br>
+    · 「战场有单位死亡时摸一张牌」→ 收到 DeathAction 广播后，将 DrawAction 插入队列<br>
+    这是 ActionSystem 的核心设计：<b>谁关心、谁订阅、谁响应</b>，避免 EffectSystem 内部写死大量 if/else 分支。`,
+  },
+  {
+    id:'s7', num:'7', color:'#3B6D11', bg:'#EAF3DE',
+    title:'View / VFX / Audio 异步响应',
+    layer:'表现层', layerColor:'#3B6D11', layerBg:'#EAF3DE',
+    calls:['CardView.OnModelChanged() → DOTween 数字变化动画', 'ObjectPool → VFX 粒子播放', 'AudioManager.OnActionExecuted() → SFX'],
+    detail:`表现层完全订阅 EventBus，与逻辑层零耦合：<br>
+    · <b>CardView / BattleHUD</b>：监听 OnHeroHPChanged / OnManaChanged，DOTween 数字滚动<br>
+    · <b>BoardView</b>：监听 OnUnitSummoned / OnUnitDied，播放出场 / 死亡动画<br>
+    · <b>ObjectPool（VFX）</b>：监听 OnActionExecuted，按 ActionType 取出对应粒子特效<br>
+    · <b>AudioManager</b>：同样监听 OnActionExecuted，匹配 ActionType → SFX Clip<br>
+    表现层可以完全独立于逻辑测试，也可以轻松替换（2D↔3D 切换只需换 View 实现）。`,
+  },
+  {
+    id:'s8', num:'8', color:'#444441', bg:'#F1EFE8',
+    title:'结算完成 → 检查游戏结束',
+    layer:'结算', layerColor:'#444441', layerBg:'#F1EFE8',
+    calls:['ActionQueue 清空 → BattleManager.OnQueueDone()', '→ CheckWinCondition()', '→ 若未结束: 等待下一步玩家操作'],
+    detail:`ActionQueue 协程执行完毕（队列清空）后，回调 BattleManager：<br>
+    · <span style="font-family:var(--font-mono);font-size:11px">CheckWinCondition()</span>：检查双方英雄 HP，若 ≤ 0 则广播 OnGameEnd，UIManager 显示胜负界面<br>
+    · 未结束则解锁玩家输入（恢复拖拽 / 攻击交互），等待下一步操作<br>
+    · 若是 AI 回合，BattleManager 通知 AIController 继续决策<br>
+    至此，一次完整的「出牌 → 效果结算」流程结束。`,
+  },
+];
+
+/* ─── TIMELINE ─── */
+const PHASES = [
+  { phase:1, title:'基础架构 + 卡牌 UI 交互', dur:'4周', color:'#7F77DD', bgColor:'#EEEDFE', textColor:'#534AB7',
+    weeks:[
+      { label:'W1', tasks:'GameManager + EventBus + ObjectPool + CardDataSO/Database', pct:25 },
+      { label:'W2', tasks:'CardView + CardDragHandler + HandView 扇形排列', pct:25 },
+      { label:'W3', tasks:'CardAnimator(DOTween) + CardHoverEffect + 抽牌/洗牌', pct:25 },
+      { label:'W4', tasks:'BoardView 槽位系统 + 拖拽放置检测 + 基础 UI 联调', pct:25 },
+    ],
+    details:[
+      { name:'GameManager.cs', desc:'单例，Awake 加载 CardDatabase，依序初始化 BattleManager / UIManager / AudioManager' },
+      { name:'CardDragHandler.cs', desc:'IBeginDrag/IDrag/IEndDrag，射线检测 DropZone，不合法时调用 DOTween 弹回' },
+      { name:'ObjectPool.cs', desc:'预热阶段 Instantiate N 个 CardView，Play/Return 接口，内部 Queue<T>' },
+    ]
+  },
+  { phase:2, title:'ActionSystem + 数据驱动', dur:'4周', color:'#1D9E75', bgColor:'#E1F5EE', textColor:'#0F6E56',
+    weeks:[
+      { label:'W5', tasks:'CardDataSO ActionList 设计 + ActionContext 数据结构', pct:25 },
+      { label:'W6', tasks:'ActionBase / ActionQueue + DamageAction + HealAction', pct:25 },
+      { label:'W7', tasks:'BuffAction + SummonAction + 关键字 Flags（嘲讽/冲锋/圣盾）', pct:25 },
+      { label:'W8', tasks:'ManaSystem + TurnSystem + BattleManager FSM 基础联调', pct:25 },
+    ],
+    details:[
+      { name:'ActionQueue.cs', desc:'协程优先队列，按触发时机分组，每步 Execute 后插入死亡检测，支持连锁入队' },
+      { name:'ActionContext.cs', desc:'纯数据：type / source / target / value / keywords，可序列化，网络/录像友好' },
+      { name:'BattleManager.cs', desc:'TryPlayCard / TryAttack 两个公开入口，内部校验后调用 ActionQueue，AI 和网络复用同一套' },
+    ]
+  },
+  { phase:3, title:'MVC 整合 + 完整链路打通', dur:'3周', color:'#1D9E75', bgColor:'#E1F5EE', textColor:'#0F6E56',
+    weeks:[
+      { label:'W9', tasks:'CardView ↔ EventBus 数据绑定，BattleHUD 血量/法力 UI', pct:33 },
+      { label:'W10', tasks:'完整链路：拖拽 → BattleManager → ActionQueue → View 动画', pct:33 },
+      { label:'W11', tasks:'AudioManager 接入 + ObjectPool VFX + Toast 提示 + 整体收尾', pct:34 },
+    ],
+    details:[
+      { name:'UIManager.cs', desc:'管理 BattleScene / DeckBuilder 显隐，订阅 EventBus 更新 HUD' },
+      { name:'AudioManager.cs', desc:'对象池复用 AudioSource，订阅 OnActionExecuted 按 ActionType 播放 SFX' },
+      { name:'BattleHUD.cs', desc:'订阅 OnManaChanged / OnHeroHPChanged，DOTween 数字滚动动画' },
+    ]
+  },
+  { phase:4, title:'AI 人机对战', dur:'3周', color:'#EF9F27', bgColor:'#FAEEDA', textColor:'#854F0B',
+    weeks:[
+      { label:'W12', tasks:'AIController 骨架 + BoardEvaluator 评分函数', pct:33 },
+      { label:'W13', tasks:'完整 AI 决策：出牌 / 攻击 / 结束回合，复用 BattleManager API', pct:33 },
+      { label:'W14', tasks:'难度调节（评估权重）+ AI 动画延迟模拟 + 边界 case 修复', pct:34 },
+    ],
+    details:[
+      { name:'AIController.cs', desc:'调用 BoardEvaluator 打分，yield WaitForSeconds(0.8f) 模拟思考，调用 BattleManager.TryPlayCard' },
+      { name:'BoardEvaluator.cs', desc:'合并原 CardEvaluator，局面分 = Σ(攻+血) 差 + 英雄血差×0.5，轻量且够用' },
+    ]
+  },
+  { phase:5, title:'卡组构建系统', dur:'3周', color:'#7F77DD', bgColor:'#EEEDFE', textColor:'#534AB7',
+    weeks:[
+      { label:'W15', tasks:'DeckBuilderManager + CollectionManager + 本地存档 (JSON)', pct:33 },
+      { label:'W16', tasks:'DeckBuilderUI：虚拟化列表 / 搜索 / 费用曲线预览', pct:33 },
+      { label:'W17', tasks:'套牌合法性验证（≤30张/同名≤2张）+ 导入导出', pct:34 },
+    ],
+    details:[
+      { name:'DeckBuilderUI.cs', desc:'虚拟化列表支持 500+ 卡牌流畅滚动，筛选栏实时过滤 CardDatabase' },
+      { name:'DeckBuilderManager.cs', desc:'规则约束 + 费用曲线柱状图实时更新，存档为本地 JSON' },
+    ]
+  },
+  { phase:6, title:'网络联机（Mirror + TCP）', dur:'4周', color:'#378ADD', bgColor:'#E6F1FB', textColor:'#185FA5',
+    weeks:[
+      { label:'W18', tasks:'Mirror 集成 + NetworkGameManager + 房间创建/加入', pct:25 },
+      { label:'W19', tasks:'NetworkPlayer [SyncVar] + GameStateSyncer 权威服务端', pct:25 },
+      { label:'W20', tasks:'ActionContext 网络序列化 + 完整联机对战同步', pct:25 },
+      { label:'W21', tasks:'TelepathyTransport 局域网测试 + 断线重连', pct:25 },
+    ],
+    details:[
+      { name:'GameStateSyncer.cs', desc:'服务端持有真实 GameState，客户端发 [Command] 请求，[ClientRpc] 广播 ActionContext 列表' },
+      { name:'ActionContext', desc:'ActionContext 天然可序列化，直接作为 Mirror 同步的数据包，无需额外 DTO 层' },
+    ]
+  },
+  { phase:7, title:'拓展：Rogue 模式', dur:'2周', color:'#D85A30', bgColor:'#FAECE7', textColor:'#993C1D',
+    weeks:[
+      { label:'W22', tasks:'RouteManager 节点地图 + 分支随机生成', pct:50 },
+      { label:'W23', tasks:'RewardSystem 卡牌选择 + 整体收尾 + 性能优化', pct:50 },
+    ],
+    details:[
+      { name:'RouteManager.cs', desc:'节点类型权重配置，当前进度存档，与 BattleManager / DeckBuilderManager 联动' },
+      { name:'RewardSystem.cs', desc:'战斗后展示 3 张随机卡供选，加入当次 Run 的临时套牌，结束后清空' },
+    ]
+  },
+];
+
+/* ─── TAG HELPER ─── */
+function tagHtml(tag) {
+  const map = { core:'tag-core', data:'tag-data', logic:'tag-logic', ui:'tag-ui', ai:'tag-ai', mgr:'tag-mgr' };
+  const labels = { core:'核心', data:'数据', logic:'逻辑', ui:'UI', ai:'AI', mgr:'Manager' };
+  if(!tag) return '';
+  return `<span class="tag ${map[tag]||'tag-core'}">${labels[tag]||tag}</span>`;
+}
+
+/* ─── BUILD MANAGER CARDS ─── */
+function buildManagers(data, container) {
+  data.forEach(m => {
+    const el = document.createElement('div');
+    el.className = 'mgr-card';
+    el.innerHTML = `<div class="mgr-badge">${m.badge}</div><div class="mgr-name">${m.name}</div><div class="mgr-role">${m.role}</div>`;
+    container.appendChild(el);
+  });
+}
+
+/* ─── BUILD TREE ─── */
+function buildTree(nodes, container, depth=0) {
+  nodes.forEach(node => {
+    const div = document.createElement('div');
+    div.className = 'tree-node';
+    if(node.file) {
+      div.innerHTML = `<div class="label" onclick="toggleDetail('d${node.id}')">
+        <span style="color:var(--color-text-tertiary);font-size:11px">📄</span>
+        <span class="fname">${node.name}</span>
+      </div>
+      <div class="detail-box" id="d${node.id}">
+        <div style="font-weight:500;color:var(--color-text-primary);margin-bottom:4px;font-family:var(--font-mono)">${node.name}</div>
+        <div>${node.desc}</div>
+      </div>`;
+    } else {
+      const hasChildren = node.children && node.children.length > 0;
+      div.innerHTML = `<div class="label" onclick="toggleDir('c${node.id}','i${node.id}')">
+        ${hasChildren ? `<span class="icon open" id="i${node.id}">▶</span>` : ''}
+        <span style="font-weight:500;color:var(--color-text-primary)">${node.name}/</span>
+        ${tagHtml(node.tag)}
+        <span style="font-size:11px;color:var(--color-text-tertiary)">${node.label||''}</span>
+      </div>
+      <div class="tree-children" id="c${node.id}"></div>`;
+      setTimeout(() => {
+        if(hasChildren) buildTree(node.children, div.querySelector('#c'+node.id), depth+1);
+      }, 0);
+    }
+    container.appendChild(div);
+  });
+}
+
+/* ─── BUILD FLOW ─── */
+function buildFlow(steps, container) {
+  steps.forEach((step, idx) => {
+    const isLast = idx === steps.length - 1;
+    const div = document.createElement('div');
+    div.className = 'flow-step';
+    div.innerHTML = `
+      <div class="flow-left">
+        <div class="flow-dot" style="background:${step.bg};color:${step.color};border-color:${step.color}">${step.num}</div>
+        ${!isLast ? '<div class="flow-line"></div>' : ''}
+      </div>
+      <div class="flow-content">
+        <div class="flow-header" onclick="toggleFlow('fb${step.id}')" style="cursor:pointer">
+          <span class="flow-layer" style="background:${step.layerBg};color:${step.layerColor}">${step.layer}</span>
+          <span class="flow-title">${step.title}</span>
+        </div>
+        <div class="flow-body" id="fb${step.id}">
+          <div style="margin-bottom:8px">${step.calls.map((c,i) => `<span class="flow-call">${c}</span>${i<step.calls.length-1?'':''}` ).join('')}</div>
+          <div style="border-top:0.5px solid var(--color-border-tertiary);padding-top:8px">${step.detail}</div>
+        </div>
+      </div>`;
+    container.appendChild(div);
+  });
+}
+
+/* ─── BUILD TIMELINE ─── */
+function buildTimeline(phases, container) {
+  phases.forEach(p => {
+    const ph = document.createElement('div');
+    ph.className = 'phase';
+    const bodyId = 'pb'+p.phase;
+    ph.innerHTML = `<div class="phase-header" onclick="togglePhase('${bodyId}')">
+      <span class="phase-badge" style="background:${p.bgColor};color:${p.textColor}">阶段${p.phase}</span>
+      <span class="phase-title">${p.title}</span>
+      <span class="phase-dur">${p.dur}</span>
+      <span style="font-size:11px;color:var(--color-text-tertiary)">▼</span>
+    </div>
+    <div class="phase-body" id="${bodyId}">
+      ${p.weeks.map(w => `
+        <div class="week-row">
+          <span class="week-label">${w.label}</span>
+          <div class="bar-wrap">
+            <div class="bar" style="width:${w.pct}%;background:${p.color};color:#fff">${w.tasks}</div>
+          </div>
+        </div>`).join('')}
+      <div class="task-list" style="margin-top:12px;border-top:0.5px solid var(--color-border-tertiary);padding-top:10px">
+        <div style="font-size:11px;font-weight:500;color:var(--color-text-secondary);margin-bottom:6px">关键实现要点</div>
+        ${p.details.map(d => `<div class="task"><b>${d.name}</b>　${d.desc}</div>`).join('')}
+      </div>
+    </div>`;
+    container.appendChild(ph);
+  });
+}
+
+/* ─── TOGGLES ─── */
+function toggleDir(cid, iid) {
+  const c = document.getElementById(cid), i = document.getElementById(iid);
+  if(c) c.classList.toggle('collapsed');
+  if(i) i.classList.toggle('open');
+}
+function toggleDetail(did) {
+  const d = document.getElementById(did);
+  if(d) d.classList.toggle('show');
+}
+function toggleFlow(fid) {
+  const f = document.getElementById(fid);
+  if(f) f.classList.toggle('open');
+}
+function togglePhase(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if(btn) btn.classList.add('active');
+}
+
+/* ─── INIT ─── */
+buildManagers(MANAGERS, document.getElementById('mgr-grid'));
+buildTree(TREE_DATA, document.getElementById('tree-root'));
+buildFlow(FLOW_STEPS, document.getElementById('flow-root'));
+buildTimeline(PHASES, document.getElementById('timeline-root'));
+
+setTimeout(() => {
+  const f = document.getElementById('pb1'); if(f) f.classList.add('open');
+  document.getElementById('fb' + FLOW_STEPS[0].id)?.classList.add('open');
+}, 100);
+</script>

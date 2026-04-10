@@ -1,0 +1,94 @@
+############################
+# Unity
+############################
+
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+UserSettings/
+
+# MemoryCaptures can get excessive in size
+MemoryCaptures/
+
+# Asset meta data (keep meta files, ignore others)
+!/[Aa]ssets/**/*.meta
+!/[Pp]ackages/**/*.meta
+
+# Auto-generated JetBrains Rider plugin
+Assets/Plugins/Editor/JetBrains*
+
+############################
+# Rider / JetBrains
+############################
+
+.idea/
+*.sln.iml
+
+############################
+# Visual Studio / C#
+############################
+
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+############################
+# macOS
+############################
+
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Icon must end with two \r
+Icon
+
+# Thumbnails
+._*
+
+# Files that might appear in the root of a volume
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+
+############################
+# Unity Cache / Addressables
+############################
+
+/[Aa]ssets/AddressableAssetsData/*/*.bin*
+/[Aa]ssets/AddressableAssetsData/*/*.json
+/[Aa]ssets/StreamingAssets/aa.meta
+/[Aa]ssets/StreamingAssets/aa/*
+
+############################
+# Custom: Ignore Resources folder (IMPORTANT)
+############################
+
+/Assets/Resources/
+/Assets/Resources.meta
+
+############################
+# Others
+############################
+
+*.log
+*.bak
+*.swp
+*.orig
