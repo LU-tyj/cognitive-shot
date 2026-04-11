@@ -16,11 +16,6 @@ public class HandView : MonoBehaviour
 
     public IEnumerator AddCard(CardView cardView)
     {
-        Spline spline = splineContainer.Spline;
-        cardView.transform.position = splineContainer.transform.TransformPoint(
-            spline.EvaluatePosition(0.5f)
-        );
-
         cards.Add(cardView);
         yield return UpdateCardPositions(cardUpdateDelay);
     }
@@ -38,6 +33,8 @@ public class HandView : MonoBehaviour
             Vector3 splinePos = splineContainer.transform.TransformPoint(
                 spline.EvaluatePosition(pos)
             );
+            
+            
             Vector3 forward = spline.EvaluateTangent(pos);
             Vector3 up = spline.EvaluateUpVector(pos);
             Quaternion rotation = Quaternion.LookRotation(
@@ -46,8 +43,12 @@ public class HandView : MonoBehaviour
 
             cards[i].transform.DOMove(splinePos, cardMovementSpeed);
             cards[i].transform.DORotateQuaternion(rotation, cardRotationSpeed);
+
+            cards[i].SetOrderInLayer(i); // 更新卡牌渲染顺序
+            cards[i].SetOriginalPosition(splinePos); // 更新卡牌位置
         }
 
         yield return new WaitForSeconds(duration);
     }
 }
+

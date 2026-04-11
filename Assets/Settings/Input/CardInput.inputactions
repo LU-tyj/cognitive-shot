@@ -1,0 +1,35 @@
+{
+    "version": 1,
+    "name": "CardInput",
+    "maps": [
+        {
+            "name": "Gameplay",
+            "id": "5cbb8508-a444-41dc-9092-dc617361e4f6",
+            "actions": [
+                {
+                    "name": "Click",
+                    "type": "Button",
+                    "id": "67582005-3291-4ab2-a364-e447bb7adf5e",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "6927369a-c06f-4d22-9c16-30f7e336e3cc",
+                    "path": "<Mouse>/press",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Click",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}
