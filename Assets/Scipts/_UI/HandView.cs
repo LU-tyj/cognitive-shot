@@ -1,54 +1,57 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Splines;
-using DG.Tweening;
 
-public class HandView : MonoBehaviour
+namespace UI
 {
-    [SerializeField] private SplineContainer splineContainer;
-    [SerializeField] private float cardSpacing = 0.1f;
-    [SerializeField] private float cardMovementSpeed = 0.1f;
-    [SerializeField] private float cardRotationSpeed = 0.1f;
-    [SerializeField] private float cardUpdateDelay = 0.1f;
-
-    private readonly List<CardView> cards = new();
-
-    public IEnumerator AddCard(CardView cardView)
+    public class HandView : MonoBehaviour
     {
-        cards.Add(cardView);
-        yield return UpdateCardPositions(cardUpdateDelay);
-    }
+        [SerializeField] private SplineContainer splineContainer;
+        [SerializeField] private float cardSpacing     = 0.1f;
+        [SerializeField] private float cardMoveDuration = 0.2f;  // 改名：duration 不是 speed
 
-    private IEnumerator UpdateCardPositions(float duration)
-    {
-        if (cards.Count == 0) yield break;
+        private readonly List<CardView> cards = new();
 
-        float firstCardPos = 0.5f -((cards.Count - 1) * cardSpacing) / 2f;
-        Spline spline = splineContainer.Spline;
+        // ── 公开接口 ─────────────────────────────────────────
 
-        for (int i = 0; i < cards.Count; i++)
+        public void AddCard(CardView cardView)
         {
-            float pos = firstCardPos + i * cardSpacing;
-            Vector3 splinePos = splineContainer.transform.TransformPoint(
-                spline.EvaluatePosition(pos)
-            );
-            
-            
-            Vector3 forward = spline.EvaluateTangent(pos);
-            Vector3 up = spline.EvaluateUpVector(pos);
-            Quaternion rotation = Quaternion.LookRotation(
-                -up, Vector3.Cross(-up, forward).normalized
-            );
-
-            cards[i].transform.DOMove(splinePos, cardMovementSpeed);
-            cards[i].transform.DORotateQuaternion(rotation, cardRotationSpeed);
-
-            cards[i].SetOrderInLayer(i); // 更新卡牌渲染顺序
-            cards[i].SetOriginalPosition(splinePos); // 更新卡牌位置
+            cards.Add(cardView);
+            UpdateCardPositions();
         }
 
-        yield return new WaitForSeconds(duration);
+        public void RemoveCard(CardView cardView)
+        {
+            cards.Remove(cardView);
+            UpdateCardPositions();
+        }
+
+        // ── 内部重排 ─────────────────────────────────────────
+
+        private void UpdateCardPositions()
+        {
+            if (cards.Count == 0) return;
+
+            float firstCardPos = 0.5f - ((cards.Count - 1) * cardSpacing) / 2f;
+            Spline spline = splineContainer.Spline;
+
+            for (int i = 0; i < cards.Count; i++)
+            {
+                float t = firstCardPos + i * cardSpacing;
+
+                Vector3 splinePos = splineContainer.transform.TransformPoint(
+                    spline.EvaluatePosition(t)
+                );
+
+                Vector3    forward  = spline.EvaluateTangent(t);
+                Vector3    up       = spline.EvaluateUpVector(t);
+                Quaternion rotation = Quaternion.LookRotation(
+                    -up, Vector3.Cross(-up, forward).normalized
+                );
+                
+                cards[i].SetOrderInLayer(i);
+                cards[i].MoveToHandPosition(splinePos, rotation, cardMoveDuration);
+            }
+        }
     }
 }
-

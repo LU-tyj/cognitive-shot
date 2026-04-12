@@ -130,7 +130,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -0.416, y: 0.832}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 4.02, y: 4.03}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &8203203803471608251
 MeshRenderer:
@@ -324,7 +324,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: -0.774}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 6.79, y: 4.03}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &5771496771913033977
 MeshRenderer:
@@ -529,19 +529,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6b6c6feee02db4358b0f8af2c1bbef5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CardView
-  imageSR: {fileID: 3781872900726596557}
-  mana: {fileID: 5423177656192328441}
-  title: {fileID: 5175481015192955898}
-  description: {fileID: 8546028071383087386}
-  wrapper: {fileID: 6026010070323847993}
-  sortingGroup: {fileID: 8565063020738316302}
-  hoverOffsetY: 0.5
-  hoverScale: 1.15
-  hoverDuration: 0.2
-  normalColor: {r: 1, g: 1, b: 1, a: 1}
-  selectedColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
-  arrowPrefab: {fileID: 399421486179682233, guid: 4bdb0575fb1a941a8859e348eb46b519, type: 3}
-  gameCamera: {fileID: 0}
+  baseSortingOrder: 0
+  sortingGroup: {fileID: 0}
 --- !u!210 &8565063020738316302
 SortingGroup:
   m_ObjectHideFlags: 0

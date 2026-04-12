@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using UI;
 
 /// <summary>
 /// 挂在场景里任意 GameObject 上，Inspector 里连好引用后
@@ -28,6 +29,6 @@ public class HandViewTester : MonoBehaviour
         }
 
         CardView newCard = Instantiate(cardViewPrefab);
-        StartCoroutine(handView.AddCard(newCard));
+        handView.AddCard(newCard);
     }
 }
