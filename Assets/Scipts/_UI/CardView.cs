@@ -22,6 +22,7 @@ namespace UI
         // ── Inspector ────────────────────────────────────────
         [SerializeField] private int baseSortingOrder = 0;
         [SerializeField] private SortingGroup sortingGroup;
+        [SerializeField] private BoxCollider col;
 
         // ── 公开属性（FSM 各 State 读取） ────────────────────
         public int       BaseSortingOrder  => baseSortingOrder;
@@ -37,6 +38,8 @@ namespace UI
         private bool _isPointerOver;
         private bool _isSelected;
         private bool _isDragging;
+        private bool _canChoose; // 决定是否可以选择对象
+        private bool _isChoosing; // 当可以选择时，使用箭头进行选择
         private bool _isOverValidSlot;   // 由 DropZone 回调写入
         private bool _isPlayRequested;   // 由 OnEndDrag 写入
         private bool _isDisabled;        // 由 EventBus / BattleManager 写入
@@ -45,6 +48,7 @@ namespace UI
         // —— Unity Action ——————————————————————————————————————
         public event Action<CardView, Action<bool>> OnPlayRequested;
 
+        private static CardView CurrentCardView = null; // 用于全局访问当前操作的卡牌
 
         // ════════════════════════════════════════════════════
         //  生命周期
@@ -53,6 +57,7 @@ namespace UI
         private void Awake()
         {
             sortingGroup = GetComponent<SortingGroup>();
+            col = GetComponent<BoxCollider>();
             
             _handler = new CardHandler(transform, Camera.main);
             _fsm     = new CardViewFSM(this, _handler);
@@ -110,9 +115,25 @@ namespace UI
         //  Unity 输入事件 → 写标志位，不直接操作 FSM
         // ════════════════════════════════════════════════════
 
-        public void OnPointerEnter(PointerEventData e) => _isPointerOver = true;
-        public void OnPointerExit(PointerEventData e)  => _isPointerOver = false;
-        
+        public void OnPointerEnter(PointerEventData e)
+        {
+            
+            if (_isDisabled) return;
+            if (CurrentCardView != null) return;
+
+            CurrentCardView = this;
+            _isPointerOver = true;
+        }
+
+        public void OnPointerExit(PointerEventData e)
+        {
+            if (CurrentCardView != this) return; 
+            
+            CurrentCardView = null;
+            _isPointerOver = false;
+        }
+
+
         // OnPointerClick（第一次点击）
         public void OnPointerClick(PointerEventData e)
         {

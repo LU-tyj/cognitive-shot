@@ -1,5 +1,3 @@
-using _Gameplay.StateMachine;
-using DG.Tweening;
 using UnityEngine;
 
 namespace UI
@@ -14,9 +12,9 @@ namespace UI
         {
             base.OnEnter();
             
-            _fsm.Handler.ScaleTo(new Vector3(1.1f, 1.1f, 1f), 0.1f, Ease.OutQuart);
+            _fsm.Handler.ScaleTo(new Vector3(1.1f, 1.1f, 1f), 0.1f);
             // 拖拽时拉正旋转，避免手牌扇形旋转影响拖拽视觉
-            _fsm.Handler.RotateTo(Vector3.zero, 0.1f, Ease.OutQuart);
+            _fsm.Handler.RotateTo(Vector3.zero, 0.1f);
             _fsm.View.SetSortingOrder(99);
         }
 

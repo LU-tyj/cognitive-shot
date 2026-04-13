@@ -23,6 +23,10 @@ namespace UI
         private Tween _rotateTween;
         private Tween _scaleTween;
 
+        private bool _isOperating;
+        
+        public bool IsOperating => _isOperating;
+
         // ── 构造 ────────────────────────────────────────────────
         /// <param name="transform">卡牌的 Transform</param>
         /// <param name="camera">用于屏幕→世界坐标转换，传 null 则自动取 Camera.main</param>
