@@ -17,7 +17,7 @@ namespace UI
             _fsm.Handler.ScaleTo(new Vector3(1.1f, 1.1f, 1f), 0.1f, Ease.OutQuart);
             // 拖拽时拉正旋转，避免手牌扇形旋转影响拖拽视觉
             _fsm.Handler.RotateTo(Vector3.zero, 0.1f, Ease.OutQuart);
-            _fsm.View.SetSortingOrder(_fsm.View.BaseSortingOrder + 20);
+            _fsm.View.SetSortingOrder(99);
         }
 
         public override void OnUpdate()

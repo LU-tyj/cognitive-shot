@@ -23,6 +23,9 @@ namespace UI
         public void RemoveCard(CardView cardView)
         {
             cards.Remove(cardView);
+            
+            
+            
             UpdateCardPositions();
         }
 

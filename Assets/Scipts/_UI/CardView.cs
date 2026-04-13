@@ -1,3 +1,4 @@
+using System;
 using _Gameplay.StateMachine;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -39,7 +40,10 @@ namespace UI
         private bool _isOverValidSlot;   // 由 DropZone 回调写入
         private bool _isPlayRequested;   // 由 OnEndDrag 写入
         private bool _isDisabled;        // 由 EventBus / BattleManager 写入
-        private bool _enterByClick;  // true = 点击进入，false = 拖动进入
+        private bool _enterByDrag; // true = 拖动进入，false = 点击进入
+        
+        // —— Unity Action ——————————————————————————————————————
+        public event Action<CardView, Action<bool>> OnPlayRequested;
 
 
         // ════════════════════════════════════════════════════
@@ -91,7 +95,7 @@ namespace UI
             
             // Drag → Idle：松手时不在合法 Slot 上（弹回）
             sm.At(sm.Drag, sm.Idle,
-                new FuncPredicate(() => !_isDragging && !_isPlayRequested));
+                new FuncPredicate(() => !_isDragging && !_isSelected && !_isPlayRequested));
 
             // Any → Disabled：BattleManager 通知禁用
             sm.Any(sm.Disabled,
@@ -112,16 +116,17 @@ namespace UI
         // OnPointerClick（第一次点击）
         public void OnPointerClick(PointerEventData e)
         {
-            if (!_isSelected)
+            if (!_isSelected && !_enterByDrag)
             {
                 _isSelected   = true;
-                _enterByClick = true;
             }
             else
             {
-                // 第二次点击退出
                 _isSelected      = false;
-                _isPlayRequested = _isOverValidSlot;
+                if (_isOverValidSlot)
+                {
+                    RequestPlay();
+                }
                 _isOverValidSlot = false;
             }
         }
@@ -130,7 +135,7 @@ namespace UI
         public void OnBeginDrag(PointerEventData e)
         {
             _isDragging  = true;
-            _enterByClick = false;
+            _enterByDrag  = true;
         }
         
         public void OnDrag(PointerEventData e)
@@ -144,13 +149,19 @@ namespace UI
 
             if (_isOverValidSlot)
             {
-                // 通知 BattleManager 验证并执行出牌
-                // BattleManager 会在调用成功后 SetPlayTarget() 并 ForceTransition(Played)
-                // 或调用失败时什么都不做（FSM 自动回 Idle）
-                _isPlayRequested = _isOverValidSlot;
+                RequestPlay();
             }
-
+            
+            _enterByDrag = false;
             _isOverValidSlot = false;
+        }
+
+        private void RequestPlay()
+        {
+            OnPlayRequested?.Invoke(this, success =>
+            {
+                _isPlayRequested = success;
+            });
         }
 
         // ════════════════════════════════════════════════════
