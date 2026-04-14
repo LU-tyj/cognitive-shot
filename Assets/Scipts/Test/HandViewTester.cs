@@ -1,7 +1,9 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using UI;
+using Util.Tools;
 
 /// <summary>
 /// 挂在场景里任意 GameObject 上，Inspector 里连好引用后
@@ -13,6 +15,10 @@ public class HandViewTester : MonoBehaviour
     [SerializeField] private HandView handView;
     [SerializeField] private CardView cardViewPrefab;
 
+    public void Start()
+    {
+        BezierArrows.Instance.Show(transform);
+    }
 
     public void OnDrawButtonPressed()
     {

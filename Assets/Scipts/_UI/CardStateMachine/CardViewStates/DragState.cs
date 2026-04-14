@@ -11,6 +11,7 @@ namespace UI
         public override void OnEnter()
         {
             base.OnEnter();
+            _fsm.Handler.SetOperating(true);
             
             _fsm.Handler.ScaleTo(new Vector3(1.1f, 1.1f, 1f), 0.1f);
             // 拖拽时拉正旋转，避免手牌扇形旋转影响拖拽视觉
@@ -29,6 +30,8 @@ namespace UI
         public override void OnExit()
         {
             _fsm.Handler.KillAll();
+            _fsm.Handler.SetOperating(false);
+            
         }
     }
 }

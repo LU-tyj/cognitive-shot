@@ -23,9 +23,24 @@ namespace UI
         private Tween _rotateTween;
         private Tween _scaleTween;
 
-        private bool _isOperating;
-        
-        public bool IsOperating => _isOperating;
+        // ── 全局操作锁 ───────────────────────────────────────────
+        // 任意一张卡处于 Hover / Drag / Choosing 时置 true。
+        // CardView 监听此值来关闭其他卡的 Collider，
+        // 从根源上防止重叠卡牌的射线穿透。
+        public static bool IsOperating { get; private set; }
+
+        /// <summary>本实例是否是当前占用全局锁的那张卡。</summary>
+        public bool IsThisOperating { get; private set; }
+
+        /// <summary>
+        /// 进入 Hover / Drag / Choosing 时传 true，退出时传 false。
+        /// 同时维护全局锁和实例标记。
+        /// </summary>
+        public void SetOperating(bool value)
+        {
+            IsThisOperating = value;
+            IsOperating     = value;
+        }
 
         // ── 构造 ────────────────────────────────────────────────
         /// <param name="transform">卡牌的 Transform</param>

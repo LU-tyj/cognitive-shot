@@ -56,5 +56,27 @@ Bug2 还没有解决，用过的方法是在CardView中使用一个静态的Card
 
 
 
+## 4.14
+
+修复了Bug2，更新了箭头效果。
+
+Bug2修复方法：在Handler中写一个`IsOperating`的静态变量，然后在CardView中在进入HoverState、DragState、ChoosingState等时设置为true，在离开这些状态时设置为false，然后在Update方法中持续判断Col是否可以使用。
+
+箭头效果基本都是Claude是实现，其实还行。
+
+> 思考了下ChoosingState，得出了下面的这些结论：
+>
+> - CardView不能自己掌控ChoosingState，必须开放接口让别的System来调控，不然就是VM耦合了，自己根据CardModel，自己改变View，自己提供信息
+>
+> - System的选择上，一个常见方案是引入 `TargetingSystem`作为独立模块，专门负责：发起目标选择请求、过滤合法目标、等待玩家输入、返回结果。BattleSystem 把"需要目标"这件事委托出去，自己只等回调。这样目标选择逻辑可以复用，不和具体卡牌绑定。
+>
+>   View 层通过 EventBus 订阅 `TargetingStartedEvent` 开箭头，订阅 `TargetingEndedEvent` 关箭头，自己不持有任何逻辑状态。
+
+接下来就是后端了。
+
+也写了一下游戏文档（让gpt和gemini吵架），最终得出了一些基础的机制，现在再思考一下特殊的卡牌。
+
+
+
 
 

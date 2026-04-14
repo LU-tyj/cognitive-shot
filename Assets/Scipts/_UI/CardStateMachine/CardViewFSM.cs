@@ -13,6 +13,7 @@ namespace UI
         public readonly HoverState    Hover;
         public readonly DragState     Drag;
         public readonly DisabledState Disabled;
+        public readonly ChoosingState Choosing;
 
         public CardViewFSM(CardView view, CardHandler handler)
         {
@@ -23,6 +24,7 @@ namespace UI
             Hover    = new HoverState(this);
             Drag     = new DragState(this);
             Disabled = new DisabledState(this);
+            Choosing = new ChoosingState(this);
         }
         
     }
