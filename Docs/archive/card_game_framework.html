@@ -119,7 +119,7 @@
   <div id="timeline-root"></div>
   <div class="total-bar">
     <span style="font-size:13px;font-weight:500;">全程估算</span>
-    <span style="font-size:13px;color:var(--color-text-secondary);">约 <b style="color:var(--color-text-primary);">20 周</b>（每天 1~2 小时，总计约 <b style="color:var(--color-text-primary);">180+ 小时</b>）</span>
+    <span style="font-size:13px;color:var(--color-text-secondary);">约 <b style="color:var(--color-text-primary);">21 周</b>（每天 1~2 小时，总计约 <b style="color:var(--color-text-primary);">190+ 小时</b>）</span>
   </div>
 </div>
 
@@ -162,6 +162,11 @@ const TREE_DATA = [
       { id:'ha', name:'HealAction.cs', file:true, desc:'治疗 Action：上限为目标最大 HP，发布 OnHealed 事件，可触发「治疗时」类被动效果的连锁。' },
       { id:'ba', name:'BuffAction.cs', file:true, desc:'增益 / 减益 Action：管理攻击力 / 生命力的临时 / 永久修改，支持持续回合数与叠加逻辑，到期时自动入队 RemoveBuffAction。' },
       { id:'sa', name:'SummonAction.cs', file:true, desc:'召唤 Action：从 CardDatabase 查 CardDataSO，在 BoardSystem 分配槽位，实例化随从 View，随后将该随从的「战吼」EffectList 依次推入 ActionQueue。' },
+    ]},
+    { id:'scripting', name:'_Scripting/', tag:'logic', label:'Lua 脚本桥接（复杂卡 ~5%）', children:[
+      { id:'ics', name:'ICardScript.cs', file:true, desc:'脚本钩子接口：只暴露 OnBattlecry / OnDeathrattle / OnTrigger 三个入口，方法签名为 (GameEntity source, GameEntity target, IActionQueue queue)。<b>约束：方法只能通过 IActionQueue 接口向 ActionQueue 注入 ActionContext，禁止持有 GameModel 引用。</b> 这保证脚本无法绕过 Phase 引擎和死亡检测。新增极端复杂卡牌时，只需实现此接口或写一个 .lua 文件，核心系统零改动。' },
+      { id:'lb', name:'LuaBridge.cs', file:true, desc:'MoonSharp（C# 嵌入式 Lua 解释器）集成层。Awake 阶段向 Lua 沙盒注册全局安全 API：DealDamage(targetId, value) / Heal(targetId, value) / Summon(cardId) / DrawCards(count) / BuffUnit(targetId, atk, hp) 等。Lua 调用这些函数时，LuaBridge 内部一律转换为 EffectEntry.ToContext() + IActionQueue.Enqueue()，确保一切操作仍经过正规管道。在此层做 Lua 运行时异常捕获，防止脚本错误崩溃游戏。' },
+      { id:'lcs', name:'LuaCardScript.cs', file:true, desc:'ICardScript 的 Lua 实现，持有 MoonSharp Script 实例和编译后的 DynValue。OnBattlecry 等方法被调用时通过 LuaBridge 执行对应 Lua 函数。CardDataSO 新增可选的 luaScriptAsset: TextAsset 字段；ActionFactory 构建 Context 前检查此字段，非空则实例化 LuaCardScript 执行脚本路径，常规 EffectEntry 列表作为 fallback。90% 的卡牌不经过此路径，性能零影响。' },
     ]},
   ]},
   { id:'ui', name:'_UI', tag:'ui', label:'界面层', children:[
@@ -227,6 +232,19 @@ const FLOW_STEPS = [
     数据与执行逻辑完全解耦，Context 可序列化用于录像/网络同步。`,
   },
   {
+    id:'s45', num:'4b', color:'#993C1D', bg:'#FAECE7',
+    title:'[分支] Lua 脚本路径（仅约 5% 的复杂卡）',
+    layer:'脚本层', layerColor:'#993C1D', layerBg:'#FAECE7',
+    calls:['CardDataSO.luaScriptAsset != null ?', '→ LuaCardScript.OnBattlecry(source, target, IActionQueue)', '→ LuaBridge 转译 → ActionQueue.Enqueue(ctx)'],
+    detail:`<b>绝大多数卡牌走 s4 的纯数据路径，不经过此步。</b> 只有极端复杂的卡牌（类似尤格萨隆、奥术智慧动态抽牌数等）才需要脚本。<br><br>
+    ActionFactory 在构建 Context 前先检查 <span style="font-family:var(--font-mono);font-size:11px">CardDataSO.luaScriptAsset</span> 是否非空：<br>
+    · <b>空</b>（大多数情况）：走 s4 常规 EffectEntry 列表，流程结束<br>
+    · <b>非空</b>：实例化 <span style="font-family:var(--font-mono);font-size:11px">LuaCardScript</span>，调用 <span style="font-family:var(--font-mono);font-size:11px">OnBattlecry(source, target, IActionQueue)</span><br><br>
+    <b>IActionQueue 是关键约束：</b> 脚本通过 LuaBridge 暴露的受控 API（DealDamage / Heal / Summon 等）操作游戏，LuaBridge 将这些调用内部转换为标准 ActionContext 入队。脚本看不到 GameModel，无法绕过 Phase 引擎，亡语和死亡检测照常触发。<br><br>
+    <b>沙盒安全：</b> LuaBridge 捕获所有 Lua 运行时异常，出错时记录 log 并跳过该脚本，不崩溃游戏主线程。<br>
+    <b>热重载：</b> TextAsset 在 Editor 下改动后直接重新编译 Script 对象，无需重启，方便快速迭代复杂卡牌效果。`,
+  },
+  {
     id:'s5', num:'5', color:'#993556', bg:'#FBEAF0',
     title:'入队 → ActionQueue 逐步执行',
     layer:'ActionSystem 核心', layerColor:'#993556', layerBg:'#FBEAF0',
@@ -290,24 +308,28 @@ const PHASES = [
       { name:'ObjectPool.cs', desc:'预热阶段 Instantiate N 个 CardView，Play/Return 接口，内部 Queue<T>' },
     ]
   },
-  { phase:2, title:'ActionSystem + 数据驱动', dur:'4周', color:'#1D9E75', bgColor:'#E1F5EE', textColor:'#0F6E56',
+  { phase:2, title:'ActionSystem + 数据驱动 + Lua 脚本', dur:'5周', color:'#1D9E75', bgColor:'#E1F5EE', textColor:'#0F6E56',
     weeks:[
-      { label:'W5', tasks:'CardDataSO ActionList 设计 + ActionContext 数据结构', pct:25 },
-      { label:'W6', tasks:'ActionBase / ActionQueue + DamageAction + HealAction', pct:25 },
-      { label:'W7', tasks:'BuffAction + SummonAction + 关键字 Flags（嘲讽/冲锋/圣盾）', pct:25 },
-      { label:'W8', tasks:'ManaSystem + TurnSystem + BattleManager FSM 基础联调', pct:25 },
+      { label:'W5', tasks:'CardDataSO ActionList 设计 + ActionContext 数据结构', pct:20 },
+      { label:'W6', tasks:'ActionBase / ActionQueue + DamageAction + HealAction', pct:20 },
+      { label:'W7', tasks:'BuffAction + SummonAction + 关键字 Flags（嘲讽/冲锋/圣盾）', pct:20 },
+      { label:'W8', tasks:'ManaSystem + TurnSystem + BattleManager FSM 基础联调', pct:20 },
+      { label:'W9', tasks:'ICardScript 接口 + LuaBridge(MoonSharp) + LuaCardScript + 沙盒测试', pct:20 },
     ],
     details:[
       { name:'ActionQueue.cs', desc:'协程优先队列，按触发时机分组，每步 Execute 后插入死亡检测，支持连锁入队' },
       { name:'ActionContext.cs', desc:'纯数据：type / source / target / value / keywords，可序列化，网络/录像友好' },
       { name:'BattleManager.cs', desc:'TryPlayCard / TryAttack 两个公开入口，内部校验后调用 ActionQueue，AI 和网络复用同一套' },
+      { name:'ICardScript.cs', desc:'脚本接口约束：只允许向 IActionQueue 注入 ActionContext，禁止直接读写 GameModel，确保脚本不绕过 Phase 引擎' },
+      { name:'LuaBridge.cs', desc:'MoonSharp 集成，注册受控全局 API（DealDamage / Summon 等），内部转换为标准 ActionContext 入队，捕获 Lua 运行时异常' },
+      { name:'LuaCardScript.cs', desc:'CardDataSO 新增 luaScriptAsset 字段，ActionFactory 检查此字段决定走数据路径还是脚本路径，支持 Editor 热重载' },
     ]
   },
   { phase:3, title:'MVC 整合 + 完整链路打通', dur:'3周', color:'#1D9E75', bgColor:'#E1F5EE', textColor:'#0F6E56',
     weeks:[
-      { label:'W9', tasks:'CardView ↔ EventBus 数据绑定，BattleHUD 血量/法力 UI', pct:33 },
-      { label:'W10', tasks:'完整链路：拖拽 → BattleManager → ActionQueue → View 动画', pct:33 },
-      { label:'W11', tasks:'AudioManager 接入 + ObjectPool VFX + Toast 提示 + 整体收尾', pct:34 },
+      { label:'W10', tasks:'CardView ↔ EventBus 数据绑定，BattleHUD 血量/法力 UI', pct:33 },
+      { label:'W11', tasks:'完整链路：拖拽 → BattleManager → ActionQueue → View 动画', pct:33 },
+      { label:'W12', tasks:'AudioManager 接入 + ObjectPool VFX + Toast 提示 + 整体收尾', pct:34 },
     ],
     details:[
       { name:'UIManager.cs', desc:'管理 BattleScene / DeckBuilder 显隐，订阅 EventBus 更新 HUD' },
@@ -317,9 +339,9 @@ const PHASES = [
   },
   { phase:4, title:'AI 人机对战', dur:'3周', color:'#EF9F27', bgColor:'#FAEEDA', textColor:'#854F0B',
     weeks:[
-      { label:'W12', tasks:'AIController 骨架 + BoardEvaluator 评分函数', pct:33 },
-      { label:'W13', tasks:'完整 AI 决策：出牌 / 攻击 / 结束回合，复用 BattleManager API', pct:33 },
-      { label:'W14', tasks:'难度调节（评估权重）+ AI 动画延迟模拟 + 边界 case 修复', pct:34 },
+      { label:'W13', tasks:'AIController 骨架 + BoardEvaluator 评分函数', pct:33 },
+      { label:'W14', tasks:'完整 AI 决策：出牌 / 攻击 / 结束回合，复用 BattleManager API', pct:33 },
+      { label:'W15', tasks:'难度调节（评估权重）+ AI 动画延迟模拟 + 边界 case 修复', pct:34 },
     ],
     details:[
       { name:'AIController.cs', desc:'调用 BoardEvaluator 打分，yield WaitForSeconds(0.8f) 模拟思考，调用 BattleManager.TryPlayCard' },
@@ -328,9 +350,9 @@ const PHASES = [
   },
   { phase:5, title:'卡组构建系统', dur:'3周', color:'#7F77DD', bgColor:'#EEEDFE', textColor:'#534AB7',
     weeks:[
-      { label:'W15', tasks:'DeckBuilderManager + CollectionManager + 本地存档 (JSON)', pct:33 },
-      { label:'W16', tasks:'DeckBuilderUI：虚拟化列表 / 搜索 / 费用曲线预览', pct:33 },
-      { label:'W17', tasks:'套牌合法性验证（≤30张/同名≤2张）+ 导入导出', pct:34 },
+      { label:'W16', tasks:'DeckBuilderManager + CollectionManager + 本地存档 (JSON)', pct:33 },
+      { label:'W17', tasks:'DeckBuilderUI：虚拟化列表 / 搜索 / 费用曲线预览', pct:33 },
+      { label:'W18', tasks:'套牌合法性验证（≤30张/同名≤2张）+ 导入导出', pct:34 },
     ],
     details:[
       { name:'DeckBuilderUI.cs', desc:'虚拟化列表支持 500+ 卡牌流畅滚动，筛选栏实时过滤 CardDatabase' },
@@ -339,10 +361,10 @@ const PHASES = [
   },
   { phase:6, title:'网络联机（Mirror + TCP）', dur:'4周', color:'#378ADD', bgColor:'#E6F1FB', textColor:'#185FA5',
     weeks:[
-      { label:'W18', tasks:'Mirror 集成 + NetworkGameManager + 房间创建/加入', pct:25 },
-      { label:'W19', tasks:'NetworkPlayer [SyncVar] + GameStateSyncer 权威服务端', pct:25 },
-      { label:'W20', tasks:'ActionContext 网络序列化 + 完整联机对战同步', pct:25 },
-      { label:'W21', tasks:'TelepathyTransport 局域网测试 + 断线重连', pct:25 },
+      { label:'W19', tasks:'Mirror 集成 + NetworkGameManager + 房间创建/加入', pct:25 },
+      { label:'W20', tasks:'NetworkPlayer [SyncVar] + GameStateSyncer 权威服务端', pct:25 },
+      { label:'W21', tasks:'ActionContext 网络序列化 + 完整联机对战同步', pct:25 },
+      { label:'W22', tasks:'TelepathyTransport 局域网测试 + 断线重连', pct:25 },
     ],
     details:[
       { name:'GameStateSyncer.cs', desc:'服务端持有真实 GameState，客户端发 [Command] 请求，[ClientRpc] 广播 ActionContext 列表' },
@@ -351,8 +373,8 @@ const PHASES = [
   },
   { phase:7, title:'拓展：Rogue 模式', dur:'2周', color:'#D85A30', bgColor:'#FAECE7', textColor:'#993C1D',
     weeks:[
-      { label:'W22', tasks:'RouteManager 节点地图 + 分支随机生成', pct:50 },
-      { label:'W23', tasks:'RewardSystem 卡牌选择 + 整体收尾 + 性能优化', pct:50 },
+      { label:'W23', tasks:'RouteManager 节点地图 + 分支随机生成', pct:50 },
+      { label:'W24', tasks:'RewardSystem 卡牌选择 + 整体收尾 + 性能优化', pct:50 },
     ],
     details:[
       { name:'RouteManager.cs', desc:'节点类型权重配置，当前进度存档，与 BattleManager / DeckBuilderManager 联动' },
