@@ -88,7 +88,7 @@ L7  元 ────────────────────────
 |----|------|------|--------|------|
 | S13 | 战斗UI | S1, S2, S4, S6, S8, S10, S17 | MVP | 未开始 |
 | S14 | 肉鸽地图UI | S9, S17 | 垂直切片 | 未开始 |
-| S15 | 卡牌视觉反馈 | S4, S17 | Alpha | 未开始 |
+| S15 | 卡牌视觉反馈 | S4, S17 | Alpha | 重构中 |
 
 ### L7 — 元系统
 
@@ -128,9 +128,10 @@ L7  元 ────────────────────────
 
 | 规格文档 | 文件 |
 |---------|------|
-| 战场节点系统 | `Docs/battlefield-node-system.md` |
-| 卡牌效果系统（含敌人配置） | `Docs/card-effect-system.md` |
-| 本索引 | `design/gdd/systems-index.md` |
+| 战场节点系统 | `Docs/systems/battlefield-node-system.md` |
+| 卡牌效果系统（含敌人配置） | `Docs/systems/card-effect-system.md` |
+| CardView 架构设计 | `Docs/systems/card-view-architecture.md` |
+| 本索引 | `Docs/systems/systems-index.md` |
 
 ---
 
@@ -138,4 +139,6 @@ L7  元 ────────────────────────
 
 | 日期 | 变更 | 原因 |
 |------|------|------|
+| 2026-06-05 | 新增 S15 CardView 架构设计文档（方案 A：MVC + Modifier 模式） | 架构评审完成，详见 `card-view-architecture.md` |
+| 2026-06-05 | S15 状态更新：CardView 完全重构中（ECS + MVC 架构） | 移除旧 FSM 文档，准备新架构 |
 | 2026-06-03 | 初始创建，17个系统枚举 | /map-systems 输出 |

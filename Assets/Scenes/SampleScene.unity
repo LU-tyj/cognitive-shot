@@ -415,9 +415,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 2001826516}
-        m_TargetAssemblyTypeName: HandViewTester, Assembly-CSharp
-        m_MethodName: OnDrawButtonPressed
+      - m_Target: {fileID: 1852390387}
+        m_TargetAssemblyTypeName: Test.CardViewTester, Assembly-CSharp
+        m_MethodName: DrawCard
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -839,7 +839,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2001826515}
+  - {fileID: 1852390386}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &779316875
@@ -1083,7 +1083,7 @@ GameObject:
   - component: {fileID: 1100993190}
   - component: {fileID: 1100993189}
   m_Layer: 5
-  m_Name: Text (TMP)
+  m_Name: DrawButtonText
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1241,7 +1241,7 @@ Transform:
   - {fileID: 832575519}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1970975649
+--- !u!1 &1852390385
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1249,74 +1249,22 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1970975651}
-  - component: {fileID: 1970975650}
+  - component: {fileID: 1852390386}
+  - component: {fileID: 1852390387}
   m_Layer: 0
-  m_Name: ArrowEmitter
+  m_Name: CardViewTester
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1970975650
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1970975649}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4df674ae03e44eb8a86a36085c4c33df, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Util.Tools.BezierArrows
-  arrowHeadPrefab: {fileID: 514611697665939002, guid: a11aead713e16416093cdcff3c8b1d97, type: 3}
-  arrowNodePrefab: {fileID: 514611697665939002, guid: a11aead713e16416093cdcff3c8b1d97, type: 3}
-  arrowNodeNum: 12
-  arrowZ: -1
-  arcHeight: 2
-  scaleFactor: 0.3
-  scaleGrowth: 0.5
-  spriteRotationOffset: -90
---- !u!4 &1970975651
+--- !u!4 &1852390386
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1970975649}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2001826514
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2001826515}
-  - component: {fileID: 2001826516}
-  m_Layer: 0
-  m_Name: HandViewTester
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2001826515
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2001826514}
+  m_GameObject: {fileID: 1852390385}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -1325,20 +1273,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 722291788}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2001826516
+--- !u!114 &1852390387
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2001826514}
+  m_GameObject: {fileID: 1852390385}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9ddf8b17bfd4423e990876c167201619, type: 3}
+  m_Script: {fileID: 11500000, guid: 5ebc18cb272e644c8a15105ee2ae8b65, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HandViewTester
-  handView: {fileID: 792349688}
-  cardViewPrefab: {fileID: 200508209389000919, guid: a0d351b7d80794ad894c38c42c6a27f1, type: 3}
+  m_EditorClassIdentifier: Assembly-CSharp::Test.CardViewTester
+  _cardPrefab: {fileID: 3903638406967754415, guid: a0d351b7d80794ad894c38c42c6a27f1, type: 3}
+  _handView: {fileID: 792349688}
+  _cardRoot: {fileID: 1852390386}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1348,4 +1297,3 @@ SceneRoots:
   - {fileID: 430468825}
   - {fileID: 532225912}
   - {fileID: 722291788}
-  - {fileID: 1970975651}
