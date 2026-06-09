@@ -2,7 +2,7 @@
 
 **项目：** Cognitive Shot
 **版本：** v1.0
-**最后更新：** 2026-06-03
+**最后更新：** 2026-06-09
 
 ---
 
@@ -48,7 +48,7 @@ L7  元 ────────────────────────
 
 | ID | 系统 | 依赖 | 优先级 | 状态 |
 |----|------|------|--------|------|
-| S17 | EventBus（事件总线） | 无 | MVP | 未开始 |
+| S17 | EventBus（事件总线） | 无 | MVP | 已完成（`Docs/systems/event-bus-system.md`） |
 
 ### L2 — 数据层
 
@@ -56,7 +56,7 @@ L7  元 ────────────────────────
 |----|------|------|--------|------|
 | S2 | 战场节点系统 | S17 | MVP | 已设计（`Docs/battlefield-node-system.md`） |
 | S5 | 能量系统 | S17 | MVP | 未开始 |
-| S10 | 血量系统 | S17 | 垂直切片 | 未开始 |
+| S10 | 血量系统 | S17 | 垂直切片 | 已设计（`Docs/systems/vertical-slice-design.md`） |
 
 ### L3 — 核心逻辑层
 
@@ -80,15 +80,15 @@ L7  元 ────────────────────────
 | ID | 系统 | 依赖 | 优先级 | 状态 |
 |----|------|------|--------|------|
 | S1 | 回合系统 | S4, S5, S6, S7, S8, S17 | MVP | 未开始 |
-| S9 | 肉鸽地图系统 | S10, S11, S12, S17 | 垂直切片 | 未开始 |
+| S9 | 肉鸽地图系统 | S10, S11, S12, S17 | 垂直切片 | 已设计（`Docs/systems/vertical-slice-design.md`） |
 
 ### L6 — 表现层
 
 | ID | 系统 | 依赖 | 优先级 | 状态 |
 |----|------|------|--------|------|
 | S13 | 战斗UI | S1, S2, S4, S6, S8, S10, S17 | MVP | 未开始 |
-| S14 | 肉鸽地图UI | S9, S17 | 垂直切片 | 未开始 |
-| S15 | 卡牌视觉反馈 | S4, S17 | Alpha | 重构中 |
+| S14 | 肉鸽地图UI | S9, S17 | 垂直切片 | 已设计（`Docs/systems/vertical-slice-design.md`） |
+| S15 | 卡牌视觉反馈 | S4, S17 | Alpha | 已实现 |
 
 ### L7 — 元系统
 
@@ -131,6 +131,8 @@ L7  元 ────────────────────────
 | 战场节点系统 | `Docs/systems/battlefield-node-system.md` |
 | 卡牌效果系统（含敌人配置） | `Docs/systems/card-effect-system.md` |
 | CardView 架构设计 | `Docs/systems/card-view-architecture.md` |
+| 垂直切片设计（关卡流程/血量/地图/卡牌模版） | `Docs/systems/vertical-slice-design.md` |
+| 事件总线系统 | `Docs/systems/event-bus-system.md` |
 | 本索引 | `Docs/systems/systems-index.md` |
 
 ---
@@ -140,5 +142,8 @@ L7  元 ────────────────────────
 | 日期 | 变更 | 原因 |
 |------|------|------|
 | 2026-06-05 | 新增 S15 CardView 架构设计文档（方案 A：MVC + Modifier 模式） | 架构评审完成，详见 `card-view-architecture.md` |
-| 2026-06-05 | S15 状态更新：CardView 完全重构中（ECS + MVC 架构） | 移除旧 FSM 文档，准备新架构 |
+| 2026-06-06 | S15 状态更新：CardView MVC 重构完成，代码迁移至 `Scripts/Gameplay/Card/` | 修复 `Scipts`→`Scripts` 拼写错误；StateMachine 移入 `Utils/`；删除旧 BezierArrows/CardViewInput |
+| 2026-06-05 | S15 状态更新：CardView 完全重构中（MVC + Modifier 模式） | 移除旧 FSM 文档，准备新架构 |
+| 2026-06-08 | 新增垂直切片设计文档；S9/S10/S14 状态更新为已设计 | 策划讨论输出，详见 `vertical-slice-design.md` |
+| 2026-06-09 | S17 EventBus 实现完成，状态更新为已完成 | EventBus 5 文件导入 + namespace + 命名规范化 |
 | 2026-06-03 | 初始创建，17个系统枚举 | /map-systems 输出 |
