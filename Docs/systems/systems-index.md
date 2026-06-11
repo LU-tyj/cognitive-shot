@@ -52,11 +52,11 @@ L7  元 ────────────────────────
 
 ### L2 — 数据层
 
-| ID | 系统 | 依赖 | 优先级 | 状态 |
-|----|------|------|--------|------|
-| S2 | 战场节点系统 | S17 | MVP | 已设计（`Docs/battlefield-node-system.md`） |
-| S5 | 能量系统 | S17 | MVP | 未开始 |
-| S10 | 血量系统 | S17 | 垂直切片 | 已设计（`Docs/systems/vertical-slice-design.md`） |
+| ID  | 系统     | 依赖  | 优先级  | 状态                                           |
+| --- | ------ | --- | ---- | -------------------------------------------- |
+| S2  | 战场节点系统 | S17 | MVP  | 已设计（`Docs/battlefield-node-system.md`）       |
+| S5  | 能量系统   | S17 | MVP  | 未开始                                          |
+| S10 | 血量系统   | S17 | 垂直切片 | 已设计（`Docs/systems/vertical-slice-design.md`） |
 
 ### L3 — 核心逻辑层
 
@@ -107,33 +107,79 @@ L7  元 ────────────────────────
 
 ---
 
-## MVP 推荐设计顺序
+## MVP 推荐实现顺序（2026-06-10 更新）
+
+实现分为三大阶段：**数据基础 → 核心系统 → 视觉与集成**。每阶段内部的任务可并行。
+
+### 阶段 0：数据基础（基于现有代码，无新系统依赖）
 
 ```
-第1步  S17 EventBus          ← 基础通信
-第2步  S2  战场节点系统        ← 核心数据结构（先冻结）
-第3步  S5  能量系统            ← 极简计数器
-第4步  S3  核心管理系统        ← 胜负判定
-第5步  S6  手牌管理系统        ← 卡牌容器
-第6步  S4  卡牌效果引擎        ← 12张代表卡牌
-第7步  S7  敌方AI系统          ← 1种行为模式
-第8步  S8  敌方意图显示        ← 简单文本
-第9步  S1  回合系统            ← 编排所有系统
-第10步 S13 战斗UI              ← 渲染一切
+0.1  扩展 CardDataSO/CardModel（TargetType / TargetCount）
+0.2  新增 IEvent 类型（8 个出牌/目标/可打出性事件）
+0.3  新增 TargetType 枚举 + TargetResult 结构体
+0.4  TargetController（占位实现，依赖 S2/S3 完成后补全）
+0.5  BezierArrows 重建（已在重构中移除）
 ```
+
+### 阶段 1：核心数据 & 逻辑系统
+
+```
+第1步  S17 EventBus           ← ✅ 已完成
+第2步  S2  战场节点系统         ← 16 节点 + InfoState FSM
+第3步  S3  核心管理系统         ← 双方核心创建/移动/销毁
+第4步  S5  能量系统             ← 每回合 3 点能量
+第5步  S6  手牌管理系统         ← 手牌容器 + 出牌调度 + 可打出性判定
+       TargetController        ← 补全实际查询逻辑（依赖 S2/S3）
+第6步  S4  卡牌效果引擎         ← 12 张代表卡牌，9 种效果类型
+第7步  S11 卡组管理系统         ← 牌库/弃牌堆/抽牌
+```
+
+### 阶段 2：交互 & 视觉
+
+```
+第8步  CardView FSM 扩展       ← ChoosingState 3 模式 + DragState 打出
+       CardViewHandler 扩展    ← SetPlayableBorder
+       PlayZone 场景搭建       ← Collider 出牌区域
+第9步  BattlefieldView         ← 战场节点渲染 + 虚化/高亮响应
+第10步 BezierArrows 集成       ← 与 ChoosingState SingleTarget 模式对接
+```
+
+### 阶段 3：AI & 回合编排
+
+```
+第11步 S7  敌方AI系统          ← 攻击型行为模式
+第12步 S8  敌方意图显示         ← MVP 完全可见
+第13步 S1  回合系统            ← TurnFSM（Draw/Intent/Play/Resolve/Decay）
+```
+
+### 阶段 4：完整体验
+
+```
+第14步 S10 血量系统            ← 核心=血量（与 CoreManager 整合）
+第15步 S13 战斗UI             ← 手牌区 + 战场 + 能量显示 + 意图面板
+第16步 S12 奖励掉落系统        ← 战斗后卡牌掉落
+第17步 S9  肉鸽地图系统        ← 关卡地图生成
+第18步 S14 肉鸽地图UI         ← 地图展示 + 路径选择
+第19步 S16 存档系统            ← 关卡进度保存
+```
+
+### 阶段 0 与其他阶段的关系
+
+阶段 0 的任务不依赖任何新系统，**现在就可以做**。它们为后续所有系统提供数据结构和通信基础。CardView FSM 扩展（阶段 0 延伸）写好 ChoosingState 和 DragState 的代码框架，等 S2/S3/S4 完成后接入真实数据。
 
 ---
 
 ## 交叉引用
 
-| 规格文档 | 文件 |
-|---------|------|
-| 战场节点系统 | `Docs/systems/battlefield-node-system.md` |
-| 卡牌效果系统（含敌人配置） | `Docs/systems/card-effect-system.md` |
-| CardView 架构设计 | `Docs/systems/card-view-architecture.md` |
-| 垂直切片设计（关卡流程/血量/地图/卡牌模版） | `Docs/systems/vertical-slice-design.md` |
-| 事件总线系统 | `Docs/systems/event-bus-system.md` |
-| 本索引 | `Docs/systems/systems-index.md` |
+| 规格文档                    | 文件                                        |
+| ----------------------- | ----------------------------------------- |
+| 战场节点系统                  | `Docs/systems/battlefield-node-system.md` |
+| 卡牌效果系统（含敌人配置）           | `Docs/systems/card-effect-system.md`      |
+| CardView 架构设计           | `Docs/systems/card-view-architecture.md`  |
+| 垂直切片设计（关卡流程/血量/地图/卡牌模版） | `Docs/systems/vertical-slice-design.md`   |
+| 事件总线系统                  | `Docs/systems/event-bus-system.md`        |
+| 卡牌打出与目标选择系统              | `Docs/systems/card-play-targeting-design.md` |
+| 本索引                     | `Docs/systems/systems-index.md`           |
 
 ---
 
@@ -145,5 +191,6 @@ L7  元 ────────────────────────
 | 2026-06-06 | S15 状态更新：CardView MVC 重构完成，代码迁移至 `Scripts/Gameplay/Card/` | 修复 `Scipts`→`Scripts` 拼写错误；StateMachine 移入 `Utils/`；删除旧 BezierArrows/CardViewInput |
 | 2026-06-05 | S15 状态更新：CardView 完全重构中（MVC + Modifier 模式） | 移除旧 FSM 文档，准备新架构 |
 | 2026-06-08 | 新增垂直切片设计文档；S9/S10/S14 状态更新为已设计 | 策划讨论输出，详见 `vertical-slice-design.md` |
+| 2026-06-10 | 新增卡牌打出与目标选择系统设计文档；更新 MVP 实现顺序为 4 阶段 19 步 | 与 /brainstorm 讨论输出，详见 `card-play-targeting-design.md` |
 | 2026-06-09 | S17 EventBus 实现完成，状态更新为已完成 | EventBus 5 文件导入 + namespace + 命名规范化 |
 | 2026-06-03 | 初始创建，17个系统枚举 | /map-systems 输出 |
