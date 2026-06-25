@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5×5 网格 + 节点图内核 — Cognitive Shot 战场</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a2e; color: #e0e0e0;
+    font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 24px; min-height: 100vh;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; color: #fff; }
+  .subtitle { font-size: 13px; color: #888; margin-bottom: 20px; text-align: center; max-width: 700px; }
+
+  .main-layout { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+
+  .board-wrap {
+    background: #0d0d1a; border: 1px solid #2a2a4a; border-radius: 14px;
+    padding: 20px; box-shadow: 0 0 60px rgba(80,120,255,0.06);
+    position: relative;
+  }
+  .board-wrap svg { display: block; }
+
+  /* ===== 图例 ===== */
+  .legend {
+    background: #161630; border: 1px solid #2a2a4a; border-radius: 12px;
+    padding: 18px; min-width: 220px; font-size: 12px;
+  }
+  .legend h3 { font-size: 13px; margin-bottom: 12px; color: #aaa; }
+  .legend-block { margin-bottom: 12px; }
+  .legend-block h4 { font-size: 10px; color: #667; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 11px; }
+  .legend-item .sw { width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0; }
+  .legend-item .sw-circle { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+  hr.leg { border-color: #2a2a4a; margin: 10px 0; }
+
+  /* ===== 下方分析 ===== */
+  .analysis { margin-top: 24px; width: 100%; max-width: 960px; }
+  .analysis h3 { font-size: 14px; color: #aaa; margin-bottom: 12px; text-align: center; }
+  .prop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .prop-card {
+    background: #161630; border: 1px solid #2a2a4a; border-radius: 8px;
+    padding: 12px; text-align: center; font-size: 11px;
+  }
+  .prop-card .val { font-size: 20px; font-weight: 700; color: #ff9944; }
+  .prop-card .lbl { color: #888; margin-top: 2px; }
+
+  .connection-table { margin-top: 20px; }
+  .connection-table table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .connection-table th { background: #1a1a35; color: #7799cc; padding: 7px 10px; text-align: left; font-weight: 600; }
+  .connection-table td { padding: 7px 10px; border-bottom: 1px solid #1a1a35; }
+  .connection-table tr:hover td { background: #1a1a30; }
+
+  .note { font-size: 11px; color: #666; margin-top: 16px; text-align: center; max-width: 700px; line-height: 1.7; }
+
+  /* Tooltip */
+  .tip { font-size: 10px; color: #7799cc; }
+</style>
+</head>
+<body>
+
+<h1>Cognitive Shot — 折中方案：5×5 棋盘外观 + 节点图内核</h1>
+<div class="subtitle">
+  25 个节点按 5×5 网格排列（视觉是棋盘），但连接关系由设计师配置（非曼哈顿自动生成）。
+  实线 = 通路，无连线 = 不通，虚线 = 可切断边，红色虚线 = 已被 SeverLink 切断。
+</div>
+
+<div class="main-layout">
+
+  <!-- SVG 战场 -->
+  <div class="board-wrap">
+    <svg width="620" height="620" viewBox="0 0 620 620" xmlns="http://www.w3.org/2000/svg">
+
+      <defs>
+        <filter id="glow-core"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow-hub"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow-sever"><feGaussianBlur stdDeviation="1.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <radialGradient id="bg-grid" cx="50%" cy="50%" r="55%">
+          <stop offset="0%" stop-color="#12122a"/>
+          <stop offset="100%" stop-color="#0a0a18"/>
+        </radialGradient>
+      </defs>
+
+      <!-- 背景 -->
+      <rect x="10" y="10" width="600" height="600" rx="10" fill="url(#bg-grid)" stroke="#1a1a3a" stroke-width="1"/>
+
+      <!-- 淡色网格参考线 -->
+      <g stroke="#1a1a35" stroke-width="0.5" opacity="0.5">
+        <line x1="110" y1="40" x2="110" y2="580"/>
+        <line x1="210" y1="40" x2="210" y2="580"/>
+        <line x1="310" y1="40" x2="310" y2="580"/>
+        <line x1="410" y1="40" x2="410" y2="580"/>
+        <line x1="510" y1="40" x2="510" y2="580"/>
+        <line x1="40" y1="110" x2="580" y2="110"/>
+        <line x1="40" y1="210" x2="580" y2="210"/>
+        <line x1="40" y1="310" x2="580" y2="310"/>
+        <line x1="40" y1="410" x2="580" y2="410"/>
+        <line x1="40" y1="510" x2="580" y2="510"/>
+      </g>
+
+      <!-- ===== 边（连接线） ===== -->
+      <g id="edges" fill="none">
+        <!-- 水平实线边（大部分保留） -->
+        <g stroke="#445577" stroke-width="2" opacity="0.8">
+          <!-- Row 0 -->
+          <line x1="110" y1="110" x2="210" y2="110"/>
+          <line x1="210" y1="110" x2="310" y2="110"/>
+          <!-- 03-04 特意不连（制造东侧断路） -->
+          <!-- Row 1 -->
+          <line x1="110" y1="210" x2="210" y2="210"/>
+          <!-- 06-07 特意不连（中心断路——关键设计！） -->
+          <line x1="310" y1="210" x2="410" y2="210"/>
+          <line x1="410" y1="210" x2="510" y2="210"/>
+          <!-- Row 2 -->
+          <line x1="110" y1="310" x2="210" y2="310"/>
+          <line x1="210" y1="310" x2="310" y2="310"/>
+          <line x1="310" y1="310" x2="410" y2="310"/>
+          <line x1="410" y1="310" x2="510" y2="310"/>
+          <!-- Row 3 -->
+          <line x1="110" y1="410" x2="210" y2="410"/>
+          <line x1="210" y1="410" x2="310" y2="410"/>
+          <line x1="310" y1="410" x2="410" y2="410"/>
+          <!-- 18-19 特意不连（制造东南断路） -->
+          <!-- Row 4 -->
+          <!-- 20-21 特意不连 -->
+          <line x1="210" y1="510" x2="310" y2="510"/>
+          <line x1="310" y1="510" x2="410" y2="510"/>
+          <line x1="410" y1="510" x2="510" y2="510"/>
+        </g>
+
+        <!-- 垂直实线边 -->
+        <g stroke="#445577" stroke-width="2" opacity="0.8">
+          <!-- Col 0 -->
+          <line x1="110" y1="110" x2="110" y2="210"/>
+          <!-- 05-10 特意不连 -->
+          <line x1="110" y1="310" x2="110" y2="410"/>
+          <line x1="110" y1="410" x2="110" y2="510"/>
+          <!-- Col 1 -->
+          <line x1="210" y1="110" x2="210" y2="210"/>
+          <line x1="210" y1="210" x2="210" y2="310"/>
+          <line x1="210" y1="310" x2="210" y2="410"/>
+          <line x1="210" y1="410" x2="210" y2="510"/>
+          <!-- Col 2 -->
+          <line x1="310" y1="110" x2="310" y2="210"/>
+          <line x1="310" y1="210" x2="310" y2="310"/>
+          <!-- 12-17 特意不连（制造南侧断路） -->
+          <line x1="310" y1="410" x2="310" y2="510"/>
+          <!-- Col 3 -->
+          <line x1="410" y1="110" x2="410" y2="210"/>
+          <line x1="410" y1="210" x2="410" y2="310"/>
+          <line x1="410" y1="310" x2="410" y2="410"/>
+          <!-- 18-23 特意不连 -->
+          <!-- Col 4 -->
+          <!-- 04-09 特意不连 -->
+          <line x1="510" y1="210" x2="510" y2="310"/>
+          <line x1="510" y1="310" x2="510" y2="410"/>
+          <line x1="510" y1="410" x2="510" y2="510"/>
+        </g>
+
+        <!-- 对角虚线边（设计师配置的捷径） -->
+        <g stroke="#6688aa" stroke-width="1.5" stroke-dasharray="5,3" opacity="0.6">
+          <line x1="110" y1="110" x2="210" y2="210"/>  <!-- 00↘11 -->
+          <line x1="310" y1="110" x2="410" y2="210"/>  <!-- 02↘13 -->
+          <line x1="210" y1="310" x2="310" y2="410"/>  <!-- 11↘17 -->
+          <line x1="410" y1="310" x2="510" y2="410"/>  <!-- 13↘19 -->
+          <line x1="110" y1="410" x2="210" y2="310"/>  <!-- 15↗11 -->
+          <line x1="310" y1="510" x2="410" y2="410"/>  <!-- 22↗18 -->
+        </g>
+
+        <!-- SeverLink 切断边（红色虚线 + × 标记） -->
+        <g stroke="#ff4444" stroke-width="2" stroke-dasharray="4,4" opacity="0.8">
+          <line x1="310" y1="310" x2="310" y2="410"/>  <!-- 12-17 被切断 -->
+        </g>
+        <!-- × 切断标记 -->
+        <g fill="none" stroke="#ff4444" stroke-width="2.5" filter="url(#glow-sever)">
+          <line x1="300" y1="350" x2="320" y2="370"/>
+          <line x1="320" y1="350" x2="300" y2="370"/>
+        </g>
+        <!-- SeverLink 标签 -->
+        <text x="330" y="365" font-size="9" fill="#ff6666" font-family="monospace">SeverLink</text>
+
+        <!-- 图例：可切断边 标注 -->
+        <g stroke="#7799aa" stroke-width="1.5" stroke-dasharray="2,4" opacity="0.5">
+          <!-- 标注几条典型"可切断边" -->
+          <line x1="210" y1="110" x2="310" y2="110"/>  <!-- 01-02 -->
+          <line x1="110" y1="210" x2="110" y2="310"/>  <!-- 05-10 -->
+        </g>
+      </g>
+
+      <!-- ===== 节点 ===== -->
+      <g id="nodes" font-family="monospace" font-size="9" text-anchor="middle">
+
+        <!-- 节点模板：圆心 + 标签 + 度数角标 -->
+
+        <!-- Row 0 -->
+        <!-- 00: 角节点，deg=2 (连01, 06对角的11) -->
+        <circle cx="110" cy="110" r="16" fill="#1a1a2a" stroke="#445577" stroke-width="2"/>
+        <text x="110" y="107" font-size="8" fill="#556">00</text>
+        <text x="110" y="119" font-size="7" fill="#556">d=2</text>
+        <!-- 01: 边节点，deg=3 (连00,02,06) -->
+        <circle cx="210" cy="110" r="16" fill="#1a1a2a" stroke="#5577aa" stroke-width="2"/>
+        <text x="210" y="107" font-size="8" fill="#668">01</text>
+        <text x="210" y="119" font-size="7" fill="#668">d=3</text>
+        <!-- 02: 边节点，deg=4 (连01,03对角13,07) -->
+        <circle cx="310" cy="110" r="18" fill="#1a222a" stroke="#7799cc" stroke-width="2.5"/>
+        <text x="310" y="107" font-size="8" fill="#88a">02</text>
+        <text x="310" y="120" font-size="7" fill="#88a">d=4</text>
+        <!-- 03: 边节点，deg=2 (连02,08) — 东侧断路，不连04 -->
+        <circle cx="410" cy="110" r="16" fill="#1a1a2a" stroke="#445577" stroke-width="2"/>
+        <text x="410" y="107" font-size="8" fill="#556">03</text>
+        <text x="410" y="119" font-size="7" fill="#556">d=2</text>
+        <!-- 04: 角节点，deg=1 (连08) — 死胡同！东侧完全孤立 -->
+        <circle cx="510" cy="110" r="16" fill="#1a1515" stroke="#884444" stroke-width="2"/>
+        <text x="510" y="107" font-size="8" fill="#a66">04</text>
+        <text x="510" y="119" font-size="7" fill="#a66">d=1 ☠</text>
+
+        <!-- Row 1 -->
+        <!-- 05: 边节点，deg=2 (连00,06) — 南侧断路，不连10 -->
+        <circle cx="110" cy="210" r="16" fill="#1a1a2a" stroke="#445577" stroke-width="2"/>
+        <text x="110" y="207" font-size="8" fill="#556">05</text>
+        <text x="110" y="219" font-size="7" fill="#556">d=2</text>
+        <!-- 06: 边节点，deg=3 (连01,05,11对角) — 北连01南连11 -->
+        <circle cx="210" cy="210" r="16" fill="#1a1a2a" stroke="#5577aa" stroke-width="2"/>
+        <text x="210" y="207" font-size="8" fill="#668">06</text>
+        <text x="210" y="219" font-size="7" fill="#668">d=3</text>
+        <!-- 07: 边缘，deg=2 (连02,08) — 西不连06！中心断路 -->
+        <circle cx="310" cy="210" r="18" fill="#1a222a" stroke="#7799cc" stroke-width="2.5"/>
+        <text x="310" y="207" font-size="8" fill="#88a">07</text>
+        <text x="310" y="220" font-size="7" fill="#88a">d=2</text>
+        <!-- 08: 边节点，deg=3 (连03,04,07对角13) -->
+        <circle cx="410" cy="210" r="16" fill="#1a1a2a" stroke="#5577aa" stroke-width="2"/>
+        <text x="410" y="207" font-size="8" fill="#668">08</text>
+        <text x="410" y="219" font-size="7" fill="#668">d=3</text>
+        <!-- 09: 边节点，deg=1 (连13对角) — 北不连04！几乎是死胡同 -->
+        <circle cx="510" cy="210" r="16" fill="#1a1515" stroke="#884444" stroke-width="2"/>
+        <text x="510" y="207" font-size="8" fill="#a66">09</text>
+        <text x="510" y="219" font-size="7" fill="#a66">d=1 ☠</text>
+
+        <!-- Row 2 — 中心线 -->
+        <!-- 10: 边节点，deg=3 (连11,15,20) — 北不连05 -->
+        <circle cx="110" cy="310" r="16" fill="#1a1a2a" stroke="#5577aa" stroke-width="2"/>
+        <text x="110" y="307" font-size="8" fill="#668">10</text>
+        <text x="110" y="319" font-size="7" fill="#668">d=3</text>
+        <!-- 11: 中枢！deg=5 (连06对,10,12,16,17对角) — 全场最高度数 -->
+        <circle cx="210" cy="310" r="22" fill="#1a2520" stroke="#44aa66" stroke-width="3" filter="url(#glow-hub)"/>
+        <text x="210" y="306" font-size="9" fill="#66cc88" font-weight="700">11</text>
+        <text x="210" y="320" font-size="8" fill="#66cc88">★ d=5</text>
+        <!-- 12: 中枢！deg=4 (连11,13,16对角,18对角) — 南被SeverLink切断 -->
+        <circle cx="310" cy="310" r="20" fill="#1a2520" stroke="#44aa66" stroke-width="3" filter="url(#glow-hub)"/>
+        <text x="310" y="306" font-size="9" fill="#66cc88" font-weight="700">12</text>
+        <text x="310" y="320" font-size="8" fill="#66cc88">★ d=4</text>
+        <!-- 13: 中枢！deg=5 (连02对,08对,12,14,19对角) — 东侧枢纽 -->
+        <circle cx="410" cy="310" r="22" fill="#1a2520" stroke="#44aa66" stroke-width="3" filter="url(#glow-hub)"/>
+        <text x="410" y="306" font-size="9" fill="#66cc88" font-weight="700">13</text>
+        <text x="410" y="320" font-size="8" fill="#66cc88">★ d=5</text>
+        <!-- 14: 边节点，deg=2 (连13,19) — 北不连09！东侧被孤立 -->
+        <circle cx="510" cy="310" r="16" fill="#1a1a2a" stroke="#5577aa" stroke-width="2"/>
+        <text x="510" y="307" font-size="8" fill="#668">14</text>
+        <text x="510" y="319" font-size="7" fill="#668">d=2</text>
+
+        <!-- Row 3 -->
+        <!-- 15: 边节点，deg=3 (连10,16,20对角11) -->
+        <circle cx="110" cy="410" r="16" fill="#1a1a2a" stroke="#5577aa" stroke-width="2"/>
+        <text x="110" y="407" font-size="8" fill="#668">15</text>
+        <text x="110" y="419" font-size="7" fill="#668">d=3</text>
+        <!-- 16: 边节点，deg=4 (连11,15,17,21) -->
+        <circle cx="210" cy="410" r="16" fill="#1a1a2a" stroke="#7799cc" stroke-width="2.5"/>
+        <text x="210" y="407" font-size="8" fill="#88a">16</text>
+        <text x="210" y="419" font-size="7" fill="#88a">d=4</text>
+        <!-- 17: 边节点，deg=3 (连11对,16,18对角22) — 南北皆断！SeverLink切断了12-17 -->
+        <circle cx="310" cy="410" r="18" fill="#2a1a1a" stroke="#cc6644" stroke-width="2.5"/>
+        <text x="310" y="407" font-size="8" fill="#cc8866">17</text>
+        <text x="310" y="420" font-size="7" fill="#cc8866">d=3 ⚡</text>
+        <!-- 18: 边节点，deg=3 (连12对,17,19对角23) — 东不连19？不，18-19被设计为断路 -->
+        <circle cx="410" cy="410" r="16" fill="#1a1a2a" stroke="#5577aa" stroke-width="2"/>
+        <text x="410" y="407" font-size="8" fill="#668">18</text>
+        <text x="410" y="419" font-size="7" fill="#668">d=3</text>
+        <!-- 19: 边节点，deg=2 (连13对,14) — 西北不连18！被孤立 -->
+        <circle cx="510" cy="410" r="16" fill="#1a1515" stroke="#884444" stroke-width="2"/>
+        <text x="510" y="407" font-size="8" fill="#a66">19</text>
+        <text x="510" y="419" font-size="7" fill="#a66">d=2</text>
+
+        <!-- Row 4 -->
+        <!-- 20: 角节点，deg=1 (连15) — 西不连21！死胡同 -->
+        <circle cx="110" cy="510" r="16" fill="#1a1515" stroke="#884444" stroke-width="2"/>
+        <text x="110" y="507" font-size="8" fill="#a66">20</text>
+        <text x="110" y="519" font-size="7" fill="#a66">d=1 ☠</text>
+        <!-- 21: 边节点，deg=2 (连16,22) -->
+        <circle cx="210" cy="510" r="16" fill="#1a1a2a" stroke="#445577" stroke-width="2"/>
+        <text x="210" y="507" font-size="8" fill="#556">21</text>
+        <text x="210" y="519" font-size="7" fill="#556">d=2</text>
+        <!-- 22: 边节点，deg=3 (连17,21,23对角18) -->
+        <circle cx="310" cy="510" r="16" fill="#1a1a2a" stroke="#5577aa" stroke-width="2"/>
+        <text x="310" y="507" font-size="8" fill="#668">22</text>
+        <text x="310" y="519" font-size="7" fill="#668">d=3</text>
+        <!-- 23: 边节点，deg=2 (连18对,22,24) — 北不连18-23是断路 -->
+        <circle cx="410" cy="510" r="16" fill="#1a1a2a" stroke="#5577aa" stroke-width="2"/>
+        <text x="410" y="507" font-size="8" fill="#668">23</text>
+        <text x="410" y="519" font-size="7" fill="#668">d=2</text>
+        <!-- 24: 角节点，deg=1 (连23) — 北不连19！死胡同 -->
+        <circle cx="510" cy="510" r="16" fill="#1a1515" stroke="#884444" stroke-width="2"/>
+        <text x="510" y="507" font-size="8" fill="#a66">24</text>
+        <text x="510" y="519" font-size="7" fill="#a66">d=1 ☠</text>
+
+      </g>
+
+      <!-- ===== 区域扫描示例叠加 ===== -->
+      <!-- 十字扫描 以节点12(310,310)为中心，距离≤1 -->
+      <g fill="none" stroke="#ff9944" stroke-width="2" stroke-dasharray="8,3" opacity="0.6">
+        <circle cx="310" cy="310" r="105"/>
+      </g>
+      <text x="310" y="430" font-size="9" fill="#ff9944" text-anchor="middle" font-family="sans-serif">十字扫描</text>
+      <text x="310" y="442" font-size="8" fill="#ff9944" text-anchor="middle" font-family="sans-serif">d≤1: 节点12+07+11+13+17</text>
+
+      <!-- 路径扫描 以节点00(110,110)到节点22(310,510) -->
+      <g fill="none" stroke="#66ccff" stroke-width="2" stroke-dasharray="8,3" opacity="0.5">
+        <ellipse cx="210" cy="310" rx="170" ry="230" transform="rotate(-55,210,310)"/>
+      </g>
+      <text x="210" y="570" font-size="9" fill="#66ccff" text-anchor="middle" font-family="sans-serif">路径扫描: 00→22</text>
+
+      <!-- 图例标注：咽喉 -->
+      <text x="370" y="160" font-size="8" fill="#888" font-family="sans-serif">← 06-07 断路（咽喉）</text>
+      <line x1="310" y1="158" x2="350" y2="158" stroke="#888" stroke-width="0.5"/>
+
+    </svg>
+  </div>
+
+  <!-- 图例 -->
+  <div class="legend">
+    <h3>图例</h3>
+    <div class="legend-block">
+      <h4>节点度数</h4>
+      <div class="legend-item"><div class="sw-circle" style="background:#1a2520;border:3px solid #44aa66;"></div> ★ 枢纽 (d=4-5)</div>
+      <div class="legend-item"><div class="sw-circle" style="background:#1a1a2a;border:2px solid #5577aa;"></div> 常规 (d=2-3)</div>
+      <div class="legend-item"><div class="sw-circle" style="background:#1a1515;border:2px solid #884444;"></div> ☠ 死胡同 (d=1)</div>
+    </div>
+    <hr class="leg">
+    <div class="legend-block">
+      <h4>连接类型</h4>
+      <div class="legend-item"><div style="width:24px;height:2px;background:#445577;"></div> 实线通路</div>
+      <div class="legend-item"><div style="width:24px;height:0;border-top:1.5px dashed #6688aa;"></div> 对角捷径</div>
+      <div class="legend-item"><div style="width:24px;height:0;border-top:2px dashed #ff4444;"></div> SeverLink 切断</div>
+      <div class="legend-item"><div style="width:24px;height:0;border-top:1.5px dashed #7799aa;"></div> 可切断边</div>
+    </div>
+    <hr class="leg">
+    <div class="legend-block">
+      <h4>区域扫描</h4>
+      <div class="legend-item"><div style="width:24px;height:0;border-top:2px dashed #ff9944;"></div> 十字扫描 (d≤1)</div>
+      <div class="legend-item"><div style="width:24px;height:0;border-top:2px dashed #66ccff;"></div> 路径扫描</div>
+    </div>
+    <hr class="leg">
+    <p style="font-size:10px;color:#666;margin-top:4px;">
+      当前 SeverLink 切断了 12-17<br>
+      → 南侧节点(15-24)与中枢的<br>
+      　直连被阻断，必须绕行
+    </p>
+  </div>
+
+</div>
+
+<!-- 图的关键属性 -->
+<div class="analysis">
+  <h3>图的关键属性</h3>
+  <div class="prop-grid">
+    <div class="prop-card"><div class="val">25</div><div class="lbl">总节点</div></div>
+    <div class="prop-card"><div class="val">38</div><div class="lbl">总边数（含对角）</div></div>
+    <div class="prop-card"><div class="val">1-5</div><div class="lbl">度数范围</div></div>
+    <div class="prop-card"><div class="val">3</div><div class="lbl">枢纽 (★ d≥4)</div></div>
+    <div class="prop-card"><div class="val">5</div><div class="lbl">死胡同 (☠ d=1)</div></div>
+    <div class="prop-card"><div class="val">4处</div><div class="lbl">断路（人为隔断）</div></div>
+    <div class="prop-card"><div class="val">6条</div><div class="lbl">对角捷径</div></div>
+    <div class="prop-card"><div class="val">1处</div><div class="lbl">SeverLink 切断</div></div>
+  </div>
+</div>
+
+<!-- 战术地形分析 -->
+<div class="connection-table" style="margin-top:20px;">
+  <h3 style="font-size:14px;color:#aaa;margin-bottom:10px;text-align:center;">战术地形分析</h3>
+  <table>
+    <tr><th>地形</th><th>节点</th><th>特征</th><th>适合</th></tr>
+    <tr>
+      <td>中枢三连</td><td>11(d=5), 12(d=4), 13(d=5)</td>
+      <td>全场度数最高，互连紧密。信息传播快、机动性强，但也是扫描的"必查区"</td>
+      <td>机动流核心、假信号布置（高风险高回报）</td>
+    </tr>
+    <tr>
+      <td>东侧死胡同</td><td>04(d=1), 09(d=1), 19(d=2), 24(d=1)</td>
+      <td>与中枢隔断（06-07断路、03-04断路、18-19断路），几乎孤立</td>
+      <td>遮蔽流藏核心（安全性高、但被发现后逃生路径少）</td>
+    </tr>
+    <tr>
+      <td>西侧走廊</td><td>00,01,05,10,15,20</td>
+      <td>度数均衡(2-3)，线性排列。05-10 有断路限制南北直通</td>
+      <td>常规布防、渐进侦察路线</td>
+    </tr>
+    <tr>
+      <td>南侧破碎区</td><td>17,18,19,21,22,23,24</td>
+      <td>12-17被SeverLink切断后，南侧与中枢失去直连，需绕行16或22</td>
+      <td>遮蔽流反制枢纽（切断后对方必须绕路）</td>
+    </tr>
+  </table>
+</div>
+
+<!-- 总结 -->
+<p class="note">
+  <strong>设计要点：</strong>棋盘外观保留 Battleship 直觉（5×5 坐标），但连接关系由设计师配置而非曼哈顿自动生成。
+  断路制造了"咽喉"（06-07 断路将战场分为东西两半）、死胡同是天然藏身处、SeverLink 可以动态改变拓扑。
+  三流派各有关键地形：侦察流控制中枢获得信息优势，轰炸流利用死胡同的孤立性饱和打击，遮蔽流在断路处布置假信号或切断关键边。
+  <br><br>
+  这个方案的核心原则：<strong>玩家看到的是格子，但决策依据的是连接关系。</strong>
+</p>
+
+</body>
+</html>

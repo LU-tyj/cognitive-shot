@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3×3×3 联通战场示意图 — Cognitive Shot</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a2e;
+    color: #e0e0e0;
+    font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 24px; min-height: 100vh;
+  }
+  h1 { font-size: 22px; margin-bottom: 6px; color: #fff; }
+  .subtitle { font-size: 13px; color: #888; margin-bottom: 20px; }
+
+  .main-layout { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+
+  /* ===== 战场 SVG 画布 ===== */
+  .board-wrap {
+    background: #0d0d1a; border: 1px solid #2a2a4a; border-radius: 14px;
+    padding: 16px; position: relative;
+    box-shadow: 0 0 60px rgba(80,120,255,0.06);
+  }
+  .board-wrap svg { display: block; }
+
+  /* ===== 图例 ===== */
+  .legend {
+    background: #161630; border: 1px solid #2a2a4a; border-radius: 12px;
+    padding: 18px; min-width: 220px; font-size: 12px;
+  }
+  .legend h3 { font-size: 13px; margin-bottom: 12px; color: #aaa; }
+  .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .legend-item .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+  .legend-item .line-sample { width: 28px; height: 2px; flex-shrink: 0; }
+  hr.leg { border-color: #2a2a4a; margin: 10px 0; }
+
+  /* ===== 回合流程 ===== */
+  .flow-section { margin-top: 28px; width: 100%; max-width: 960px; }
+  .flow-section h3 { font-size: 14px; color: #aaa; margin-bottom: 12px; text-align: center; }
+  .flow-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .flow-step {
+    background: #161630; border: 1px solid #2a2a4a; border-radius: 8px;
+    padding: 10px 14px; font-size: 11px; text-align: center; min-width: 90px;
+  }
+  .flow-step .turn { font-size: 10px; color: #7799cc; margin-bottom: 3px; }
+  .flow-step .action { color: #ccc; }
+  .flow-step .result { color: #ff9944; font-weight: 600; margin-top: 2px; }
+
+  /* ===== 对比表 ===== */
+  .compare-table { margin-top: 24px; width: 100%; max-width: 960px; }
+  .compare-table table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .compare-table th { background: #1a1a35; color: #7799cc; padding: 7px 10px; text-align: left; font-weight: 600; }
+  .compare-table td { padding: 7px 10px; border-bottom: 1px solid #1a1a35; }
+  .check { color: #66cc66; }
+  .cross { color: #cc4444; }
+
+  .note { font-size: 11px; color: #666; margin: 20px 0; text-align: center; max-width: 700px; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<h1>Cognitive Shot — 方案 A：3×3×3 层级 + 跨 Zone 联通图</h1>
+<div class="subtitle">
+  Zone = 虚线视觉分组（非物理容器） | SubZone = 图中的实际节点 | 边 = 连通关系（相邻 SubZone 可传递信息/核心可沿边移动）
+</div>
+
+<div class="main-layout">
+
+  <!-- 战场 SVG -->
+  <div class="board-wrap">
+    <svg width="680" height="680" viewBox="0 0 680 680" xmlns="http://www.w3.org/2000/svg">
+
+      <defs>
+        <!-- Zone 虚线框裁剪/样式 -->
+        <filter id="glow-core"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow-hint"><feGaussianBlur stdDeviation="1.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#334466"/>
+        </marker>
+      </defs>
+
+      <!-- ========== 边（连接线）先画，在节点下方 ========== -->
+      <g id="edges" stroke="#334466" stroke-width="1.5" fill="none" opacity="0.7">
+        <!-- Zone 内部边：每个 Zone 内 3 个 SubZone 两两相连 -->
+        <!-- Zone_00 内部 -->
+        <line x1="122" y1="92" x2="172" y2="92"/>
+        <line x1="172" y1="92" x2="222" y2="92"/>
+        <!-- Zone_01 内部 -->
+        <line x1="342" y1="92" x2="392" y2="92"/>
+        <line x1="392" y1="92" x2="442" y2="92"/>
+        <!-- Zone_02 内部 -->
+        <line x1="562" y1="92" x2="612" y2="92"/>
+        <line x1="612" y1="92" x2="662" y2="92"/>
+        <!-- Zone_10 内部 -->
+        <line x1="122" y1="312" x2="172" y2="312"/>
+        <line x1="172" y1="312" x2="222" y2="312"/>
+        <!-- Zone_11 内部 -->
+        <line x1="342" y1="312" x2="392" y2="312"/>
+        <line x1="392" y1="312" x2="442" y2="312"/>
+        <!-- Zone_12 内部 -->
+        <line x1="562" y1="312" x2="612" y2="312"/>
+        <line x1="612" y1="312" x2="662" y2="312"/>
+        <!-- Zone_20 内部 -->
+        <line x1="122" y1="532" x2="172" y2="532"/>
+        <line x1="172" y1="532" x2="222" y2="532"/>
+        <!-- Zone_21 内部 -->
+        <line x1="342" y1="532" x2="392" y2="532"/>
+        <line x1="392" y1="532" x2="442" y2="532"/>
+        <!-- Zone_22 内部 -->
+        <line x1="562" y1="532" x2="612" y2="532"/>
+        <line x1="612" y1="532" x2="662" y2="532"/>
+
+        <!-- 跨 Zone 边：右 SubZone → 相邻 Zone 左 SubZone（水平） -->
+        <line x1="222" y1="92"  x2="342" y2="92"  stroke="#445577" stroke-width="2"/>  <!-- Z00_R → Z01_L -->
+        <line x1="442" y1="92"  x2="562" y2="92"  stroke="#445577" stroke-width="2"/>  <!-- Z01_R → Z02_L -->
+        <line x1="222" y1="312" x2="342" y2="312" stroke="#445577" stroke-width="2"/>  <!-- Z10_R → Z11_L -->
+        <line x1="442" y1="312" x2="562" y2="312" stroke="#445577" stroke-width="2"/>  <!-- Z11_R → Z12_L -->
+        <line x1="222" y1="532" x2="342" y2="532" stroke="#445577" stroke-width="2"/>  <!-- Z20_R → Z21_L -->
+        <line x1="442" y1="532" x2="562" y2="532" stroke="#445577" stroke-width="2"/>  <!-- Z21_R → Z22_L -->
+
+        <!-- 跨 Zone 边：下 SubZone → 相邻 Zone 上 SubZone（垂直） -->
+        <line x1="122" y1="112" x2="122" y2="292" stroke="#445577" stroke-width="2"/>
+        <line x1="172" y1="112" x2="172" y2="292" stroke="#445577" stroke-width="2"/>
+        <line x1="222" y1="112" x2="222" y2="292" stroke="#445577" stroke-width="2"/>
+        <line x1="342" y1="112" x2="342" y2="292" stroke="#445577" stroke-width="2"/>
+        <line x1="392" y1="112" x2="392" y2="292" stroke="#445577" stroke-width="2"/>
+        <line x1="442" y1="112" x2="442" y2="292" stroke="#445577" stroke-width="2"/>
+        <line x1="562" y1="112" x2="562" y2="292" stroke="#445577" stroke-width="2"/>
+        <line x1="612" y1="112" x2="612" y2="292" stroke="#445577" stroke-width="2"/>
+        <line x1="662" y1="112" x2="662" y2="292" stroke="#445577" stroke-width="2"/>
+        <line x1="122" y1="332" x2="122" y2="512" stroke="#445577" stroke-width="2"/>
+        <line x1="172" y1="332" x2="172" y2="512" stroke="#445577" stroke-width="2"/>
+        <line x1="222" y1="332" x2="222" y2="512" stroke="#445577" stroke-width="2"/>
+        <line x1="342" y1="332" x2="342" y2="512" stroke="#445577" stroke-width="2"/>
+        <line x1="392" y1="332" x2="392" y2="512" stroke="#445577" stroke-width="2"/>
+        <line x1="442" y1="332" x2="442" y2="512" stroke="#445577" stroke-width="2"/>
+        <line x1="562" y1="332" x2="562" y2="512" stroke="#445577" stroke-width="2"/>
+        <line x1="612" y1="332" x2="612" y2="512" stroke="#445577" stroke-width="2"/>
+        <line x1="662" y1="332" x2="662" y2="512" stroke="#445577" stroke-width="2"/>
+
+        <!-- 跨 Zone 对角线边（可选：增强联通性） -->
+        <line x1="222" y1="112" x2="342" y2="292" stroke="#2a3a55" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="442" y1="112" x2="562" y2="292" stroke="#2a3a55" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="222" y1="332" x2="342" y2="512" stroke="#2a3a55" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="442" y1="332" x2="562" y2="512" stroke="#2a3a55" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="342" y1="112" x2="222" y2="292" stroke="#2a3a55" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="562" y1="112" x2="442" y2="292" stroke="#2a3a55" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="342" y1="332" x2="222" y2="512" stroke="#2a3a55" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="562" y1="332" x2="442" y2="512" stroke="#2a3a55" stroke-width="1" stroke-dasharray="4,3"/>
+      </g>
+
+      <!-- ========== Zone 虚线框（视觉分组，非物理容器） ========== -->
+      <g id="zone-boxes" fill="none" stroke-dasharray="6,4" stroke-width="1.5" opacity="0.5">
+        <!-- 第一行 -->
+        <rect x="102" y="62"  width="140" height="70" rx="6" stroke="#444466"/>
+        <rect x="322" y="62"  width="140" height="70" rx="6" stroke="#444466"/>
+        <rect x="542" y="62"  width="140" height="70" rx="6" stroke="#444466"/>
+        <!-- 第二行 -->
+        <rect x="102" y="282" width="140" height="70" rx="6" stroke="#444466"/>
+        <rect x="322" y="282" width="140" height="70" rx="6" stroke="#444466"/>
+        <rect x="542" y="282" width="140" height="70" rx="6" stroke="#444466"/>
+        <!-- 第三行 -->
+        <rect x="102" y="502" width="140" height="70" rx="6" stroke="#444466"/>
+        <rect x="322" y="502" width="140" height="70" rx="6" stroke="#444466"/>
+        <rect x="542" y="502" width="140" height="70" rx="6" stroke="#444466"/>
+      </g>
+
+      <!-- Zone 扫描高亮矩形（盖在虚线框上） -->
+      <g id="zone-scans" fill="none" stroke-width="3" rx="6">
+        <!-- Zone_01 已扫描 · 2核心 · 橙色 -->
+        <rect x="322" y="62" width="140" height="70" stroke="#ff9944" fill="rgba(255,150,50,0.08)"/>
+        <!-- Zone_10 已扫描 · 1核心 · 暖色 -->
+        <rect x="102" y="282" width="140" height="70" stroke="#ccaa33" fill="rgba(200,170,50,0.06)"/>
+        <!-- Zone_00 已扫描 · 0核心 · 蓝色 -->
+        <rect x="102" y="62" width="140" height="70" stroke="#3366aa" fill="rgba(50,100,200,0.06)"/>
+        <!-- Zone_12 已扫描 · 0核心 · 蓝色 -->
+        <rect x="542" y="282" width="140" height="70" stroke="#3366aa" fill="rgba(50,100,200,0.06)"/>
+        <!-- Zone_11 局部扫描中 · 虚线 -->
+        <rect x="322" y="282" width="140" height="70" stroke="#5577cc" stroke-dasharray="3,6" fill="rgba(80,120,200,0.04)"/>
+      </g>
+
+      <!-- ========== SubZone 节点 ========== -->
+      <g id="nodes" font-family="monospace" font-size="11" fill="#aaa" text-anchor="middle">
+
+        <!-- ===== 第一行 Zone ===== -->
+        <!-- Zone_00 (西北) — 3个都空了 -->
+        <circle cx="122" cy="97" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="122" y="101" font-size="10" fill="#555">✕</text>
+        <text x="122" y="122" font-size="9" fill="#444">SZ_00A</text>
+        <circle cx="172" cy="97" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="172" y="101" font-size="10" fill="#555">✕</text>
+        <text x="172" y="122" font-size="9" fill="#444">SZ_00B</text>
+        <circle cx="222" cy="97" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="222" y="101" font-size="10" fill="#555">✕</text>
+        <text x="222" y="122" font-size="9" fill="#444">SZ_00C</text>
+
+        <!-- Zone_01 (正北) — 2核心！A=有核, B=空, C=有核 -->
+        <circle cx="342" cy="97" r="16" fill="#2a1515" stroke="#ff4444" stroke-width="2.5" filter="url(#glow-core)"/>
+        <text x="342" y="101" font-size="12" fill="#ff6666" font-weight="700">●</text>
+        <text x="342" y="124" font-size="9" fill="#ff8866">SZ_01A</text>
+        <circle cx="392" cy="97" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="392" y="101" font-size="10" fill="#555">✕</text>
+        <text x="392" y="122" font-size="9" fill="#444">SZ_01B</text>
+        <circle cx="442" cy="97" r="16" fill="#2a1515" stroke="#ff4444" stroke-width="2.5" filter="url(#glow-core)"/>
+        <text x="442" y="101" font-size="12" fill="#ff6666" font-weight="700">●</text>
+        <text x="442" y="124" font-size="9" fill="#ff8866">SZ_01C</text>
+
+        <!-- Zone_02 (东北) — 未扫描，全是 Unknown -->
+        <circle cx="562" cy="97" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="562" y="101" font-size="13" fill="#444">?</text>
+        <text x="562" y="122" font-size="9" fill="#333">SZ_02A</text>
+        <circle cx="612" cy="97" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="612" y="101" font-size="13" fill="#444">?</text>
+        <text x="612" y="122" font-size="9" fill="#333">SZ_02B</text>
+        <circle cx="662" cy="97" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="662" y="101" font-size="13" fill="#444">?</text>
+        <text x="662" y="122" font-size="9" fill="#333">SZ_02C</text>
+
+        <!-- ===== 第二行 Zone ===== -->
+        <!-- Zone_10 (正西) — 1核心，哪个不确定（高亮中） -->
+        <circle cx="122" cy="317" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="122" y="321" font-size="10" fill="#555">✕</text>
+        <text x="122" y="342" font-size="9" fill="#444">SZ_10A</text>
+        <circle cx="172" cy="317" r="14" fill="#1a1a20" stroke="#eebb33" stroke-width="2" filter="url(#glow-hint)"/>
+        <text x="172" y="321" font-size="12" fill="#eebb33" font-weight="700">?</text>
+        <text x="172" y="342" font-size="9" fill="#cc9933">SZ_10B</text>
+        <circle cx="222" cy="317" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="222" y="321" font-size="10" fill="#555">✕</text>
+        <text x="222" y="342" font-size="9" fill="#444">SZ_10C</text>
+
+        <!-- Zone_11 (中枢) — 扫描返回 0 核心，2个排除，1个待确认 -->
+        <circle cx="342" cy="317" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="342" y="321" font-size="10" fill="#555">✕</text>
+        <text x="342" y="342" font-size="9" fill="#444">SZ_11A</text>
+        <circle cx="392" cy="317" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="392" y="321" font-size="10" fill="#555">✕</text>
+        <text x="392" y="342" font-size="9" fill="#444">SZ_11B</text>
+        <circle cx="442" cy="317" r="14" fill="#1a1a20" stroke="#335" stroke-width="1.5" stroke-dasharray="3,2"/>
+        <text x="442" y="321" font-size="11" fill="#555">?</text>
+        <text x="442" y="342" font-size="9" fill="#444">SZ_11C</text>
+
+        <!-- Zone_12 (正东) — 已扫描 0 核心，全部排除 -->
+        <circle cx="562" cy="317" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="562" y="321" font-size="10" fill="#555">✕</text>
+        <text x="562" y="342" font-size="9" fill="#444">SZ_12A</text>
+        <circle cx="612" cy="317" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="612" y="321" font-size="10" fill="#555">✕</text>
+        <text x="612" y="342" font-size="9" fill="#444">SZ_12B</text>
+        <circle cx="662" cy="317" r="14" fill="#1a1a26" stroke="#444" stroke-width="2"/>
+        <text x="662" y="321" font-size="10" fill="#555">✕</text>
+        <text x="662" y="342" font-size="9" fill="#444">SZ_12C</text>
+
+        <!-- ===== 第三行 Zone — 全部未扫描 ===== -->
+        <!-- Zone_20 (西南) -->
+        <circle cx="122" cy="537" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="122" y="541" font-size="13" fill="#444">?</text>
+        <text x="122" y="562" font-size="9" fill="#333">SZ_20A</text>
+        <circle cx="172" cy="537" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="172" y="541" font-size="13" fill="#444">?</text>
+        <text x="172" y="562" font-size="9" fill="#333">SZ_20B</text>
+        <circle cx="222" cy="537" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="222" y="541" font-size="13" fill="#444">?</text>
+        <text x="222" y="562" font-size="9" fill="#333">SZ_20C</text>
+
+        <!-- Zone_21 (正南) -->
+        <circle cx="342" cy="537" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="342" y="541" font-size="13" fill="#444">?</text>
+        <text x="342" y="562" font-size="9" fill="#333">SZ_21A</text>
+        <circle cx="392" cy="537" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="392" y="541" font-size="13" fill="#444">?</text>
+        <text x="392" y="562" font-size="9" fill="#333">SZ_21B</text>
+        <circle cx="442" cy="537" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="442" y="541" font-size="13" fill="#444">?</text>
+        <text x="442" y="562" font-size="9" fill="#333">SZ_21C</text>
+
+        <!-- Zone_22 (东南) -->
+        <circle cx="562" cy="537" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="562" y="541" font-size="13" fill="#444">?</text>
+        <text x="562" y="562" font-size="9" fill="#333">SZ_22A</text>
+        <circle cx="612" cy="537" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="612" y="541" font-size="13" fill="#444">?</text>
+        <text x="612" y="562" font-size="9" fill="#333">SZ_22B</text>
+        <circle cx="662" cy="537" r="14" fill="#1a1a30" stroke="#334" stroke-width="1.5"/>
+        <text x="662" y="541" font-size="13" fill="#444">?</text>
+        <text x="662" y="562" font-size="9" fill="#333">SZ_22C</text>
+      </g>
+
+      <!-- Zone 名称标签 -->
+      <g id="zone-names" font-size="10" fill="#666" text-anchor="middle">
+        <text x="172" y="55">Zone_00 · 西北</text>
+        <text x="392" y="55">Zone_01 · 正北</text>
+        <text x="612" y="55">Zone_02 · 东北</text>
+        <text x="172" y="275">Zone_10 · 正西</text>
+        <text x="392" y="275">Zone_11 · 中枢</text>
+        <text x="612" y="275">Zone_12 · 正东</text>
+        <text x="172" y="495">Zone_20 · 西南</text>
+        <text x="392" y="495">Zone_21 · 正南</text>
+        <text x="612" y="495">Zone_22 · 东南</text>
+      </g>
+
+      <!-- 区域扫描角标 -->
+      <g id="scan-badges" font-size="12" font-weight="700" text-anchor="middle">
+        <!-- Zone_00 · 0核心 -->
+        <circle cx="247" cy="62" r="12" fill="#3366aa" stroke="#1a1a2e" stroke-width="2"/>
+        <text x="247" y="66" fill="#fff" font-size="11">0</text>
+        <!-- Zone_01 · 2核心 -->
+        <circle cx="467" cy="62" r="12" fill="#ff6622" stroke="#1a1a2e" stroke-width="2"/>
+        <text x="467" y="66" fill="#fff" font-size="11">2</text>
+        <!-- Zone_10 · 1核心 -->
+        <circle cx="247" cy="282" r="12" fill="#cc8833" stroke="#1a1a2e" stroke-width="2"/>
+        <text x="247" y="286" fill="#fff" font-size="11">1</text>
+        <!-- Zone_12 · 0核心 -->
+        <circle cx="687" cy="282" r="12" fill="#3366aa" stroke="#1a1a2e" stroke-width="2"/>
+        <text x="687" y="286" fill="#fff" font-size="11">0</text>
+      </g>
+
+      <!-- 图例标注：箭头示意 -->
+      <g opacity="0.5">
+        <text x="280" y="98" font-size="9" fill="#556688">← 跨 Zone 边（实线）→</text>
+        <text x="280" y="322" font-size="9" fill="#445566">← 对角边（虚线，可选）→</text>
+        <text x="50"  y="200" font-size="9" fill="#556688" transform="rotate(-90,50,200)">跨 Zone 垂直边</text>
+      </g>
+
+    </svg>
+  </div>
+
+  <!-- 图例 -->
+  <div class="legend">
+    <h3>图例</h3>
+    <div class="legend-item"><div class="dot" style="background:#1a1a30;border:1.5px solid #334;"></div> Unknown · 未侦察</div>
+    <div class="legend-item"><div class="dot" style="background:#2a1515;border:2.5px solid #ff4444;"></div> Clear · 确认有核心 ●</div>
+    <div class="legend-item"><div class="dot" style="background:#1a1a26;border:2px solid #444;"></div> Clear · 确认空 ✕</div>
+    <div class="legend-item"><div class="dot" style="background:#1a1a20;border:2px solid #eebb33;"></div> 高概率 · 待精确侦察 ?</div>
+    <hr class="leg">
+    <div class="legend-item"><div class="line-sample" style="background:#445577;"></div> 跨 Zone 实线边</div>
+    <div class="legend-item"><div class="line-sample" style="background:#2a3a55;border:1px dashed #2a3a55;height:0;"></div> 对角虚线边</div>
+    <div class="legend-item"><div class="line-sample" style="background:#334466;"></div> Zone 内部边</div>
+    <hr class="leg">
+    <div class="legend-item"><div style="width:24px;height:24px;border-radius:12px;background:#ff6622;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;">2</div> 区域扫描结果（核心数）</div>
+    <div class="legend-item"><div style="width:24px;height:24px;border-radius:12px;background:#3366aa;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;">0</div> 排除区域</div>
+    <hr class="leg">
+    <p style="font-size:11px;color:#666;margin-top:6px;">当前：5/9 Zone已扫描<br>已定位 3 核心（Zone_01×2 + Zone_10×1）<br>Zone_11「中枢」扫描中</p>
+  </div>
+
+</div>
+
+<!-- 关键设计点 -->
+<div class="flow-section">
+  <h3>图的关键属性</h3>
+  <div class="flow-row">
+    <div class="flow-step">
+      <div class="turn">联通性</div>
+      <div class="action">27 个 SubZone 在同一张连通图上</div>
+      <div class="result">无孤立节点</div>
+    </div>
+    <div class="flow-step">
+      <div class="turn">度数分布</div>
+      <div class="action">角 SubZone: 2-3 度<br>边 SubZone: 3-5 度<br>中枢 SubZone: 5-8 度</div>
+      <div class="result">天然不对称</div>
+    </div>
+    <div class="flow-step">
+      <div class="turn">核心移动</div>
+      <div class="action">核心沿边移动至相邻 SubZone<br>（不限于同一 Zone 内）</div>
+      <div class="result">跨 Zone 逃逸</div>
+    </div>
+    <div class="flow-step">
+      <div class="turn">区域扫描</div>
+      <div class="action">Zone 级：返回该 Zone 内<br>SubZone 核心总数</div>
+      <div class="result">0-3 整数</div>
+    </div>
+    <div class="flow-step">
+      <div class="turn">信息传播</div>
+      <div class="action">沿边扩散：侦察 1 个 SubZone<br>→ 相邻 SubZone 获得可疑度</div>
+      <div class="result">连锁信息</div>
+    </div>
+    <div class="flow-step">
+      <div class="turn">切断边</div>
+      <div class="action">遮蔽流可切断跨 Zone 边<br>阻止信息传播/核心移动</div>
+      <div class="result">战术分隔</div>
+    </div>
+  </div>
+</div>
+
+<!-- 对比 -->
+<div class="compare-table">
+  <h3 style="font-size:14px;color:#aaa;margin-bottom:10px;text-align:center;">方案 A（联通图） vs 方案 B（5×5 平面）</h3>
+  <table>
+    <tr><th>维度</th><th>方案 A：3×3×3 联通图</th><th>方案 B：5×5 平面网格</th></tr>
+    <tr><td>总节点</td><td>27 SubZone</td><td>25 节点</td></tr>
+    <tr><td>拓扑结构</td><td>Zone 虚线分组 + SubZone 实边连通</td><td>单层 5×5 网格</td></tr>
+    <tr><td>区域扫描</td><td><span class="check">Zone = 天然扫描单位</span></td><td><span class="cross">需定义形状（十字/田字/邻域）</span></td></tr>
+    <tr><td>联通可视化</td><td><span class="check">实线边跨越 Zone 边界</span></td><td><span class="check">网格边天然可见</span></td></tr>
+    <tr><td>信息层级</td><td><span class="check">Zone 宏观 + SubZone 微观</span></td><td><span class="cross">单层</span></td></tr>
+    <tr><td>度数多样性</td><td><span class="check">2-8 度，中枢天然重要</span></td><td>2-4 度，较均匀</td></tr>
+    <tr><td>核心移动策略</td><td>跨 Zone 逃逸（需切断边反制）</td><td>网格内跳转</td></tr>
+    <tr><td>实现复杂度</td><td>中（双层结构 + 图边管理）</td><td><span class="check">低（平面数组）</span></td></tr>
+  </table>
+</div>
+
+<p class="note">
+  <strong>方案 A 的核心改进：</strong>Zone 退化为<strong>虚线视觉分组</strong>——它不物理隔离 SubZone，只是区域扫描的"查询范围"。
+  SubZone 之间的<strong>实线边</strong>才是真正的拓扑结构。核心可以沿边从 Zone_01 的 SubZone 移动到 Zone_02 的 SubZone。
+  玩家看到的不再是 9 个独立容器，而是<strong>一张 27 节点的连通图</strong>——有枢纽、有边缘、有切断。
+</p>
+
+</body>
+</html>

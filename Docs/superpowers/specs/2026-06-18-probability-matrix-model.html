@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>双层约束概率矩阵模型 — 实例推演</title>
+<style>
+  :root {
+    --bg: #1a1a2e; --surface: #16213e; --surface2: #0f3460;
+    --accent: #e94560; --gold: #f0a500; --text: #e0e0e0; --text2: #a0a0b0;
+    --border: #2a2a4a;
+    --green: #4ecdc4; --yellow: #f0c040; --red: #e94560; --gray: #555;
+    --ephemeral: #4ecdc4; --persistent: #f0a500;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.75; font-size: 14px;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 40px 24px; }
+  h1 { font-size: 28px; color: var(--accent); margin-bottom: 4px; }
+  h1 + p { color: var(--text2); margin-bottom: 32px; }
+  h2 { font-size: 22px; color: var(--gold); margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 17px; color: var(--text); margin: 24px 0 8px; }
+  h4 { font-size: 14px; color: var(--text2); margin: 16px 0 6px; }
+  p { margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+  th, td { padding: 6px 10px; text-align: left; border: 1px solid var(--border); }
+  th { background: var(--surface2); color: var(--gold); font-weight: 600; }
+  tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+
+  .callout {
+    padding: 10px 14px; margin: 14px 0; border-radius: 6px; border-left: 4px solid;
+  }
+  .callout.info  { background: rgba(78,205,196,0.08); border-color: var(--green); }
+  .callout.warn  { background: rgba(233,69,96,0.08); border-color: var(--red); }
+
+  /* ─── 5×5 Grid ─── */
+  .grid-container { display: flex; gap: 40px; flex-wrap: wrap; margin: 16px 0; justify-content: center; }
+  .grid-wrapper { text-align: center; }
+  .grid-wrapper h4 { margin-bottom: 8px; }
+  .grid {
+    display: grid; grid-template-columns: repeat(5, 52px); grid-template-rows: repeat(5, 52px);
+    gap: 3px; background: var(--border); padding: 3px; border-radius: 6px;
+  }
+  .cell {
+    width: 52px; height: 52px; border-radius: 3px; display: flex;
+    align-items: center; justify-content: center; font-size: 11px;
+    font-weight: 700; position: relative; cursor: default;
+    font-family: "SF Mono", "Fira Code", monospace;
+  }
+  .cell .id { position: absolute; top: 2px; left: 4px; font-size: 9px; opacity: 0.6; }
+  .cell .pct { font-size: 12px; }
+  .cell.core { box-shadow: 0 0 0 2px #fff, 0 0 8px rgba(255,255,255,0.5); }
+  .cell.scanned { outline: 2px dashed var(--yellow); outline-offset: -2px; }
+
+  /* ─── Color by probability ─── */
+  .p-high  { background: #1a5c4a; color: var(--green); }  /* >60% */
+  .p-mid   { background: #5c4a1a; color: var(--yellow); } /* 20-60% */
+  .p-low   { background: #3a1a1a; color: var(--red); }    /* 5-20% */
+  .p-zero  { background: #1a1a1a; color: var(--gray); }   /* <5% */
+
+  /* ─── Constraint badges ─── */
+  .badge {
+    display: inline-block; padding: 1px 7px; border-radius: 8px; font-size: 11px; font-weight: 600;
+  }
+  .badge.ephemeral { background: var(--green); color: #000; }
+  .badge.persistent { background: var(--gold); color: #000; }
+
+  /* ─── Step flow ─── */
+  .step { margin: 20px 0; }
+  .step-header {
+    padding: 8px 14px; border-radius: 6px 6px 0 0;
+    font-weight: 700; font-size: 14px;
+  }
+  .step-header.turn1 { background: var(--surface2); color: var(--green); }
+  .step-header.enemy { background: var(--surface2); color: var(--red); }
+  .step-header.turn2 { background: var(--surface2); color: var(--gold); }
+  .step-body {
+    padding: 14px; border: 1px solid var(--border); border-top: none; border-radius: 0 0 6px 6px;
+    background: rgba(255,255,255,0.02);
+  }
+
+  /* ─── Legend ─── */
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; margin: 8px 0; font-size: 12px; }
+  .legend span { display: flex; align-items: center; gap: 4px; }
+  .legend .swatch { width: 16px; height: 16px; border-radius: 3px; display: inline-block; }
+
+  /* ─── Constraint table ─── */
+  .constraint-list { margin: 10px 0; }
+  .constraint-item {
+    padding: 4px 10px; margin: 3px 0; border-radius: 4px;
+    font-size: 13px; font-family: "SF Mono", "Fira Code", monospace;
+  }
+  .constraint-item.eph { background: rgba(78,205,196,0.10); border-left: 3px solid var(--green); }
+  .constraint-item.per { background: rgba(240,165,0,0.10); border-left: 3px solid var(--gold); }
+
+  .analysis-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 12px 0;
+  }
+  .analysis-card {
+    padding: 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+  }
+  .analysis-card h4 { margin-top: 0; color: var(--gold); }
+
+  @media (max-width: 700px) {
+    .grid { grid-template-columns: repeat(5, 36px); grid-template-rows: repeat(5, 36px); }
+    .cell { width: 36px; height: 36px; font-size: 9px; }
+    .cell .pct { font-size: 10px; }
+    .analysis-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<h1>双层约束概率矩阵模型</h1>
+<p>实例推演 · 2026-06-18 · 含游戏性影响分析</p>
+
+<div class="callout info">
+<strong>核心设计：</strong>矩阵不清除。每条约束有自己的<strong>生命周期</strong>——回合约束到期移除，持久约束跨回合保留。核心移动时持久约束自动迁移。
+</div>
+
+<!-- ═══════════════════════════════════════════ -->
+<h2>一、初始状态</h2>
+
+<p><strong>真实核心位置（地面真相，玩家不可见）：</strong></p>
+<table>
+  <tr><th>AI 核心</th><td>节点 <strong>[06]</strong></td><td>节点 <strong>[12]</strong></td><td>节点 <strong>[18]</strong></td></tr>
+  <tr><th>玩家核心</th><td>节点 [08]</td><td>节点 [16]</td><td>节点 [22]</td></tr>
+</table>
+
+<h4>初始概率矩阵（双方视角）</h4>
+<p>全盲开局：25 节点各 3/25 = <strong>12%</strong>，P 值和 = 3。</p>
+
+<div class="grid-container">
+<div class="grid-wrapper"><h4>玩家视角 = AI 视角</h4>
+<div class="grid" id="g0"></div></div>
+</div>
+
+<!-- ═══════════════════════════════════════════ -->
+<h2>二、完整推演（3 回合）</h2>
+
+<!-- ─── STEP 1 ─── -->
+<div class="step">
+<div class="step-header turn1">回合 1 · 玩家回合 · Intent 阶段</div>
+<div class="step-body">
+
+<p>Intent 预告：AI 将侦察十字形（中心 [16]），攻击 [16]。</p>
+
+<p><strong>玩家操作：</strong>打出"就近侦察"——<strong>十字形扫描中心 [12]</strong>，覆盖 {07, 11, 12, 13, 17}。</p>
+
+<p>扫描结果：<strong>该十字形内有 1 个 AI 核心</strong>（[12] 确有核心）。</p>
+
+<p><strong>写入矩阵——约束 C₁</strong>：
+<span class="badge ephemeral">Ephemeral</span> {07,11,12,13,17} 中恰好有 1 个核心</p>
+
+<h4>矩阵更新后（玩家 UI 显示）：</h4>
+<p>C₁ 约束下：5 节点争 1 核心 → 每节点 P=20%。剩余 2 核心均匀分布在其余 20 节点 → 每节点 P=10%。</p>
+
+<div class="grid-container">
+<div class="grid-wrapper"><h4>玩家 UI（显示扫描区域）</h4>
+<div class="grid" id="g1"></div></div>
+</div>
+
+<div class="legend">
+  <span><span class="swatch p-high"></span> &gt;60%</span>
+  <span><span class="swatch p-mid"></span> 20-60%</span>
+  <span><span class="swatch p-low"></span> 5-20%</span>
+  <span><span class="swatch p-zero"></span> &lt;5%</span>
+  <span style="border:2px dashed var(--yellow);padding:2px 6px;border-radius:3px;">扫描区域</span>
+  <span style="box-shadow:0 0 0 2px #fff;padding:2px 6px;border-radius:3px;">真实核心</span>
+</div>
+</div></div>
+
+<!-- ─── STEP 2 ─── -->
+<div class="step">
+<div class="step-header turn1">回合 1 · 玩家回合 · 攻击</div>
+<div class="step-body">
+
+<p>玩家攻击 <strong>[12]</strong>（扫描区域中概率最高之一）。</p>
+<p><strong>命中！</strong> 核心 [12] 被摧毁。</p>
+
+<p><strong>写入矩阵——约束 C₂</strong>：
+<span class="badge persistent">Persistent</span> [12] 无核心（P=0%，攻击确认，不可逆）</p>
+
+<p>C₁ 仍有效（{07,11,12,13,17} 中有 1 核心，但 [12] 无核心 → 核心必在 {07,11,13,17} 中）。</p>
+<p>剩余 2 核心（[06] 和 [18]）均匀分布于其余 20 节点。</p>
+
+<div class="grid-container">
+<div class="grid-wrapper"><h4>玩家 UI（攻击后）</h4>
+<div class="grid" id="g1a"></div></div>
+</div>
+
+<p>玩家点击<strong>"结束回合"</strong>。</p>
+
+<p style="color: var(--yellow);"><strong>回合结束处理：</strong>C₁（Ephemeral）<strong>被移除</strong>。C₂（Persistent，攻击确认）<strong>保留</strong>。</p>
+
+<h4>当前活跃约束：</h4>
+<div class="constraint-list">
+  <div class="constraint-item per"><strong>C₂ [Persistent]</strong> [12]=0%（攻击确认）— 永久保留</div>
+</div>
+<p>移除 C₁ 后：剩余 2 核心均匀分布于 24 节点（除 [12]），每节点 P = 2/24 ≈ <strong>8.3%</strong>。</p>
+<p style="color: var(--text2);">此时矩阵中已无玩家扫描信息——AI 读矩阵时看不到玩家的侦察结果 ✅</p>
+</div></div>
+
+<!-- ─── STEP 3 ─── -->
+<div class="step">
+<div class="step-header enemy">回合 1 · 敌方回合</div>
+<div class="step-body">
+
+<p>AI 执行原子操作：<strong>侦察十字形（中心 [08]）→ 攻击</strong>。</p>
+
+<p>扫描覆盖 {03, 07, 08, 09, 13}，返回：<strong>该十字形内有 1 个玩家核心</strong>（[08] 确有核心）。</p>
+
+<p><strong>写入矩阵——约束 C₃</strong>：
+<span class="badge persistent">Persistent</span> {03,07,08,09,13} 中恰好有 1 个核心</p>
+
+<p>约束叠加（C₂ + C₃）：</p>
+<ul>
+  <li>[12] = 0%（C₂ 排除）</li>
+  <li>{03,07,08,09,13} 争 1 核心 → 每节点 P ≈ 18.2%</li>
+  <li>剩余 18 节点分 1 核心 → 每节点 P ≈ 5.6%</li>
+</ul>
+
+<p>AI 瞄准：Top(3+2=5) → 从 {03,07,08,09,13} 中随机选一个 + 机会 → 攻击 [08] → 命中！写入 C₄（Persistent，[08] 无核心）。</p>
+
+<h4>矩阵（敌方回合结束后）：</h4>
+<div class="grid-container">
+<div class="grid-wrapper"><h4>AI 视角 = 玩家视角</h4>
+<div class="grid" id="ge1"></div></div>
+</div>
+
+<div class="constraint-list">
+  <div class="constraint-item per"><strong>C₂</strong> [12]=0%（攻击确认）</div>
+  <div class="constraint-item per"><strong>C₃</strong> {03,07,08,09,13} 有 1 核心（AI 侦察）</div>
+  <div class="constraint-item per"><strong>C₄</strong> [08]=0%（AI 攻击确认）</div>
+</div>
+<p>移除 C₄ 后：{03,07,09,13} 中必有 1 核心（各 25%），剩余 20 节点分 1 核心（各 5%）。</p>
+<p style="color: var(--green);">AI 的侦察结果在矩阵中，下一回合玩家可以看到 ✅</p>
+</div></div>
+
+<!-- ─── STEP 4 ─── -->
+<div class="step">
+<div class="step-header turn2">回合 2 · 玩家回合</div>
+<div class="step-body">
+
+<p>玩家开局看到矩阵——包含 C₂ + C₃ + C₄ 三个持久约束。</p>
+<p>玩家打出 <strong>"精确锁定"（永久追踪牌）→ 目标 [06]</strong>。</p>
+
+<p><strong>写入矩阵——约束 C₅</strong>：
+<span class="badge persistent">Persistent</span> [06] 有核心（永久追踪，持续 3 回合）</p>
+
+<p>叠加后：[06] = 100%（追踪确认）。{03,07,09,13} 争 1 核心（各 25%）。其余 19 节点 = 0%（2 核心已定位）。</p>
+
+<div class="grid-container">
+<div class="grid-wrapper"><h4>玩家 UI（追踪生效）</h4>
+<div class="grid" id="g2"></div></div>
+</div>
+
+<p>玩家攻击 [06] → <strong>命中！</strong> 核心 [06] 被摧毁。写入 C₆（Persistent，[06] 无核心）。</p>
+<p>但——<strong>AI 移动了核心 [18] 到 [19]</strong>（敌方回合的移动操作）。</p>
+
+<p style="color: var(--gold);"><strong>持久约束迁移：</strong>C₅ 追踪的 [06] 已摧毁，追踪结束。<br>
+但假如 C₅ 追踪的是 [18]（尚未被攻击），AI 移动 [18]→[19] 后，C₅ 自动迁移到 [19]——<strong>引擎统一处理，卡牌不需要"额外处理"</strong>。</p>
+
+<p>玩家结束回合 → Ephemeral 层清空（本回合无 Ephemeral 扫描约束）。矩阵仅保留 Persistent 约束。</p>
+</div></div>
+
+<!-- ─── STEP 5 ─── -->
+<div class="step">
+<div class="step-header turn2">回合 2 · 后续 & 回合 3</div>
+<div class="step-body">
+
+<p>敌方回合：AI 侦察十字形 [19] → 发现 0 个玩家核心 → 写入 Persistent 约束。</p>
+<p>AI 攻击 → 未中。</p>
+
+<p><strong>回合 3 开局矩阵：</strong></p>
+
+<div class="constraint-list">
+  <div class="constraint-item per"><strong>C₂</strong> [12]=0%</div>
+  <div class="constraint-item per"><strong>C₃</strong> {03,07,08,09,13} 有 1 核心</div>
+  <div class="constraint-item per"><strong>C₄</strong> [08]=0%</div>
+  <div class="constraint-item per"><strong>C₆</strong> [06]=0%</div>
+  <div class="constraint-item per"><strong>C₇</strong> {14,18,19,23,24} 有 0 核心（AI 侦察）</div>
+</div>
+
+<p>此时仅剩 1 个 AI 核心（[18]→已移走，在未知位置），1 个玩家核心。双方在越来越窄的概率空间中博弈——<strong>不是信息爆炸，而是自然收窄</strong>。</p>
+</div></div>
+
+<!-- ═══════════════════════════════════════════ -->
+<h2>三、约束生命周期规则总结</h2>
+
+<table>
+  <tr><th>约束来源</th><th>层级</th><th>生命周期</th><th>核心移动时</th></tr>
+  <tr><td>玩家普通扫描</td><td><span class="badge ephemeral">Ephemeral</span></td><td>玩家回合结束时移除</td><td>N/A（已移除）</td></tr>
+  <tr><td>玩家攻击确认（命中/未中）</td><td><span class="badge persistent">Persistent</span></td><td>永久</td><td>不适用（节点被确认空/摧毁）</td></tr>
+  <tr><td>AI 侦察</td><td><span class="badge persistent">Persistent</span></td><td>永久</td><td>旧位置约束自动迁移到新位置</td></tr>
+  <tr><td>AI 攻击确认</td><td><span class="badge persistent">Persistent</span></td><td>永久</td><td>不适用</td></tr>
+  <tr><td>玩家永久追踪牌</td><td><span class="badge persistent">Persistent</span></td><td>卡牌效果持续时间</td><td>自动迁移到新位置 ✅</td></tr>
+</table>
+
+<!-- ═══════════════════════════════════════════ -->
+<h2>四、游戏性影响分析</h2>
+
+<div class="analysis-grid">
+
+<div class="analysis-card">
+<h4>✅ 侦察→攻击循环紧凑</h4>
+<p>普通扫描在回合结束清除 → 下回合开局矩阵不包含玩家扫描信息 →
+玩家每回合需要重新侦察来获取信息。这保持了"侦察→攻击"的回合内闭环，避免一张侦察牌产生跨回合永久价值。</p>
+</div>
+
+<div class="analysis-card">
+<h4>✅ 单向透明自然实现</h4>
+<p>玩家扫描（Ephemeral）在回合结束时消失，AI 的行动发生在敌方回合，此时矩阵中已无玩家扫描约束。AI 永远看不到玩家的扫描结果——不需要额外的"隐藏"逻辑。</p>
+</div>
+
+<div class="analysis-card">
+<h4>✅ AI 积累自身信息</h4>
+<p>AI 侦察/攻击写入 Persistent 层，跨回合保留。AI 不需要每回合从零开始侦察——它的信息随着时间收窄，瞄准越来越精准。这给予 AI 合理的成长感，防止 AI 显得"愚蠢"。</p>
+</div>
+
+<div class="analysis-card">
+<h4>✅ 永久追踪牌无需额外处理</h4>
+<p>核心移动时，引擎遍历 Persistent 约束，将绑定该核心的约束迁移到新位置。所有持久追踪牌（无论是玩家打出的还是 AI 的侦察结果）统一享受这个待遇——卡牌代码不需要监听 CoreMoved 事件。</p>
+</div>
+
+<div class="analysis-card">
+<h4>✅ 信息自然收窄，非爆炸</h4>
+<p>攻击确认（摧毁/未中）是永久的——排除节点。随着战斗推进，被排除的节点越来越多，搜索空间自然缩小。到战斗末期（2-3 核心被摧毁后），矩阵自然收窄到少数候选节点。这是"信息博弈自然收敛"而非"信息单向膨胀"。</p>
+</div>
+
+<div class="analysis-card">
+<h4>⚠️ 关注点：AI 侦察频率</h4>
+<p>AI 的侦察约束是 Persistent 的——如果 AI 每回合侦察 5 节点，4 回合后覆盖 20 节点。这会让 AI 的信息接近全知。需要控制 AI 的侦察频率（如每 2 回合侦察一次，或侦察覆盖限制在 ≤3 节点）。这是后续调优的核心旋钮。</p>
+</div>
+
+<div class="analysis-card">
+<h4>⚠️ 关注点：Ephemeral 清除时机的 UI 表达</h4>
+<p>玩家回合内扫描区域高亮，回合结束瞬间消失。玩家可能困惑"我刚才扫的区域怎么不亮了"。需要 UI 过渡（如高亮边框逐渐淡出，而非瞬间消失），传达"情报已过期"的信息。</p>
+</div>
+
+<div class="analysis-card">
+<h4>⚠️ 关注点：核心移动 + 持久约束的迁移范围</h4>
+<p>"自动迁移"适用于绑定到<strong>特定核心</strong>的约束（如"核心 #1 在 [06]"）。但 AI 的区域扫描约束（"{07,11,12,13,17} 有 1 核心"）不绑定具体核心——如果这个区域中的核心移走了，约束是否需要标记为"可能过期"？这取决于 Player-Core tracking 的粒度。</p>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════ -->
+<h2>五、与纯"清空矩阵"方案的对比</h2>
+
+<table>
+  <tr><th>维度</th><th>清空矩阵</th><th>双层约束（本方案）</th></tr>
+  <tr><td>AI 获取玩家信息</td><td>❌ 清空 = AI 看不到</td><td>✅ Ephemeral 自动到期 = AI 看不到</td></tr>
+  <tr><td>AI 自己积累信息</td><td>❌ 也被清空 → AI 每回合从零开始</td><td>✅ Persistent 保留 → AI 逐步收窄</td></tr>
+  <tr><td>永久追踪牌</td><td>❌ 需要额外处理（绕开清除逻辑）</td><td>✅ 持久约束，正常生命周期</td></tr>
+  <tr><td>核心移动响应</td><td>❌ 无响应（矩阵常清）</td><td>✅ 持久约束自动迁移</td></tr>
+  <tr><td>实现复杂度</td><td>低（全清）</td><td>中（约束分级 + 迁移）</td></tr>
+  <tr><td>数学一致性</td><td>⚠️ 清空 = 丢弃所有证据 → P 和跳变</td><td>✅ 仅移除到期约束 → P 和始终 = N_cores</td></tr>
+</table>
+
+</main>
+
+<script>
+// ─── Rendering utilities ───
+function makeGrid(containerId, probs, cores, scanned) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  probs = probs || {};
+  cores = cores || [];
+  scanned = scanned || new Set();
+  for (let i = 0; i < 25; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    const p = probs[i] !== undefined ? probs[i] : 0.12;
+    if (p > 0.6) cell.classList.add('p-high');
+    else if (p >= 0.2) cell.classList.add('p-mid');
+    else if (p >= 0.05) cell.classList.add('p-low');
+    else cell.classList.add('p-zero');
+    if (cores.includes(i)) cell.classList.add('core');
+    if (scanned.has(i)) cell.classList.add('scanned');
+    cell.innerHTML = `<span class="id">${String(i).padStart(2,'0')}</span><span class="pct">${Math.round(p*100)}%</span>`;
+    container.appendChild(cell);
+  }
+}
+
+// Initial grid - all 12%
+makeGrid('g0', Object.fromEntries([...Array(25)].map((_,i)=>[i,0.12])), [6,12,18], new Set());
+
+// Turn 1 after scan - cross at [12]: {07,11,12,13,17}
+(function() {
+  const probs = {};
+  const scanned = new Set([7,11,12,13,17]);
+  for (let i=0;i<25;i++) {
+    if (scanned.has(i)) probs[i] = 0.20;
+    else probs[i] = 0.10;
+  }
+  makeGrid('g1', probs, [6,12,18], scanned);
+})();
+
+// Turn 1 after attack - hit [12]
+(function() {
+  const probs = {};
+  const scanned = new Set([7,11,12,13,17]);
+  for (let i=0;i<25;i++) {
+    if (i === 12) probs[i] = 0;
+    else if ([7,11,13,17].includes(i)) probs[i] = 0.25;
+    else if (scanned.has(i)) probs[i] = 0; // [12] is 0
+    else probs[i] = 0.095; // 2 cores / 21 nodes ≈ 9.5%
+  }
+  probs[7]=probs[11]=probs[13]=probs[17]=0.25;
+  for (let i=0;i<25;i++) if (i!==12 && ![7,11,13,17].includes(i) && !scanned.has(i) && i!==12) {
+    // Actually let's simplify: 2 cores in 24 nodes (excluding dead [12])
+    // But [7,11,13,17] share 1 core → each 25%
+    // Remaining 20 nodes share 1 core → each 5%
+  }
+  const p = {};
+  for (let i=0;i<25;i++) {
+    if (i===12) p[i]=0;
+    else if ([7,11,13,17].includes(i)) p[i]=0.25;
+    else p[i]=0.05;
+  }
+  makeGrid('g1a', p, [6,18], scanned);
+})();
+
+// Enemy turn end
+(function() {
+  const scanned = new Set([3,7,8,9,13]);
+  const p = {};
+  for (let i=0;i<25;i++) {
+    if ([12,8].includes(i)) p[i]=0;
+    else if ([3,7,9,13].includes(i)) p[i]=0.25;
+    else if (i===8) p[i]=0;
+    else p[i]=0.05;
+  }
+  makeGrid('ge1', p, [6,18], scanned);
+})();
+
+// Turn 2 - after permanent tracking [06]
+(function() {
+  const p = {};
+  for (let i=0;i<25;i++) {
+    if ([12,8,6].includes(i)) p[i]=0; // 6 was tracked, hit, destroyed
+    else if ([3,7,9,13].includes(i)) p[i]=0.25;
+    else p[i]=0;
+  }
+  p[6]=0; // destroyed
+  makeGrid('g2', p, [18], new Set());
+})();
+</script>
+
+</body>
+</html>
