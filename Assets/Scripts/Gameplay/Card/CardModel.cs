@@ -8,7 +8,6 @@ namespace Gameplay.Card
     {
         private readonly CardDataSo _data;
 
-        /// <summary>实例化时自动生成，生命周期内不可变。不依赖 Unity InstanceID。</summary>
         public string CardId { get; }
 
         public string CardName          => _data.CardName;

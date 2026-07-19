@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Card UI Demo — Cognitive Shot</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #1a1410;
+    --card-bg1: #2a1f15;
+    --card-bg2: #1e1610;
+    --text: #c0b098;
+    --text-dim: #6a5a40;
+    --gold: #c9a96e;
+    --gold-dim: #8a7a5a;
+    --orb-size: 18px;
+  }
+
+  body {
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 50% 30%, #2a1f18 0%, transparent 70%),
+      radial-gradient(ellipse at 20% 80%, #1e1610 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, #1e1610 0%, transparent 50%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Noto Serif SC', serif;
+    padding: 40px 20px;
+    gap: 28px;
+  }
+
+  /* ── Ambient ── */
+  .ambient {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  }
+  .particle {
+    position: absolute; background: var(--gold); border-radius: 50%; opacity: 0;
+    animation: float 6s infinite;
+  }
+  .particle:nth-child(1) { width:3px; height:3px; left:15%; top:60%; }
+  .particle:nth-child(2) { width:2px; height:2px; left:75%; top:30%; animation-delay:1.5s; }
+  .particle:nth-child(3) { width:4px; height:4px; left:40%; top:20%; animation-delay:3s; }
+  .particle:nth-child(4) { width:2px; height:2px; left:60%; top:70%; animation-delay:4.5s; }
+  .particle:nth-child(5) { width:3px; height:3px; left:85%; top:55%; animation-delay:2s; }
+  @keyframes float {
+    0%,100% { opacity:0; transform:translateY(0) scale(1); }
+    20% { opacity:.6; }
+    50% { opacity:.3; transform:translateY(-30px) scale(1.5); }
+    80% { opacity:.1; }
+  }
+
+  /* ── Header ── */
+  .header {
+    position: relative; z-index: 1; text-align: center;
+  }
+  .header h1 {
+    font-size: 14px; font-weight: 400; letter-spacing: 0.3em;
+    color: var(--text-dim); text-transform: uppercase;
+  }
+  .header .sub {
+    font-size: 10px; color: #4a3a28; letter-spacing: 0.2em; margin-top: 4px;
+  }
+
+  /* ── Version Toggle ── */
+  .version-toggle {
+    position: relative; z-index: 1;
+    display: flex; gap: 0;
+    border: 1px solid rgba(140,120,100,0.3);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .version-toggle button {
+    padding: 8px 20px;
+    border: none;
+    background: rgba(0,0,0,0.3);
+    color: #7a6a50;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .version-toggle button.active {
+    background: rgba(200,160,60,0.15);
+    color: var(--gold);
+    font-weight: 700;
+  }
+  .version-toggle button:hover {
+    color: #b0a080;
+  }
+  .ver-label {
+    font-size: 10px; color: #4a3a28; letter-spacing: 0.1em;
+    position: relative; z-index: 1;
+  }
+
+  /* ── Cards Row ── */
+  .cards-row {
+    position: relative; z-index: 1;
+    display: flex;
+    gap: 40px;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  /* ============================================
+     CARD BASE
+     ============================================ */
+  .card {
+    width: 260px;
+    height: 380px;
+    position: relative;
+    border-radius: 14px;
+    background: linear-gradient(170deg, #2a1f15 0%, #1e1610 45%, #231a12 100%);
+    border: 2px solid #4a3a2a;
+    box-shadow:
+      0 0 0 1px #2a2018,
+      0 0 0 4px #1a1410,
+      0 0 0 5px #4a3a2a,
+      0 8px 32px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(255,255,255,0.02);
+    overflow: visible;
+    cursor: default;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    display: flex;
+    flex-direction: column;
+  }
+  .card:hover {
+    transform: translateY(-6px);
+    box-shadow:
+      0 0 0 1px #2a2018,
+      0 0 0 4px #1a1410,
+      0 0 0 5px #8a7a5a,
+      0 16px 40px rgba(0,0,0,0.7),
+      inset 0 1px 0 rgba(255,255,255,0.02);
+  }
+
+  /* Parchment texture */
+  .card::after {
+    content: '';
+    position: absolute; inset: 0; border-radius: 14px; pointer-events: none; z-index: 0;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,255,255,0.004) 3px, rgba(255,255,255,0.004) 4px),
+      radial-gradient(ellipse at 35% 25%, rgba(200,160,100,0.05) 0%, transparent 50%),
+      radial-gradient(ellipse at 65% 75%, rgba(200,160,100,0.03) 0%, transparent 50%);
+  }
+
+  /* Inner border */
+  .card-inner {
+    position: absolute; inset: 5px; border-radius: 9px;
+    border: 1px solid rgba(180,150,100,0.15);
+    pointer-events: none; z-index: 1;
+  }
+
+  /* Corner ornaments */
+  .corner { position: absolute; width: 20px; height: 20px; z-index: 3; pointer-events: none; }
+  .corner::before, .corner::after { content: ''; position: absolute; background: #6a5a3a; }
+  .corner-tl { top: 10px; left: 10px; } .corner-tr { top: 10px; right: 10px; }
+  .corner-bl { bottom: 10px; left: 10px; } .corner-br { bottom: 10px; right: 10px; }
+  .corner-tl::before { top:0; left:0; width:8px; height:1px; }
+  .corner-tl::after  { top:0; left:0; width:1px; height:8px; }
+  .corner-tr::before { top:0; right:0; width:8px; height:1px; }
+  .corner-tr::after  { top:0; right:0; width:1px; height:8px; }
+  .corner-bl::before { bottom:0; left:0; width:8px; height:1px; }
+  .corner-bl::after  { bottom:0; left:0; width:1px; height:8px; }
+  .corner-br::before { bottom:0; right:0; width:8px; height:1px; }
+  .corner-br::after  { bottom:0; right:0; width:1px; height:8px; }
+
+  /* Card content */
+  .card-content {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column;
+    height: 100%; padding: 16px 18px 14px;
+  }
+
+  /* ============================================
+     LAYER 1: Cost Orbs
+     ============================================ */
+  .cost-orbs {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 2px;
+    min-height: 32px;
+    align-items: center;
+  }
+  /* Arrangement containers */
+  .orbs-set {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  /* All orb arrangements: horizontal */
+  .orbs-set { flex-direction: row; }
+
+  /* Individual orb */
+  .orb {
+    width: var(--orb-size);
+    height: var(--orb-size);
+    border-radius: 50%;
+    position: relative;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    flex-shrink: 0;
+  }
+  .orb::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 4px; right: 4px; bottom: 6px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 35% 30%, rgba(255,255,255,0.35) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .orb:hover {
+    transform: scale(1.2);
+  }
+  .orb.lit {
+    box-shadow: 0 0 10px var(--orb-glow, rgba(200,200,200,0.6));
+    filter: brightness(1.3);
+  }
+
+  /* Orb colors */
+  .orb.colorless {
+    background: radial-gradient(circle at 40% 35%, #e8e8ec 0%, #a0a0a8 50%, #6a6a72 100%);
+    --orb-glow: rgba(180,180,200,0.6);
+    border: 1.5px solid #909098;
+  }
+  .orb.red {
+    background: radial-gradient(circle at 40% 35%, #f05050 0%, #c03030 50%, #801818 100%);
+    --orb-glow: rgba(220,50,50,0.6);
+    border: 1.5px solid #a03030;
+  }
+  .orb.blue {
+    background: radial-gradient(circle at 40% 35%, #5088e0 0%, #2858b0 50%, #183878 100%);
+    --orb-glow: rgba(50,100,200,0.6);
+    border: 1.5px solid #2848a0;
+  }
+  .orb.green {
+    background: radial-gradient(circle at 40% 35%, #50b850 0%, #2a882a 50%, #185818 100%);
+    --orb-glow: rgba(40,160,50,0.6);
+    border: 1.5px solid #287828;
+  }
+
+  /* Orb click interaction hint */
+  .orb-hint {
+    font-size: 7px; color: #4a3a28; letter-spacing: 0.08em;
+    margin-left: 8px; opacity: 0;
+    transition: opacity 0.3s;
+    white-space: nowrap;
+  }
+  .cost-orbs:hover .orb-hint { opacity: 1; }
+
+  /* ============================================
+     LAYER 2: Art Frame
+     ============================================ */
+  .art-frame {
+    flex: 1;
+    margin: 4px 0 0;
+    border-radius: 8px;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(170deg, #1a1018 0%, #1e1218 50%, #1a1018 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* RARITY: Common — copper/bronze */
+  .card.rarity-common .art-frame {
+    border: 2px solid #6a4a2a;
+    box-shadow: inset 0 0 0 1px rgba(100,70,40,0.3), 0 0 0 1px rgba(80,55,30,0.3);
+  }
+  /* RARITY: Uncommon — silver */
+  .card.rarity-uncommon .art-frame {
+    border: 2px solid #7a7a88;
+    box-shadow: inset 0 0 0 1px rgba(140,140,150,0.3), 0 0 0 1px rgba(100,100,110,0.3);
+  }
+  /* RARITY: Rare — gold */
+  .card.rarity-rare .art-frame {
+    border: 2px solid #b09040;
+    box-shadow:
+      inset 0 0 0 1px rgba(180,140,60,0.4),
+      0 0 0 1px rgba(140,110,50,0.4),
+      0 0 10px rgba(180,140,50,0.15);
+    animation: rareGlow 3s ease-in-out infinite;
+  }
+  @keyframes rareGlow {
+    0%,100% { box-shadow: inset 0 0 0 1px rgba(180,140,60,0.4), 0 0 0 1px rgba(140,110,50,0.4), 0 0 10px rgba(180,140,50,0.15); }
+    50%      { box-shadow: inset 0 0 0 1px rgba(200,160,70,0.5), 0 0 0 1px rgba(160,130,60,0.5), 0 0 18px rgba(180,140,50,0.25); }
+  }
+
+  /* Art inner color tint */
+  .art-frame::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    background: var(--art-tint, transparent);
+  }
+
+  /* Art content (icons) */
+  .art-scene { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+
+  /* ── Version A: Type badge ON the art frame ── */
+  .type-on-frame {
+    position: absolute;
+    top: 0; right: 0;
+    z-index: 5;
+    padding: 4px 12px 6px 14px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.12em;
+    border-radius: 0 6px 0 8px;
+    transition: opacity 0.3s;
+  }
+  .type-on-frame.type-attack {
+    background: rgba(180,40,30,0.85);
+    color: #f0b0a0;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .type-on-frame.type-skill {
+    background: rgba(40,90,160,0.85);
+    color: #a0c8f0;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .type-on-frame.type-power {
+    background: rgba(140,100,40,0.85);
+    color: #e8d090;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+
+  /* ── Version B: Type badge at bottom ── */
+  .type-at-bottom {
+    text-align: center;
+    margin-top: auto;
+    padding-bottom: 2px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .type-at-bottom .type-badge-text {
+    display: inline-block;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.15em;
+    padding: 2px 14px; border-radius: 2px;
+  }
+  .type-at-bottom .type-badge-text.type-attack {
+    color: #e07060; border: 1px solid rgba(200,70,50,0.4);
+    background: rgba(180,50,40,0.15);
+  }
+  .type-at-bottom .type-badge-text.type-skill {
+    color: #6098d0; border: 1px solid rgba(60,100,180,0.4);
+    background: rgba(40,80,160,0.15);
+  }
+  .type-at-bottom .type-badge-text.type-power {
+    color: #d0a040; border: 1px solid rgba(180,140,60,0.4);
+    background: rgba(140,100,40,0.15);
+  }
+
+  /* Show/hide per version */
+  body.ver-A .type-on-frame { opacity: 1; }
+  body.ver-A .type-at-bottom { opacity: 0; pointer-events: none; }
+  body.ver-B .type-on-frame { opacity: 0; }
+  body.ver-B .type-at-bottom { opacity: 1; }
+
+  /* ============================================
+     Art icons per card
+     ============================================ */
+  /* Card 1 — 探风: eye / search */
+  .art-icon-eye {
+    width: 50px; height: 50px; position: relative;
+  }
+  .art-icon-eye .pupil {
+    position: absolute; top: 50%; left: 50%;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: rgba(80,140,200,0.6);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 16px rgba(80,140,220,0.4), 0 0 30px rgba(80,140,220,0.15);
+  }
+  .art-icon-eye .ring {
+    position: absolute; top: 50%; left: 50%;
+    width: 34px; height: 34px;
+    border: 1.5px solid rgba(80,140,200,0.3);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .art-icon-eye .ring2 {
+    position: absolute; top: 50%; left: 50%;
+    width: 48px; height: 48px;
+    border: 1px dashed rgba(80,140,200,0.15);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .art-icon-eye .scan-line {
+    position: absolute; top: 50%; left: 5%; right: 5%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(80,160,200,0.4), transparent);
+    transform: translateY(-50%);
+    animation: scanPulse 3s ease-in-out infinite;
+  }
+  @keyframes scanPulse {
+    0%,100% { opacity: 0.3; transform: translateY(-50%) scaleY(1); }
+    50%     { opacity: 0.8; transform: translateY(-50%) scaleY(3); }
+  }
+
+  /* Card 2 — 瞄准: crosshair */
+  .art-crosshair {
+    position: relative; width: 60px; height: 60px;
+  }
+  .art-crosshair::before, .art-crosshair::after {
+    content: ''; position: absolute;
+    background: linear-gradient(90deg, transparent, rgba(220,180,120,0.5), transparent);
+  }
+  .art-crosshair::before {
+    top: 50%; left: 0; right: 0; height: 1px; transform: translateY(-50%);
+  }
+  .art-crosshair::after {
+    left: 50%; top: 0; bottom: 0; width: 1px; transform: translateX(-50%);
+    background: linear-gradient(0deg, transparent, rgba(220,180,120,0.5), transparent);
+  }
+  .art-crosshair .ring {
+    position: absolute; top: 50%; left: 50%;
+    width: 26px; height: 26px;
+    border: 1.5px solid rgba(220,170,100,0.5);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .art-crosshair .ring2 {
+    position: absolute; top: 50%; left: 50%;
+    width: 44px; height: 44px;
+    border: 1px dashed rgba(220,170,100,0.2);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .art-crosshair .dot {
+    position: absolute; top: 50%; left: 50%;
+    width: 4px; height: 4px;
+    background: rgba(220,170,100,0.7);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 8px rgba(220,170,100,0.5);
+  }
+
+  /* Card 3 — 全视: triple-color triangle */
+  .art-tri {
+    position: relative; width: 64px; height: 56px;
+  }
+  .art-tri-node {
+    position: absolute; width: 12px; height: 12px; border-radius: 50%;
+    box-shadow: 0 0 12px var(--nc, rgba(200,200,200,0.4));
+  }
+  .art-tri-node.n1 { top: 0; left: 50%; transform: translateX(-50%); background: #e05050; --nc: rgba(220,50,50,0.5); }
+  .art-tri-node.n2 { bottom: 0; left: 0; background: #4088d0; --nc: rgba(40,100,200,0.5); }
+  .art-tri-node.n3 { bottom: 0; right: 0; background: #40a840; --nc: rgba(40,160,50,0.5); }
+  .art-tri-lines {
+    position: absolute; inset: 0; pointer-events: none;
+  }
+  .art-tri-lines svg { width: 100%; height: 100%; }
+  .art-tri-center {
+    position: absolute; top: 50%; left: 50%;
+    width: 6px; height: 6px;
+    background: rgba(240,200,60,0.8);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 14px rgba(240,200,60,0.6);
+    animation: centerPulse 2s ease-in-out infinite;
+  }
+  @keyframes centerPulse {
+    0%,100% { box-shadow: 0 0 8px rgba(240,200,60,0.4); }
+    50%     { box-shadow: 0 0 20px rgba(240,200,60,0.7); }
+  }
+
+  /* ============================================
+     LAYER 3: Name + Color Dots
+     ============================================ */
+  .card-name-row {
+    text-align: center;
+    margin-top: 10px;
+  }
+  .card-name {
+    font-size: 20px; font-weight: 900; letter-spacing: 0.25em;
+    color: #e8dcc8;
+    text-shadow: 0 0 20px rgba(200,160,100,0.25);
+  }
+  .color-dots {
+    display: flex; gap: 4px; justify-content: center;
+    margin-top: 4px;
+  }
+  .color-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    box-shadow: 0 0 6px var(--cd-glow);
+  }
+  .color-dot.c-red  { background: #d04040; --cd-glow: rgba(200,50,50,0.5); }
+  .color-dot.c-blue { background: #4078c0; --cd-glow: rgba(50,100,200,0.5); }
+  .color-dot.c-green{ background: #40a040; --cd-glow: rgba(40,150,50,0.5); }
+
+  /* ============================================
+     LAYER 4: Description
+     ============================================ */
+  .divider {
+    width: 50%; margin: 8px auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(180,150,100,0.25), transparent);
+  }
+  .effect-text {
+    font-size: 12px; line-height: 1.9; color: #b0a088;
+    text-align: center; padding: 0 8px; letter-spacing: 0.05em;
+  }
+  .effect-text .kw {
+    color: #e0c870; font-weight: 700;
+  }
+
+  /* ============================================
+     LAYER 5: REMOVED (no ember)
+     ============================================ */
+
+  /* ============================================
+     Card info footer (below card, not on card)
+     ============================================ */
+  .card-footer {
+    text-align: center; margin-top: 14px;
+    font-size: 10px; color: #5a4a30; letter-spacing: 0.08em;
+  }
+  .card-footer span {
+    display: block; line-height: 1.6;
+  }
+  .card-footer .rarity-tag {
+    font-weight: 600; letter-spacing: 0.12em;
+  }
+  .card-footer .rarity-tag.rt-common { color: #8a6a40; }
+  .card-footer .rarity-tag.rt-uncommon { color: #909098; }
+  .card-footer .rarity-tag.rt-rare { color: #b09040; }
+
+  /* ============================================
+     Orb illumination demo
+     ============================================ */
+  .illuminate-hint {
+    position: relative; z-index: 1;
+    font-size: 10px; color: #4a3a28; letter-spacing: 0.1em;
+    text-align: center; margin-top: -10px;
+  }
+</style>
+</head>
+<body class="ver-B">
+
+<div class="ambient">
+  <div class="particle"></div><div class="particle"></div><div class="particle"></div>
+  <div class="particle"></div><div class="particle"></div>
+</div>
+
+<div class="header">
+  <h1>Card UI Demo</h1>
+  <div class="sub">Cognitive Shot — 卡牌视觉规范 v2</div>
+</div>
+
+<!-- Version toggle -->
+<span class="ver-label">类型徽章位置</span>
+<div class="version-toggle">
+  <button id="btnVerA" onclick="setVersion('A')">版本 A：图片外框上</button>
+  <button id="btnVerB" class="active" onclick="setVersion('B')">版本 B：卡牌底部</button>
+</div>
+
+<p class="illuminate-hint">点击代价小球可模拟"亮起/熄灭"（选择手牌作为消耗时）</p>
+
+<!-- Three cards -->
+<div class="cards-row">
+
+  <!-- ═══ CARD 1: 探风 ═══ -->
+  <div>
+    <div class="card rarity-common" id="card1">
+      <div class="card-inner"></div>
+      <div class="corner corner-tl"></div><div class="corner corner-tr"></div>
+      <div class="corner corner-bl"></div><div class="corner corner-br"></div>
+
+      <div class="card-content">
+        <!-- L1: Cost orbs — 1 colorless -->
+        <div class="cost-orbs">
+          <div class="orbs-set count-1" id="orbs1">
+            <div class="orb colorless lit" data-color="colorless" onclick="toggleOrb(this, event)"></div>
+          </div>
+          <span class="orb-hint">点击亮起/熄灭</span>
+        </div>
+
+        <!-- L2: Art frame -->
+        <div class="art-frame" style="--art-tint: radial-gradient(circle at 50% 50%, rgba(60,130,200,0.12) 0%, transparent 60%);">
+          <div class="type-on-frame type-skill">技 能</div>
+          <div class="art-scene">
+            <div class="art-icon-eye">
+              <div class="ring2"></div>
+              <div class="ring"></div>
+              <div class="pupil"></div>
+              <div class="scan-line"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- L3: Name + Color dots -->
+        <div class="card-name-row">
+          <div class="card-name">探 风</div>
+          <div class="color-dots">
+            <span class="color-dot c-blue"></span>
+          </div>
+        </div>
+
+        <!-- L4: Description -->
+        <div class="divider"></div>
+        <div class="effect-text">
+          随机<span class="kw">侦察</span> 2 个节点（Ephemeral）。<br>
+          [<span class="kw">弃牌触发</span>]：被弃置时触发此效果
+        </div>
+
+        <!-- L5: Type at bottom (only shown in Ver B) -->
+        <div class="type-at-bottom"><span class="type-badge-text type-skill">技 能</span></div>
+      </div>
+    </div>
+    <div class="card-footer">
+      <span class="rarity-tag rt-common">Common · 铜边框</span>
+      <span>Cost: 1 无色</span>
+    </div>
+  </div>
+
+  <!-- ═══ CARD 2: 瞄准 ═══ -->
+  <div>
+    <div class="card rarity-common" id="card2">
+      <div class="card-inner"></div>
+      <div class="corner corner-tl"></div><div class="corner corner-tr"></div>
+      <div class="corner corner-bl"></div><div class="corner corner-br"></div>
+
+      <div class="card-content">
+        <!-- L1: Cost orbs — 1 red + 1 blue -->
+        <div class="cost-orbs">
+          <div class="orbs-set count-2" id="orbs2">
+            <div class="orb red lit" data-color="red" onclick="toggleOrb(this, event)"></div>
+            <div class="orb blue lit" data-color="blue" onclick="toggleOrb(this, event)"></div>
+          </div>
+          <span class="orb-hint">点击亮起/熄灭</span>
+        </div>
+
+        <!-- L2: Art frame -->
+        <div class="art-frame" style="--art-tint: radial-gradient(circle at 40% 50%, rgba(200,60,50,0.10) 0%, transparent 50%), radial-gradient(circle at 60% 50%, rgba(60,120,200,0.10) 0%, transparent 50%);">
+          <div class="type-on-frame type-attack">攻 击</div>
+          <div class="art-scene">
+            <div class="art-crosshair">
+              <div class="ring2"></div>
+              <div class="ring"></div>
+              <div class="dot"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- L3: Name + Color dots -->
+        <div class="card-name-row">
+          <div class="card-name">瞄 准</div>
+          <div class="color-dots">
+            <span class="color-dot c-red"></span>
+            <span class="color-dot c-blue"></span>
+          </div>
+        </div>
+
+        <!-- L4: Description -->
+        <div class="divider"></div>
+        <div class="effect-text">
+          <span class="kw">探查</span> 1 个节点后，<br>
+          <span class="kw">攻击</span> 1 个节点
+        </div>
+
+        <!-- L5: Type at bottom (only shown in Ver B) -->
+        <div class="type-at-bottom"><span class="type-badge-text type-attack">攻 击</span></div>
+      </div>
+    </div>
+    <div class="card-footer">
+      <span class="rarity-tag rt-common">Common · 铜边框</span>
+      <span>Cost: 1 红 + 1 蓝</span>
+    </div>
+  </div>
+
+  <!-- ═══ CARD 3: 全视 ═══ -->
+  <div>
+    <div class="card rarity-rare" id="card3">
+      <div class="card-inner"></div>
+      <div class="corner corner-tl"></div><div class="corner corner-tr"></div>
+      <div class="corner corner-bl"></div><div class="corner corner-br"></div>
+
+      <div class="card-content">
+        <!-- L1: Cost orbs — 红 + 蓝 + 绿 (3 orbs, inverted triangle) -->
+        <div class="cost-orbs">
+          <div class="orbs-set count-3" id="orbs3">
+            <div class="orb red lit" data-color="red" onclick="toggleOrb(this, event)"></div>
+            <div class="orb blue lit" data-color="blue" onclick="toggleOrb(this, event)"></div>
+            <div class="orb green lit" data-color="green" onclick="toggleOrb(this, event)"></div>
+          </div>
+          <span class="orb-hint">点击亮起/熄灭</span>
+        </div>
+
+        <!-- L2: Art frame (Rare = gold frame + glow animation) -->
+        <div class="art-frame" style="--art-tint: radial-gradient(circle at 33% 60%, rgba(200,50,40,0.10) 0%, transparent 50%), radial-gradient(circle at 66% 60%, rgba(50,140,50,0.10) 0%, transparent 50%), radial-gradient(circle at 50% 15%, rgba(60,110,200,0.10) 0%, transparent 50%);">
+          <div class="type-on-frame type-power">能 力</div>
+          <div class="art-scene">
+            <div class="art-tri">
+              <div class="art-tri-node n1"></div>
+              <div class="art-tri-node n2"></div>
+              <div class="art-tri-node n3"></div>
+              <div class="art-tri-center"></div>
+              <div class="art-tri-lines">
+                <svg viewBox="0 0 64 56">
+                  <line x1="32" y1="6" x2="6" y2="50" stroke="rgba(200,160,60,0.25)" stroke-width="1" stroke-dasharray="3,3"/>
+                  <line x1="32" y1="6" x2="58" y2="50" stroke="rgba(200,160,60,0.25)" stroke-width="1" stroke-dasharray="3,3"/>
+                  <line x1="6" y1="50" x2="58" y2="50" stroke="rgba(200,160,60,0.25)" stroke-width="1" stroke-dasharray="3,3"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- L3: Name + Color dots -->
+        <div class="card-name-row">
+          <div class="card-name">全 视</div>
+          <div class="color-dots">
+            <span class="color-dot c-red"></span>
+            <span class="color-dot c-blue"></span>
+            <span class="color-dot c-green"></span>
+          </div>
+        </div>
+
+        <!-- L4: Description -->
+        <div class="divider"></div>
+        <div class="effect-text">
+          本场战斗：所有<span class="kw">侦察</span>牌<br>
+          覆盖范围 <span class="kw">+1</span> 节点
+        </div>
+
+        <!-- L5: Type at bottom (only shown in Ver B) -->
+        <div class="type-at-bottom"><span class="type-badge-text type-power">能 力</span></div>
+      </div>
+    </div>
+    <div class="card-footer">
+      <span class="rarity-tag rt-rare">Rare · 金边框</span>
+      <span>Cost: 1 红 + 1 蓝 + 1 绿</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Version toggle ──
+function setVersion(ver) {
+  document.body.className = 'ver-' + ver;
+  document.getElementById('btnVerA').classList.toggle('active', ver === 'A');
+  document.getElementById('btnVerB').classList.toggle('active', ver === 'B');
+}
+
+// ── Orb click: toggle lit/unlit ──
+function toggleOrb(orb, event) {
+  event.stopPropagation();
+  orb.classList.toggle('lit');
+}
+</script>
+
+</body>
+</html>

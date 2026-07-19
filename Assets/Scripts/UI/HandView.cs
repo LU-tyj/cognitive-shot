@@ -11,21 +11,21 @@ namespace UI
         [SerializeField] private float cardSpacing     = 0.1f;
         [SerializeField] private float cardMoveDuration = 0.2f;  // 改名：duration 不是 speed
 
-        private readonly List<CardView> cards = new();
+        private readonly List<CardViewController> cards = new();
 
         public int CardCount => cards.Count;
 
         // ── 公开接口 ─────────────────────────────────────────
 
-        public void AddCard(CardView cardView)
+        public void AddCard(CardViewController cardViewController)
         {
-            cards.Add(cardView);
+            cards.Add(cardViewController);
             UpdateCardPositions();
         }
 
-        public void RemoveCard(CardView cardView)
+        public void RemoveCard(CardViewController cardViewController)
         {
-            cards.Remove(cardView);
+            cards.Remove(cardViewController);
             
             UpdateCardPositions();
         }

@@ -5,14 +5,14 @@ namespace Gameplay.Card
 {
     public class CardViewPool
     {
-        private readonly ObjectPool<CardView> _pool;
+        private readonly ObjectPool<CardViewController> _pool;
 
-        public CardViewPool(CardView prefab, int initialCapacity, Transform parent)
+        public CardViewPool(CardViewController prefab, int initialCapacity, Transform parent)
         {
-            _pool = new ObjectPool<CardView>(prefab, initialCapacity, maxSize: -1, parent);
+            _pool = new ObjectPool<CardViewController>(prefab, initialCapacity, maxSize: -1, parent);
         }
 
-        public CardView Get(CardModel model)
+        public CardViewController Get(CardModel model)
         {
             var view = _pool.Get();
             if (view != null)
@@ -20,10 +20,10 @@ namespace Gameplay.Card
             return view;
         }
 
-        public void Release(CardView view)
+        public void Release(CardViewController viewController)
         {
-            view.Reset();
-            _pool.Release(view);
+            viewController.Reset();
+            _pool.Release(viewController);
         }
     }
 }

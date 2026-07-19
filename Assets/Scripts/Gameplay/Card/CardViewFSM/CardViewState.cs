@@ -4,9 +4,9 @@ namespace Gameplay.Card.FSM
 {
     public class CardViewState : IState
     {
-        protected CardView Owner { get; set; }
+        protected CardViewController Owner { get; set; }
 
-        public void Init(CardView owner)
+        public void Init(CardViewController owner)
         {
             Owner = owner;
         }

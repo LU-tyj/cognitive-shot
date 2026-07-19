@@ -12,6 +12,10 @@ Docs/
 │   ├── timeline/              # 内容实现的时间计划（里程碑级别）
 │   └── _html-backup/          # /publish-gdd 发布前的旧版 html 备份
 ├── architecture/              # 代码架构说明：技术选型、模块划分、设计模式说明
+│   ├── code-module-architecture.html   # 【架构总览】3 层 12 系统，Manager of Managers
+│   ├── csharp-naming-conventions.md    # 【命名规范】跨模块通用
+│   ├── <module-name>/                  # 按模块分子目录（kebab-case）
+│   │   └── <module>-<type>.md          # 模块架构/设计文档
 ├── ui-mockups/                # HTML UI 演示/原型文件
 ├── plan/                      # Claude Code 执行时产生的任务计划与临时文件
 │   └── archive/               # 已完成/过期计划的归档
@@ -23,7 +27,13 @@ Docs/
 - **文件夹名**：全小写英文，多单词用连字符，如 `ui-mockups`、`_html-backup`
 - **GDD 核心/系统文档**：`gdd/<core|systems>/<两位章节序号>-<英文主题slug>.md`，序号即为展示顺序，`/publish-gdd` 按文件名排序拼装，无需额外维护顺序
 - **GDD 展示发布版**：固定为 `gdd/cognitive-shot-full-gdd.html`，唯一一份，不建立多个副本
-- **代码架构文档**：`architecture/<模块>-architecture.md`，如 `architecture/save-system-architecture.md`
+- **代码架构文档**：`architecture/<module>/<module>-<type>.md`，其中 type 为：
+  - `architecture` — 模块的完整架构文档（类结构、设计模式、数据流）
+  - `design` — 模块的详细设计规格（接口定义、交互流程、边界条件）
+  - `system` — 模块的系统级说明（API、配置、验收标准）
+  - 示例：`architecture/card/card-view-architecture.md`、`architecture/infrastructure/event-bus-system.md`
+- **架构总览**：`architecture/code-module-architecture.html` — 唯一一份，位于 architecture 根目录，不可手动维护模块列表（由 `/update-docs` 自动扫描）
+- **跨模块规范**：如 `csharp-naming-conventions.md`，位于 architecture 根目录
 - **计划/过程文件**：`plan/YYYY-MM-DD-<任务简述>.md`，如 `plan/2026-07-11-refactor-inventory.md`
 - **UI 演示文件**：`ui-mockups/<界面名>.html`
 - **所有 Markdown 文档头部统一加 frontmatter**：
@@ -44,6 +54,21 @@ Docs/
 - `gdd/cognitive-shot-full-gdd.html` 是 **【展示发布版】** ，由 Markdown 源文件通过 `/publish-gdd` 命令生成，**不应被直接手动编辑**。
 - 只有在修改"敲定"后（人工确认），才通过 `/publish-gdd` 将 Markdown 源文件的最新内容更新进 html 对应章节。
 - Markdown 源文件与 html 展示版之间允许存在短暂的不一致（即 Markdown 已改但 html 还未更新），这是正常状态。`/update-docs` 会检测并提示这种不一致。
+
+## Architecture 目录内容归属
+
+`architecture/` 只放**代码架构文档**——描述类结构、接口契约、模块边界、设计模式、数据流。不放游戏设计内容（规则、公式、数值、玩家体验），后者属于 GDD。
+
+| 内容类型 | 归属 | 示例 |
+|---------|------|------|
+| 模块的类结构 / 接口定义 / 设计模式 | `architecture/` | `card-view-architecture.md` |
+| 跨系统通信协议 / EventBus API | `architecture/` | `event-bus-system.md` |
+| 详细接口级设计规格（含交互流程） | `architecture/` | `card-play-targeting-design.md` |
+| 游戏规则 / 公式 / 数值参数 | `gdd/` | `04-card-system.md` |
+| 节点拓扑 / 扫描模型 / AI 行为模式 | `gdd/` | `03-battlefield-node-system.md` |
+| 临时任务计划 / 讨论记录 | `plan/` | `2026-07-13-code-architecture-rewrite.md` |
+
+**判断标准**：如果文档的核心价值是"代码怎么写"，放 architecture；如果核心价值是"游戏怎么玩"，放 GDD。
 
 ## 版本徽章处理
 
@@ -90,20 +115,21 @@ Docs/
 - `timeline/README.md` — 时间计划目录说明
 
 ### architecture/
-- `battlefield-node-system.md`
-- `card-effect-system.md`
-- `card-play-targeting-design.md`
-- `card-play-targeting-implementation-order.md`
-- `card-view-architecture.md`
-- `event-bus-system.md`
-- `object-pool-system.md`
-- `systems-index.md`
-- `vertical-slice-design.md`
+- `code-module-architecture.html` — 架构总览 v6.0：3 层 12 系统，Manager of Managers
+- `csharp-naming-conventions.md` — C# 命名与代码组织规范（详细版）
+- `infrastructure/event-bus-system.md` — EventBus 事件总线架构
+- `infrastructure/object-pool-system.md` — ObjectPool 泛型对象池架构
+- `card/card-view-architecture.md` — CardView MVC+FSM 架构设计
+- `card/card-play-targeting-design.md` — 卡牌打出与目标选择详细设计
+
+> **关于 `csharp-naming-conventions.md` 与 `Assets/Scripts/README.md` 的关系**：
+> - `Docs/architecture/csharp-naming-conventions.md` 是**详细规范**——收录完整的九类命名与代码组织规则、反例/正例对照、团队待定项
+> - `Assets/Scripts/README.md` 是其**速查表**——仅保留最高频的大小写对照表、成员排列顺序、常见反例正例
+> - 所有新增规则应写入详细规范文档；速查表仅同步摘要，**不要在速查表中直接添加长内容**以避免两处不一致
 
 ### ui-mockups/
-- `battlefield-333-mockup.html`
-- `battlefield-grid-graph-mockup.html`
-- `probability-matrix-model.html`
+- `battlefield-ui-demo.html` — 5×5 棋盘 + 三色叠层 UI 演示
+- `card-ui-demo.html` — 卡牌 UI 演示（代价表达 / 花色显示 / 余烬环）
 
 ### plan/archive/
 - `2026-06-10-card-play-targeting.md`
@@ -113,6 +139,8 @@ Docs/
 - `2026-07-09-gdd-ch1-ch2-revision-plan.md`
 - `2026-07-10-economy-values.md`
 - `2026-07-10-gdd-ch5-revision-plan.md`
+- `2026-07-13-architecture-redesign.md`
+- `2026-07-13-code-architecture-rewrite.md`
 
-### _unsorted/（待人工确认）
-- `prototypes-turn-flow/`（CODE_FRAMEWORK.md, IMPLEMENTATION_ORDER.md, PROTOTYPE_PLAN.md）
+### _unsorted/
+- （当前为空，无待分类文件）

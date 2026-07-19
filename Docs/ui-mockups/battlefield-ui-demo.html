@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Battlefield UI Demo — Cognitive Shot</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #12100e;
+    --panel: #1a1714;
+    --border: #2a2520;
+    --text: #b0a898;
+    --text-dim: #5a5040;
+    --gold: #c0a060;
+    --gold-dim: #6a5a38;
+    --red: #c05050;
+    --green: #50a050;
+    --blue: #5080c0;
+    --node-size: 70px;
+    --gap: 5px;
+    --phone-w: 960px;
+    --phone-h: 540px;
+  }
+
+  body {
+    background: #0d0b09;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Noto Serif SC', serif;
+    color: var(--text);
+    user-select: none;
+  }
+
+  /* ── Phone frame (16:9 landscape) ── */
+  .phone {
+    width: var(--phone-w);
+    height: var(--phone-h);
+    background: var(--bg);
+    border: 2px solid #1e1b18;
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 0 0 3px #111, 0 0 0 5px #1a1815, 0 12px 48px rgba(0,0,0,0.7);
+  }
+
+  /* ============================================
+     TOP BAR
+     ============================================ */
+  .top-bar {
+    flex-shrink: 0;
+    padding: 6px 14px 4px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  /* Row 1: global UI */
+  .top-row1 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .top-row1 .left-group {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .top-row1 .center-group {
+    display: flex; align-items: center; gap: 16px;
+  }
+  .top-row1 .right-group {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #5a4a3a 0%, #2a1f15 100%);
+    border: 2px solid #5a4a30;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0;
+  }
+  .stat-item {
+    display: flex; align-items: center; gap: 3px;
+    font-size: 12px; font-weight: 700; color: #c0b090;
+  }
+  .stat-item .icon { font-size: 14px; }
+  .stat-item.hp .icon { color: #e06060; }
+  .stat-item.gold .icon { color: #e0b040; }
+  .floor-time {
+    font-size: 10px; color: var(--text-dim); letter-spacing: 0.05em;
+  }
+  .floor-time strong { color: #8a7a58; font-size: 11px; }
+  .icon-btn {
+    width: 28px; height: 28px; border-radius: 6px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: #8a7a58; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,0.08); color: #b0a080; }
+
+  /* Row 2: relics */
+  .top-row2 {
+    display: flex; flex-wrap: wrap; gap: 4px;
+    margin-top: 3px;
+    min-height: 22px;
+  }
+  .relic-icon {
+    width: 22px; height: 22px; border-radius: 4px;
+    background: rgba(180,140,60,0.12);
+    border: 1px solid rgba(180,140,60,0.25);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; cursor: pointer; transition: all 0.2s;
+    position: relative;
+  }
+  .relic-icon:hover {
+    border-color: var(--gold);
+    box-shadow: 0 0 8px rgba(180,140,60,0.2);
+    z-index: 10;
+  }
+  .relic-tooltip {
+    position: absolute; top: 110%; left: 50%; transform: translateX(-50%);
+    background: #1e1812; border: 1px solid var(--gold-dim);
+    border-radius: 6px; padding: 6px 10px; font-size: 9px; color: var(--text);
+    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.3s;
+    z-index: 20;
+  }
+  .relic-icon:hover .relic-tooltip { opacity: 1; }
+
+  /* ============================================
+     MAIN AREA
+     ============================================ */
+  .main-area {
+    flex: 1;
+    display: flex;
+    padding: 6px 8px;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  /* ── LEFT SIDEBAR ── */
+  .sidebar-left {
+    width: 44px; flex-shrink: 0;
+    display: flex; flex-direction: column; gap: 3px;
+    align-items: center;
+    padding-top: 8px;
+  }
+  .core-indicator {
+    width: 24px; height: 24px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; cursor: default; position: relative;
+  }
+  .core-indicator.ally {
+    background: rgba(60,130,200,0.15);
+    border: 2px solid rgba(80,150,220,0.4);
+  }
+  .core-indicator.ally.lost {
+    background: rgba(100,100,100,0.1);
+    border-color: rgba(100,100,100,0.3);
+    opacity: 0.5;
+  }
+  .core-indicator.enemy {
+    background: rgba(200,60,50,0.15);
+    border: 2px solid rgba(220,80,60,0.4);
+  }
+  .core-indicator.enemy.lost {
+    background: rgba(100,100,100,0.1);
+    border-color: rgba(100,100,100,0.3);
+    opacity: 0.5;
+  }
+  .core-tooltip {
+    position: absolute; left: 110%; top: 50%; transform: translateY(-50%);
+    background: #1e1812; border: 1px solid var(--gold-dim);
+    border-radius: 6px; padding: 8px 12px; font-size: 10px; color: var(--text);
+    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.3s;
+    z-index: 20; line-height: 1.5;
+  }
+  .core-indicator:hover .core-tooltip { opacity: 1; }
+  .section-label {
+    font-size: 7px; color: #3a3028; letter-spacing: 0.1em; text-align: center;
+    margin-top: 2px;
+  }
+  .scout-icon {
+    width: 22px; height: 22px; border-radius: 4px;
+    background: rgba(200,180,120,0.08);
+    border: 1px solid rgba(200,180,120,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; cursor: pointer; position: relative; margin-top: 4px;
+  }
+  .scout-icon:hover {
+    border-color: var(--gold-dim);
+    background: rgba(200,180,120,0.15);
+  }
+  .scout-tooltip {
+    position: absolute; left: 110%; top: 50%; transform: translateY(-50%);
+    background: #1e1812; border: 1px solid var(--gold-dim);
+    border-radius: 6px; padding: 8px 12px; font-size: 10px; color: var(--text);
+    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.3s;
+    z-index: 20; line-height: 1.6;
+  }
+  .scout-icon:hover .scout-tooltip { opacity: 1; }
+
+  /* ── GRID AREA ── */
+  .grid-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .grid-wrapper {
+    position: relative;
+  }
+  .battlefield-grid {
+    display: grid;
+    grid-template-columns: repeat(5, var(--node-size));
+    grid-template-rows: repeat(5, var(--node-size));
+    gap: var(--gap);
+    padding: 10px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(40,35,28,0.5);
+    border-radius: 10px;
+    position: relative;
+  }
+  .node {
+    width: var(--node-size);
+    height: var(--node-size);
+    border-radius: 6px;
+    background: #171512;
+    border: 1.5px solid #25201a;
+    position: relative;
+    transition: all 0.15s ease;
+  }
+  .node.detected {
+    border-color: #302b24;
+    background: #191714;
+  }
+  .node-id {
+    position: absolute; bottom: 2px; right: 5px;
+    font-size: 8px; color: #2a2520; letter-spacing: 0.03em;
+    pointer-events: none; z-index: 1;
+  }
+
+  /* Yellow ephemeral scan */
+  .node.scan-yellow {
+    background: linear-gradient(140deg, #181612 0%, #1c1a13 100%);
+  }
+  .node.scan-yellow .pencil-mark {
+    position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  }
+  .node.scan-yellow .pencil-mark::before {
+    content: ''; position: absolute;
+    top: 8px; left: 6px; right: 18px; bottom: 18px;
+    border: 1.5px solid rgba(190,160,35,0.28);
+    border-radius: 0 70% 40% 25% / 0 45% 55% 35%;
+    transform: rotate(-4deg);
+  }
+  .node.scan-yellow .pencil-mark::after {
+    content: ''; position: absolute;
+    top: 14px; left: 18px; right: 8px; bottom: 10px;
+    border: 1px solid rgba(190,160,35,0.18);
+    border-radius: 25% 0 35% 65% / 45% 0 45% 55%;
+    transform: rotate(6deg);
+  }
+
+  /* Green persistent scan */
+  .node.scan-green {
+    background: rgba(40,100,40,0.10);
+    border-color: rgba(70,140,70,0.30);
+  }
+  .node.scan-green::before {
+    content: ''; position: absolute; inset: 2px; border-radius: 4px;
+    background: rgba(50,120,50,0.06); pointer-events: none; z-index: 0;
+  }
+
+  /* Red destroyed */
+  .node.destroyed {
+    border-color: rgba(200,55,40,0.5) !important;
+    background: rgba(100,25,15,0.15) !important;
+  }
+  .node.destroyed .destroy-mark {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 2;
+  }
+  .node.destroyed.hit .destroy-mark {
+    color: rgba(210,50,30,0.65);
+    text-shadow: 0 0 10px rgba(200,40,20,0.3);
+    font-size: 30px; font-weight: 900;
+  }
+  .node.destroyed.miss .destroy-mark {
+    width: 24px; height: 24px;
+    margin: auto;
+    border: 2.5px solid rgba(190,100,70,0.5);
+    border-radius: 50%;
+  }
+
+  /* Scan badge hover: dashed surround */
+  .node.scan-highlight {
+    border-style: dashed !important;
+    border-color: rgba(220,200,60,0.6) !important;
+    box-shadow: inset 0 0 0 1px rgba(220,200,60,0.1), 0 0 10px rgba(200,170,40,0.2);
+  }
+
+  /* Scan badges */
+  .scan-badge {
+    position: absolute;
+    background: rgba(0,0,0,0.82);
+    border: 1.5px solid;
+    border-radius: 50%;
+    width: 30px; height: 30px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 900;
+    z-index: 8;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .scan-badge:hover { transform: scale(1.15); z-index: 12; }
+  .scan-badge.green-badge {
+    border-color: rgba(70,160,70,0.55);
+    color: #60b860;
+    box-shadow: 0 0 10px rgba(50,130,50,0.25);
+    animation: badgePulse 3s ease-in-out infinite;
+  }
+  .scan-badge.yellow-badge {
+    border-color: rgba(190,160,35,0.45);
+    color: #c8a828;
+    box-shadow: 0 0 10px rgba(190,150,25,0.2);
+    animation: badgePulse 2s ease-in-out infinite;
+  }
+  @keyframes badgePulse {
+    0%,100% { transform: scale(1); }
+    50%     { transform: scale(1.06); }
+  }
+
+  /* ── RIGHT SIDEBAR ── */
+  .sidebar-right {
+    width: 52px; flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding-top: 8px;
+  }
+  .end-turn-btn {
+    width: 44px; height: 90px;
+    writing-mode: vertical-rl;
+    background: rgba(200,160,60,0.08);
+    border: 1.5px solid rgba(200,160,60,0.3);
+    border-radius: 8px;
+    color: var(--gold);
+    font-family: 'Noto Serif SC', serif;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.3em;
+    cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .end-turn-btn:hover {
+    background: rgba(200,160,60,0.18);
+    border-color: var(--gold);
+    box-shadow: 0 0 14px rgba(200,160,60,0.18);
+  }
+  .intent-short {
+    position: relative; cursor: default;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+  }
+  .intent-icon {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(200,50,30,0.12);
+    border: 2px solid rgba(200,60,40,0.4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+  }
+  .intent-target {
+    font-size: 11px; font-weight: 700; color: #e08070; letter-spacing: 0.05em;
+  }
+  .intent-detail {
+    position: absolute; right: 110%; top: 50%; transform: translateY(-50%);
+    background: #1e1812; border: 1px solid rgba(200,80,50,0.4);
+    border-radius: 6px; padding: 10px 14px; font-size: 10px; color: #d0a090;
+    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.3s 0.5s;
+    z-index: 20; line-height: 1.6;
+  }
+  .intent-short:hover .intent-detail { opacity: 1; }
+
+  /* ============================================
+     BOTTOM BAR: Hand + Deck/Discard
+     ============================================ */
+  .bottom-bar {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .hand-cards {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    overflow-x: auto;
+    padding: 4px 0;
+  }
+  .mini-card {
+    width: 50px; height: 70px; flex-shrink: 0;
+    background: linear-gradient(170deg, #2a1f15 0%, #1e1610 100%);
+    border: 1px solid #3a2e1e;
+    border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8px; color: #5a4a30; letter-spacing: 0.05em;
+    cursor: pointer; transition: transform 0.15s;
+  }
+  .mini-card:hover { transform: translateY(-10px); border-color: #6a5a3a; }
+  .mini-card.bullet {
+    border-color: rgba(180,180,200,0.3);
+    background: linear-gradient(170deg, #252528 0%, #1a1a1e 100%);
+    color: #9090a0;
+  }
+  .hand-count {
+    font-size: 10px; color: var(--text-dim); white-space: nowrap;
+    flex-shrink: 0;
+  }
+  /* Deck stack */
+  .deck-stack {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    flex-shrink: 0;
+  }
+  .discard-pile {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: #0e0d0a;
+    border: 2px solid #1e1b15;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; position: relative;
+    transition: all 0.2s;
+  }
+  .discard-pile:hover {
+    border-color: #4a3a28;
+    box-shadow: 0 0 12px rgba(0,0,0,0.5);
+  }
+  .discard-count {
+    font-size: 15px; font-weight: 900; color: #d0c8c0;
+  }
+  .discard-popup {
+    position: absolute; bottom: 110%; right: 0;
+    background: #1a1612; border: 1px solid var(--gold-dim);
+    border-radius: 8px; padding: 10px 14px;
+    min-width: 130px; pointer-events: none; opacity: 0; transition: opacity 0.3s;
+    z-index: 30; font-size: 10px; line-height: 1.8; color: #8a7a60;
+  }
+  .discard-pile:hover .discard-popup { opacity: 1; }
+  .draw-pile {
+    width: 42px; height: 52px;
+    background: linear-gradient(170deg, #2a1f15 0%, #1e1610 100%);
+    border: 1.5px solid #5a4a30;
+    border-radius: 5px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: default;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .draw-count {
+    font-size: 18px; font-weight: 900; color: #c0a060;
+  }
+  .draw-label {
+    font-size: 7px; color: #6a5a38; letter-spacing: 0.08em;
+  }
+
+  /* ── Responsive scaling ── */
+  @media (max-width: 980px) {
+    .phone { transform: scale(0.85); transform-origin: center center; }
+  }
+  @media (max-width: 820px) {
+    .phone { transform: scale(0.7); transform-origin: center center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="phone">
+
+  <!-- ═══ TOP BAR ═══ -->
+  <div class="top-bar">
+    <div class="top-row1">
+      <div class="left-group">
+        <div class="avatar">🧑</div>
+        <div class="stat-item hp"><span class="icon">❤</span>18/25</div>
+        <div class="stat-item gold"><span class="icon">🪙</span>142</div>
+      </div>
+      <div class="center-group">
+        <span class="floor-time"><strong>第 3 层</strong> · 废弃哨站</span>
+        <span class="floor-time">⏱ 05:32</span>
+      </div>
+      <div class="right-group">
+        <div class="icon-btn" title="地图">🗺</div>
+        <div class="icon-btn" title="草稿本">📓</div>
+        <div class="icon-btn" title="设置">⚙</div>
+      </div>
+    </div>
+    <div class="top-row2">
+      <div class="relic-icon">
+        📿<span class="relic-tooltip">感知护符：侦察范围 +1 节点</span>
+      </div>
+      <div class="relic-icon">
+        🛡<span class="relic-tooltip">破损盾牌：每场战斗首次受击 -2 HP</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ MAIN AREA ═══ -->
+  <div class="main-area">
+
+    <!-- Left Sidebar -->
+    <div class="sidebar-left">
+      <span class="section-label">己方</span>
+      <div class="core-indicator ally">●<span class="core-tooltip">核心 2/3<br>已损失 1 个</span></div>
+      <div class="core-indicator ally">●</div>
+      <div class="core-indicator ally lost">●<span class="core-tooltip">核心已摧毁<br>敌方 T2 回合命中</span></div>
+
+      <span class="section-label" style="margin-top:6px;">敌方</span>
+      <div class="core-indicator enemy lost">●<span class="core-tooltip">核心已摧毁<br>我方 T2 回合命中</span></div>
+      <div class="core-indicator enemy lost">●<span class="core-tooltip">核心已摧毁<br>我方 T1 回合命中</span></div>
+      <div class="core-indicator enemy">●<span class="core-tooltip">敌方剩余核心 1/3</span></div>
+
+      <div class="scout-icon">
+        📋
+        <div class="scout-tooltip">
+          <b>侦察记录</b><br>
+          扫视: 田字 [06,07,11,12] → 2 核心<br>
+          AI侦察: 十字 Zone_B → 1 核心<br>
+          瞄准: 探查 [17] 后攻击，未命中<br>
+          探风: 随机侦察 [03][14] → 0 核心
+        </div>
+      </div>
+    </div>
+
+    <!-- Grid -->
+    <div class="grid-area">
+      <div class="grid-wrapper">
+        <div class="battlefield-grid" id="battlefieldGrid"></div>
+      </div>
+    </div>
+
+    <!-- Right Sidebar -->
+    <div class="sidebar-right">
+      <button class="end-turn-btn">回 合 结 束</button>
+      <div class="intent-short">
+        <div class="intent-icon">⚔</div>
+        <span class="intent-target">[12]</span>
+        <div class="intent-detail">
+          <b>敌方意图</b><br>
+          攻击节点 [12]<br>
+          操作类型：精确打击<br>
+          <span style="color:#8a7060;">建议规避或抢先反制</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══ BOTTOM BAR ═══ -->
+  <div class="bottom-bar">
+    <div class="hand-cards">
+      <div class="mini-card">扫视</div>
+      <div class="mini-card">瞄准</div>
+      <div class="mini-card bullet">子弹</div>
+      <div class="mini-card">烟雾</div>
+      <div class="mini-card">急袭</div>
+    </div>
+    <span class="hand-count">5/10</span>
+    <div class="deck-stack">
+      <div class="discard-pile">
+        <span class="discard-count">8</span>
+        <div class="discard-popup">
+          <b>弃牌堆 (8张)</b><br>
+          盲击 · 盲击 · 探风<br>
+          地雷 · 照明弹<br>
+          扫视 · 烟雾 · 急袭
+        </div>
+      </div>
+      <div class="draw-pile">
+        <span class="draw-count">5</span>
+        <span class="draw-label">牌库</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Node state definitions ──
+function N(overlay, infoState, destroyedType) {
+  return { overlay, infoState, destroyedType: destroyedType || null };
+}
+
+const gridSetup = {
+  '00': N('none',   'detected'),
+  '01': N('yellow', 'detected'),
+  '02': N('yellow', 'detected'),
+  '03': N('yellow', 'detected'),
+  '04': N('none',   'undetected'),
+  '05': N('none',   'detected'),
+  '06': N('green',  'detected'),
+  '07': N('green',  'detected'),
+  '08': N('green',  'detected'),
+  '09': N('none',   'undetected'),
+  '10': N('none',   'undetected'),
+  '11': N('green',  'detected'),
+  '12': N('green',  'detected'),
+  '13': N('green',  'detected'),
+  '14': N('yellow', 'detected'),
+  '15': N('none',   'undetected'),
+  '16': N('none',   'detected'),
+  '17': N('red',    'detected', 'miss'),
+  '18': N('none',   'undetected'),
+  '19': N('none',   'undetected'),
+  '20': N('none',   'undetected'),
+  '21': N('none',   'detected'),
+  '22': N('red',    'detected', 'hit'),
+  '23': N('none',   'undetected'),
+  '24': N('none',   'undetected'),
+};
+
+const scanGroups = {
+  green:  { nodes: ['06','07','08','11','12','13'], row: 1.25, col: 1.9, text: '×2', cls: 'green-badge' },
+  yellow: { nodes: ['01','02','03','07','14'],      row: 0.6,  col: 1.4, text: '×1', cls: 'yellow-badge' },
+};
+
+const grid = document.getElementById('battlefieldGrid');
+const nodeEls = {};
+
+for (let row = 0; row < 5; row++) {
+  for (let col = 0; col < 5; col++) {
+    const id = `${row}${col}`;
+    const data = gridSetup[id] || N('none', 'undetected');
+    const node = document.createElement('div');
+    node.className = 'node';
+    node.dataset.id = id;
+
+    if (data.infoState === 'detected') node.classList.add('detected');
+
+    if (data.overlay === 'yellow') {
+      node.classList.add('scan-yellow');
+      const mark = document.createElement('div');
+      mark.className = 'pencil-mark';
+      node.appendChild(mark);
+    } else if (data.overlay === 'green') {
+      node.classList.add('scan-green');
+    } else if (data.overlay === 'red') {
+      node.classList.add('destroyed', data.destroyedType);
+      const mark = document.createElement('div');
+      mark.className = 'destroy-mark';
+      if (data.destroyedType === 'hit') {
+        mark.textContent = '✕';
+      }
+      node.appendChild(mark);
+    }
+
+    const idLabel = document.createElement('span');
+    idLabel.className = 'node-id';
+    idLabel.textContent = id;
+    node.appendChild(idLabel);
+
+    nodeEls[id] = node;
+    grid.appendChild(node);
+  }
+}
+
+function placeBadge(def) {
+  const badge = document.createElement('div');
+  badge.className = `scan-badge ${def.cls}`;
+  badge.textContent = def.text;
+  badge.dataset.scanGroup = def.cls.includes('green') ? 'green' : 'yellow';
+
+  const firstNode = nodeEls['00'];
+  if (!firstNode) return;
+  const nodeSize = firstNode.offsetWidth;
+  const gap = 5;
+  const gridPadding = 10;
+
+  const x = gridPadding + def.col * (nodeSize + gap) + nodeSize / 2;
+  const y = gridPadding + def.row * (nodeSize + gap) + nodeSize / 2;
+
+  badge.style.left = x + 'px';
+  badge.style.top = y + 'px';
+
+  badge.addEventListener('mouseenter', () => {
+    def.nodes.forEach(nid => {
+      if (nodeEls[nid]) nodeEls[nid].classList.add('scan-highlight');
+    });
+  });
+  badge.addEventListener('mouseleave', () => {
+    def.nodes.forEach(nid => {
+      if (nodeEls[nid]) nodeEls[nid].classList.remove('scan-highlight');
+    });
+  });
+
+  grid.style.position = 'relative';
+  grid.appendChild(badge);
+}
+
+setTimeout(() => {
+  placeBadge(scanGroups.green);
+  placeBadge(scanGroups.yellow);
+}, 50);
+</script>
+
+</body>
+</html>

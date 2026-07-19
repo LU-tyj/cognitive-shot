@@ -1,266 +1,93 @@
-using System;
+using DG.Tweening;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
-
-using Gameplay.Card.FSM;
-using Gameplay.Target;
 using UnityEngine.Serialization;
 
 namespace Gameplay.Card
 {
-    public class CardView : MonoBehaviour,
-        IPointerEnterHandler, IPointerExitHandler,
-        IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
+    /// <summary>
+    /// 可复用的显示原语组件。挂载在卡牌 Prefab 上。
+    /// 职责：动画执行 + 颜色控制 + 鼠标坐标 + 全局操作锁。
+    /// 不包含任何卡牌特有逻辑，也可服务于战场节点等其他可显示对象。
+    /// </summary>
+    public class CardView : MonoBehaviour
     {
-        [SerializeField] private int _baseSortingOrder = 0;
-        [SerializeField] private BoxCollider _col;
-        [SerializeField] private CardViewHandler _handler;
+        [SerializeField] private SpriteRenderer _sr;
+        [SerializeField] private SortingGroup _sortingGroup;
+        
+        private Tween  _moveTween;
+        private Tween  _rotateTween;
+        private Tween  _scaleTween;
 
-        private Camera _camera;
-        private CardViewFSM _fsm;
-        private CardModel _model;
-
-        // ═══ ①组（Unity Pointer 事件写入）═══
-        public bool IsPointerOver { get; set; }
-        public bool IsDragging { get; set; }
-        public bool IsSelected { get; set; }
-        public bool IsDisabled { get; set; }
-
-        // ═══ ②组（外部 / Initialize 写入）═══
-        public string CardId { get; private set; }
-        public SelectionMode SelectionMode { get; set; }
-
-        public Vector3 OriginalPosition { get; set; }
-        public Vector3 OriginalRotation { get; set; }
-
-        #region Unity 生命周期
+        public static bool IsOperating { get; private set; }
+        public bool IsThisOperating { get; private set; }
+        
         private void Awake()
         {
-            _col = GetComponent<BoxCollider>();
-            _handler = GetComponent<CardViewHandler>();
-
-            _fsm = new CardViewFSM(this);
-            _camera = Camera.main;
+            if (_sr == null)
+                _sr = GetComponent<SpriteRenderer>();
+            if (_sortingGroup  == null)
+                _sortingGroup = GetComponent<SortingGroup>();
+            IsOperating = false;
+        }
+        
+        #region DOTween 动画
+        public void MoveTo(Vector3 target, float duration, Ease ease = Ease.OutQuart)
+        {
+            _moveTween?.Kill();
+            _moveTween = transform.DOMove(target, duration).SetEase(ease);
         }
 
-        private void Start()
+        public void RotateTo(Vector3 eulerAngles, float duration, Ease ease = Ease.OutQuart)
         {
-            _fsm.Start();
+            _rotateTween?.Kill();
+            _rotateTween = transform.DORotate(eulerAngles, duration).SetEase(ease);
         }
 
-        private void OnEnable()
+        public void ScaleTo(Vector3 targetScale, float duration, Ease ease = Ease.OutBack)
         {
-            if (TargetSelector.Instance != null)
+            _scaleTween?.Kill();
+            _scaleTween = transform.DOScale(targetScale, duration).SetEase(ease);
+        }
+        #endregion
+
+        #region 卡牌视觉效果调控接口
+        public void SetColor(Color color)
+        {
+            if (_sr != null)
+                _sr.color = color;
+        }
+
+        public void SetAlpha(float alpha)
+        {
+            if (_sr != null)
             {
-                TargetSelector.Instance.OnConfirmed += OnTargetConfirmed;
-                TargetSelector.Instance.OnCancelled += OnTargetCancelled;
+                Color c = _sr.color;
+                c.a = alpha;
+                _sr.color = c;
             }
         }
-
-        private void OnDisable()
-        {
-            if (TargetSelector.Instance != null)
-            {
-                TargetSelector.Instance.OnConfirmed -= OnTargetConfirmed;
-                TargetSelector.Instance.OnCancelled -= OnTargetCancelled;
-            }
-        }
-
-        private void Update()
-        {
-            _col.enabled = _handler.IsThisOperating || !CardViewHandler.IsOperating;
-            _fsm.Update();
-        }
-
-        private void FixedUpdate()
-        {
-            _fsm.FixedUpdate();
-        }
         #endregion
 
-        #region 池生命周期
-        public void Initialize(CardModel model)
+        #region 调控方法
+
+        public void SetSortingOrder(int idx)
         {
-            _model = model;
-            CardId = model.CardId;
-            SelectionMode = model.SelectionMode;
-
-            IsDisabled = false;
-            IsDragging = false;
-            IsPointerOver = false;
-            IsSelected = false;
-
-            _fsm.ForceSetState(_fsm.IdleState);
+            _sortingGroup.sortingOrder = idx;
         }
-
-        public void Reset()
+        
+        public void SetOperating(bool value)
         {
-            _handler.KillAll();
-            _handler.SetColor(Color.white);
-            if (_handler.IsThisOperating)
-                _handler.SetOperating(false);
-
-            IsDisabled = false;
-            IsDragging = false;
-            IsPointerOver = false;
-            IsSelected = false;
-
-            _model = null;
+            IsOperating = value;
+            IsThisOperating = value;
         }
-        #endregion
-
-        #region HandView 调用方法
-        public void SetOrderInLayer(int i)
+        
+        public void KillAll()
         {
-            _baseSortingOrder = i;
-            _handler.SetSortingOrder(i);
-        }
-
-        public void MoveToHandPosition(Vector3 pos, Quaternion rot, float duration)
-        {
-            OriginalPosition = pos;
-            OriginalRotation = rot.eulerAngles;
-            _handler.MoveTo(pos, duration);
-            _handler.RotateTo(rot.eulerAngles, duration);
-        }
-        #endregion
-
-        #region 输入事件接口实现
-        public void OnPointerEnter(PointerEventData eventData)
-        {
-            IsPointerOver = true;
-        }
-
-        public void OnPointerExit(PointerEventData eventData)
-        {
-            IsPointerOver = false;
-        }
-
-        public void OnBeginDrag(PointerEventData eventData)
-        {
-            IsDragging = true;
-        }
-
-        public void OnDrag(PointerEventData eventData)
-        {
-
-        }
-
-        public void OnEndDrag(PointerEventData eventData)
-        {
-            IsDragging = false;
-        }
-
-        public void OnPointerClick(PointerEventData eventData)
-        {
-            if (eventData.button == PointerEventData.InputButton.Left)
-                IsSelected = !IsSelected;
-            else if (eventData.button == PointerEventData.InputButton.Right)
-                IsSelected = false;
-        }
-        #endregion
-
-        #region 状态调用方法
-        public void SetIdle()
-        {
-            _handler.ScaleTo(Vector3.one, 0.2f);
-            _handler.MoveTo(OriginalPosition, 0.2f);
-            _handler.RotateTo(OriginalRotation, 0.2f);
-            _handler.SetSortingOrder(_baseSortingOrder);
-        }
-
-        public void SetHover()
-        {
-            _handler.ScaleTo(Vector3.one * 1.25f, 0.15f);
-            _handler.MoveTo(OriginalPosition + Vector3.up * 0.4f, 0.15f);
-            _handler.SetSortingOrder(99);
-            _handler.SetOperating(true);
-        }
-
-        public void ClearHover()
-        {
-            _handler.SetOperating(false);
-        }
-
-        public void SetDrag()
-        {
-            _handler.ScaleTo(Vector3.one * 1.1f, 0.1f);
-            _handler.RotateTo(Vector3.zero, 0.1f);
-            _handler.SetSortingOrder(99);
-            _handler.SetOperating(true);
-        }
-
-        public void ClearDrag()
-        {
-            _handler.KillAll();
-            _handler.SetOperating(false);
-        }
-
-        public void FollowMouse()
-        {
-            Vector3 mouseWorld = _camera.ScreenToWorldPoint(Mouse.current.position.ReadValue());
-            mouseWorld.z = transform.position.z;
-            transform.position = mouseWorld;
-        }
-
-        public void SetChoosing()
-        {
-            _handler.ScaleTo(Vector3.one * 1.3f, 0.15f);
-            _handler.SetSortingOrder(99);
-            _handler.SetOperating(true);
-        }
-
-        public void ClearChoosing()
-        {
-            _handler.SetOperating(false);
-        }
-
-        public void SetDisabled()
-        {
-            _handler.ScaleTo(Vector3.one, 0.2f);
-            _handler.MoveTo(OriginalPosition, 0.2f);
-            _handler.RotateTo(OriginalRotation, 0.2f);
-            _handler.SetSortingOrder(_baseSortingOrder);
-            _handler.SetColor(Color.gray);
-        }
-
-        public void ClearDisabled()
-        {
-            _handler.SetColor(Color.white);
-        }
-
-        public void KillAll() => _handler.KillAll();
-        #endregion
-
-        #region TargetSelector 事件回调（方法引用，确保 += / -= 匹配）
-        private void OnTargetConfirmed(TargetResult _) => NotifyUsed();
-        private void OnTargetCancelled() => NotifyCancelled();
-
-        private void NotifyUsed()
-        {
-            _fsm.ForceSetState(_fsm.IdleState);
-            PlayUseAnimation();
-        }
-
-        private void NotifyCancelled()
-        {
-            _fsm.ForceSetState(_fsm.IdleState);
-        }
-
-        private void PlayUseAnimation()
-        {
-            Debug.Log($"[CardView] Use animation: {name} disappears at current position");
-            // 后续：DOTween 缩放+淡出，动画结束回调 → EventBus.Publish(CardUseAnimationFinished)
-        }
-        #endregion
-
-        #region 静态辅助
-        public static bool IsPointerInPlayZone()
-        {
-            var ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
-            return Physics.Raycast(ray, out _, float.MaxValue, LayerMask.GetMask("PlayZone"));
+            _moveTween?.Kill();
+            _rotateTween?.Kill();
+            _scaleTween?.Kill();
         }
         #endregion
     }

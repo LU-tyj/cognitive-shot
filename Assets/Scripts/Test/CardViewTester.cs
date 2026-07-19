@@ -30,15 +30,15 @@ namespace Test
             Transform parent = _cardRoot != null ? _cardRoot : transform;
             GameObject go = Instantiate(_cardPrefab, parent);
 
-            CardView cardView = go.GetComponent<CardView>();
-            if (cardView == null)
+            CardViewController cardViewController = go.GetComponent<CardViewController>();
+            if (cardViewController == null)
             {
                 Debug.LogError("[CardViewTester] Prefab 上未找到 CardView 组件");
                 Destroy(go);
                 return;
             }
 
-            _handView.AddCard(cardView);
+            _handView.AddCard(cardViewController);
             Debug.Log($"[CardViewTester] 抽了一张卡，当前手牌数: {_handView.CardCount}");
         }
     }
