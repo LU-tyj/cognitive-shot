@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Gameplay.BattleField.Node;
+using UnityEngine;
+
+namespace Gameplay.BattleField
+{
+    public class BattleFieldModel
+    {
+        public NodeModel[] NodeModels { get; }
+        private readonly Dictionary<int, ScanAreaData> _scanAreas = new();
+        private readonly Dictionary<int, List<int>> _nodeToScanGroups = new();
+        private int _nextScanGroupId = 1;
+
+        #region Public API
+        public BattleFieldModel()
+        {
+            NodeModels = new NodeModel[25];
+            for (int i = 0; i < 25; i++)
+                NodeModels[i] = new NodeModel(i);
+        }
+
+        public void ResetAll()
+        {
+            _scanAreas.Clear();
+            _nodeToScanGroups.Clear();
+            _nextScanGroupId = 1;
+            for (int i = 0; i < 25; i++)
+                NodeModels[i] = new NodeModel(i);
+        }
+        
+        public static int RowColToId(int row, int col) => BoardGeometry.RowColToId(row, col);
+        public static (int row, int col) IdToRowCol(int nodeId) => BoardGeometry.IdToRowCol(nodeId);
+        #endregion
+        
+        #region Node 获取方法
+        public NodeModel GetNode(int nodeId) => NodeModels[nodeId];
+        
+        public NodeModel[] GetNodes(List<int> nodeIds)
+        {
+            var result = new List<NodeModel>();
+            foreach (var nodeId in nodeIds)
+                result.Add(NodeModels[nodeId]);
+            return result.ToArray();
+        }
+        
+        // Geometry methods (GetNeighborhood, GetCross, etc.) moved to BoardGeometry
+        #endregion
+
+        #region Core 相关方法（包括重心）
+        public int CountCoresInNodes(IEnumerable<NodeModel> nodes)
+        {
+            int count = 0;
+            foreach (var n in nodes)
+                count += n.TotalCoreCount;
+            return count;
+        }
+
+        public (float row, float col) GetCentroid(IEnumerable<NodeModel> nodes)
+        {
+            float sumR = 0, sumC = 0;
+            int count = 0;
+            foreach (var n in nodes)
+            {
+                sumR += n.Row;
+                sumC += n.Col;
+                count++;
+            }
+            if (count == 0) return (2f, 2f);
+            return (sumR / count, sumC / count);
+        }
+        #endregion
+
+        #region Overlay 覆盖 Node 获取
+        public NodeModel[] GetNodesByScanGroup(int scanGroupId)
+        {
+            if (!_scanAreas.TryGetValue(scanGroupId, out var area))
+                return Array.Empty<NodeModel>();
+            return area.CoveredNodeIds.Select(id => NodeModels[id]).ToArray();
+        }
+
+        public ScanAreaData GetScanArea(int scanGroupId)
+        {
+            _scanAreas.TryGetValue(scanGroupId, out var area);
+            return area;
+        }
+
+        public (OverlayType type, int coreCount)? GetEffectiveOverlay(int nodeId)
+        {
+            if (!_nodeToScanGroups.TryGetValue(nodeId, out var groups) || groups.Count == 0)
+                return null;
+
+            ScanAreaData best = null;
+            foreach (var gid in groups)
+            {
+                var area = _scanAreas[gid];
+                if (best == null || Priority(area.Type) > Priority(best.Type))
+                    best = area;
+            }
+            return (best.Type, best.CoreCount);
+        }
+
+        private static int Priority(OverlayType t) => t switch
+        {
+            OverlayType.Destroyed => 3,
+            OverlayType.Persistent => 2,
+            OverlayType.Ephemeral => 1,
+            _ => 0
+        };
+        #endregion
+
+        #region Overlay 处理方法
+        public (int scanGroupId, int[] affectedNodeIds) AddScanArea(
+            IEnumerable<NodeModel> nodes, OverlayType type, int coreCount)
+        {
+            int groupId = _nextScanGroupId++;
+            var nodeIds = new HashSet<int>();
+            foreach (var n in nodes) nodeIds.Add(n.NodeId);
+
+            var area = new ScanAreaData
+            {
+                ScanGroupId = groupId,
+                Type = type,
+                CoreCount = coreCount,
+                CoveredNodeIds = nodeIds
+            };
+            _scanAreas[groupId] = area;
+
+            foreach (var nid in nodeIds)
+            {
+                if (!_nodeToScanGroups.ContainsKey(nid))
+                    _nodeToScanGroups[nid] = new List<int>();
+                _nodeToScanGroups[nid].Add(groupId);
+
+                var node = NodeModels[nid];
+                node.SetDetected(true);
+                if (type == OverlayType.Destroyed)
+                    node.SetDestroyed(true);
+            }
+
+            return (groupId, nodeIds.ToArray());
+        }
+
+        public int[] ClearEphemeralAreas()
+        {
+            var affectedNodes = new HashSet<int>();
+            var toRemove = new List<int>();
+
+            foreach (var (gid, area) in _scanAreas)
+            {
+                if (area.Type != OverlayType.Ephemeral) continue;
+                toRemove.Add(gid);
+                foreach (var nid in area.CoveredNodeIds)
+                {
+                    _nodeToScanGroups[nid].Remove(gid);
+                    affectedNodes.Add(nid);
+                }
+            }
+
+            foreach (var gid in toRemove)
+                _scanAreas.Remove(gid);
+
+            return affectedNodes.ToArray();
+        }
+        
+        public int[] ClearAreas(OverlayType type)
+        {
+            var affectedNodes = new HashSet<int>();
+            var toRemove = new List<int>();
+
+            foreach (var (gid, area) in _scanAreas)
+            {
+                if (area.Type != type) continue;
+                toRemove.Add(gid);
+                foreach (var nid in area.CoveredNodeIds)
+                {
+                    _nodeToScanGroups[nid].Remove(gid);
+                    affectedNodes.Add(nid);
+                }
+            }
+
+            foreach (var gid in toRemove)
+                _scanAreas.Remove(gid);
+
+            return affectedNodes.ToArray();
+        }
+        #endregion
+
+        #region Core 处理方法
+        public void PlaceCore(int nodeId, CoreInfo core)
+        {
+            NodeModels[nodeId].AddCore(core);
+        }
+
+        public (NodeModel from, NodeModel to) MoveCore(int fromNodeId, int toNodeId, int coreId)
+        {
+            var from = NodeModels[fromNodeId];
+            var to = NodeModels[toNodeId];
+            var core = from.Cores.FirstOrDefault(c => c.CoreId == coreId);
+            from.RemoveCore(coreId);
+            to.AddCore(core);
+            return (from, to);
+        }
+
+        public NodeModel RemoveCore(int nodeId, int coreId)
+        {
+            NodeModels[nodeId].RemoveCore(coreId);
+            return NodeModels[nodeId];
+        }
+        #endregion
+    }
+}

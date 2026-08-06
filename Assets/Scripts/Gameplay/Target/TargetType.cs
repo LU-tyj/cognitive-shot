@@ -12,4 +12,11 @@ namespace Gameplay.Target
         CardInHand,
         CardOnField,
     }
+    
+    public enum HighlightState
+    {
+        None,
+        Valid,
+        Focused,
+    }
 }

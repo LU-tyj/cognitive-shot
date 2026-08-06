@@ -22,20 +22,18 @@ namespace Gameplay.Card
         private CardViewFSM _fsm;
         private CardModel _model;
 
-        // ═══ ①组（Unity Pointer 事件写入）═══
         public bool IsPointerOver { get; set; }
         public bool IsDragging { get; set; }
         public bool IsSelected { get; set; }
         public bool IsDisabled { get; set; }
 
-        // ═══ ②组（外部 / Initialize 写入）═══
         public string CardId { get; private set; }
         public SelectionMode SelectionMode { get; set; }
 
         public Vector3 OriginalPosition { get; set; }
         public Vector3 OriginalRotation { get; set; }
-
-        #region Unity 生命周期
+        
+        #region Unity生命周期
         private void Awake()
         {
             _col = GetComponent<BoxCollider>();
@@ -80,7 +78,7 @@ namespace Gameplay.Card
         }
         #endregion
 
-        #region 池生命周期
+        #region 卡牌池化方法
         public void Initialize(CardModel model)
         {
             _model = model;
@@ -111,7 +109,7 @@ namespace Gameplay.Card
         }
         #endregion
 
-        #region HandView 调用方法
+        #region HandView 开放接口
         public void SetOrderInLayer(int i)
         {
             _baseSortingOrder = i;
@@ -127,7 +125,7 @@ namespace Gameplay.Card
         }
         #endregion
 
-        #region 输入事件接口实现
+        #region 鼠标接口实现
         public void OnPointerEnter(PointerEventData eventData)
         {
             IsPointerOver = true;
@@ -232,9 +230,7 @@ namespace Gameplay.Card
         }
 
         public void KillAll() => _view.KillAll();
-        #endregion
-
-        #region TargetSelector 事件回调（方法引用，确保 += / -= 匹配）
+        
         private void OnTargetConfirmed(TargetResult _) => NotifyUsed();
         private void OnTargetCancelled() => NotifyCancelled();
 
@@ -248,14 +244,14 @@ namespace Gameplay.Card
         {
             _fsm.ForceSetState(_fsm.IdleState);
         }
-
+        
         private void PlayUseAnimation()
         {
             Debug.Log($"[CardView] Use animation: {name} disappears at current position");
             // 后续：DOTween 缩放+淡出，动画结束回调 → EventBus.Publish(CardUseAnimationFinished)
         }
         #endregion
-
+        
         #region 静态辅助
         public static bool IsPointerInPlayZone()
         {

@@ -780,14 +780,14 @@ footer {
 
   <div class="tech-choice">
     <div class="tech-name">Unity 6.x · URP 17.2</div>
-    <div class="tech-desc">2D 卡牌战场用 SpriteRenderer + Spline 布局 · 数据用 ScriptableObject · 动画用 DOTween · 输入用 Unity Input System</div>
+    <div class="tech-desc">全 UGUI（Screen Space - Camera Canvas）渲染 · Canvas 分层管理独立重建 · 数据用 ScriptableObject · 动画用 DOTween · 输入用 Unity Input System + GraphicRaycaster</div>
   </div>
 
   <div class="rationale-grid">
     <div class="rationale-card">
       <div class="rationale-icon">⚙️</div>
-      <div class="rationale-title">为什么是 Unity + 2D SpriteRenderer</div>
-      <div class="rationale-body">Cognitive Shot 的核心是<strong>信息可视化</strong>——5×5 棋盘、三色叠层、核心动画、贝塞尔箭头——而非物理模拟。Unity 的 <code>SpriteRenderer</code> + <code>Spline</code> 提供成熟的空间布局能力，DOTween 覆盖所有缓动需求。不引入 2D 物理——本作没有弹射碰撞。</div>
+      <div class="rationale-title">为什么是全 UGUI（Screen Space - Camera Canvas）</div>
+      <div class="rationale-body">Cognitive Shot 的核心是<strong>信息可视化</strong>——5×5 棋盘、三色叠层、核心动画、贝塞尔箭头——而非 3D 空间交互。所有游戏对象在一个屏幕空间坐标系中：卡牌、节点、HUD 共享同一入力管线（GraphicRaycaster），CanvasScaler 免费提供分辨率适配。Canvas 按 Battlefield / Hand / Arrow / HUD 分层管理，各层独立重建互不干扰。DOTween 驱动所有 RectTransform 动画。</div>
     </div>
     <div class="rationale-card">
       <div class="rationale-icon">📦</div>
@@ -807,7 +807,7 @@ footer {
     <div class="rationale-card">
       <div class="rationale-icon">📐</div>
       <div class="rationale-title">为什么用 Unity Splines 而非手写贝塞尔</div>
-      <div class="rationale-body">手牌扇形布局和贝塞尔引导箭头都依赖曲线采样。Unity Splines 2.8.x 提供 <code>SplineContainer</code> + 原生 API，位置/切线/曲率采样开箱即用，比手写三次贝塞尔公式更可靠且支持 Editor 内可视化调参。</div>
+      <div class="rationale-body">手牌扇形布局和贝塞尔引导箭头都依赖曲线采样。Unity Splines 2.8.x 提供 <code>SplineContainer</code> + 原生 API，位置/切线/曲率采样开箱即用。Spline 在 Canvas 空间采样后转为 localPosition 驱动 RectTransform 排布，比手写三次贝塞尔公式更可靠且支持 Editor 内可视化调参。</div>
     </div>
     <div class="rationale-card highlight">
       <div class="rationale-icon">🤖</div>
@@ -1199,7 +1199,7 @@ footer {
         <span class="scope-tag scope-view">表现</span>
       </div>
       <div class="card-body">
-        <dl class="prop"><dt>职责</dt><dd>单张卡牌的视觉壳（DOTween 动画 + SpriteRenderer + Collider）。CardViewFSM 五态交互（Idle/Hover/Drag/Choosing/Disabled）。手牌 Spline 布局渲染（沿 SplineContainer 分布，配置间距、旋转、排序）。贝塞尔引导箭头（Choosing 状态时激活，从卡牌到鼠标的 Spline 曲线 + 节点 SpriteRenderer）。CardView 对象池管理。纯表现——不做任何出牌合法性判断，只转发用户输入给 CardManager 的协调 API。</dd></dl>
+        <dl class="prop"><dt>职责</dt><dd>单张卡牌的视觉壳（DOTween 动画 + UGUI Image + RaycastTarget）。CardViewFSM 五态交互（Idle/Hover/Drag/Choosing/Disabled）。手牌 Spline 布局渲染（沿 SplineContainer 采样后在 Canvas 空间排布 RectTransform）。贝塞尔引导箭头（Choosing 状态时激活，自定义 BezierArrowUI : MaskableGraphic，在 Arrow Canvas 上 OnPopulateMesh 生成屏幕空间贝塞尔条带）。CardView 对象池管理。纯表现——不做任何出牌合法性判断，只转发用户输入给 CardManager 的协调 API。</dd></dl>
         <dl class="prop"><dt>边界</dt><dd>不做出牌合法性判断。ChoosingState 激活贝塞尔箭头但箭头目标由 TargetSelector（CardManager 内部）决定。CardViewFSM 是全项目保留的两个 FSM 之一——因为 Idle ↔ Hover ↔ Drag ↔ Choosing 有多方向往返和复杂条件组合（Flag 所有权分为三组：Unity 指针事件写入 / 外部系统写入 / 状态回调写入）。</dd></dl>
       </div>
     </div>
@@ -1211,7 +1211,7 @@ footer {
         <span class="scope-tag scope-view">表现</span>
       </div>
       <div class="card-body">
-        <dl class="prop"><dt>职责</dt><dd>5×5 棋盘与节点的视觉渲染（NodeView[25]，三色叠层按优先级渲染：红色 > 绿色 > 黄色）。核心计数徽章（TextMeshPro）+ DOTween 淡出/弹入动画。战斗 UI：余烬环（4 段分段环 + 金色脉动 + 弃牌堆展开面板）、意图面板（敌方行动文本：操作类型 + 目标节点坐标）、回合阶段指示器、子弹 UI（独立于手牌区，永远在同一位置）。手动标记板（手绘风格 5×5 笔记棋盘，3 态点击循环：无→黄→红→无，Run 级持久化自由绘画）。所有 UI 直接映射 TurnManager 的阶段事件和 BattlefieldManager 的数据变化。</dd></dl>
+        <dl class="prop"><dt>职责</dt><dd>5×5 棋盘与节点的视觉渲染（NodeView[25] 在 Battlefield Canvas 上，UGUI Image + 单 Sprite 状态驱动叠层切换，三色叠层按优先级渲染：红色 > 绿色 > 黄色）。核心计数徽章（TextMeshProUGUI）+ DOTween 淡出/弹入动画。战斗 UI（独立 HUD Canvas）：余烬环（4 段分段环 + 金色脉动 + 弃牌堆展开面板）、意图面板（敌方行动文本：操作类型 + 目标节点坐标）、回合阶段指示器、子弹 UI（独立于手牌区，永远在同一位置）。手动标记板（Modal Canvas，手绘风格 5×5 笔记棋盘，3 态点击循环：无→黄→红→无，Run 级持久化自由绘画）。所有 UI 直接映射 TurnManager 的阶段事件和 BattlefieldManager 的数据变化。</dd></dl>
         <dl class="prop"><dt>边界</dt><dd>纯表现。节点悬停/选中用布尔位表达，不引入 FSM。BattleUI 直接订阅 TurnPhaseEnteredEvent 切换显示——不需要独立的 BattleUIFSM。MarkingBoard 的自由绘画数据是纯本地 UI 状态，不写入任何 Model，不参与判定。</dd></dl>
       </div>
     </div>
@@ -1274,10 +1274,12 @@ footer {
 CardManager.CardEffectEngine.ActionQueue = TurnManager.ActionQueue
 AIManager.BattlefieldModel = BattlefieldManager.BattlefieldModel
 
-<span class="comment">// 表现层（场景中预放置的 MB）</span>
-[MB] BattlefieldView → 读 BattlefieldManager 数据 + 订阅 EventBus
-[MB] HandArea → [MB] HandView + [纯C#] CardViewPool（预热 15 个 CardView）
-[MB] UI Canvas → [MB] EmberRingUI / IntentPanelUI / MarkingBoardUI / BulletUI / BattleUI</pre>
+<span class="comment">// 表现层（场景中预放置的 Canvas 体系，均挂 GraphicRaycaster）</span>
+Canvas "Battlefield" (Sorting 0) → [MB] BattlefieldManager + NodeView[25]（UGUI Image）
+Canvas "Hand"      (Sorting 5) → [MB] HandView + CardView[0..N]（UGUI Image，对象池预热 15）
+Canvas "Arrow"     (Sorting 3) → BezierArrowUI（MaskableGraphic，OnPopulateMesh 生成贝塞尔条带）
+Canvas "HUD"       (Sorting 10)→ [MB] EmberRingUI / IntentPanelUI / TurnIndicator / BattleUI
+Canvas "Modal"     (Sorting 100)→ [MB] MarkingBoardUI / BulletUI</pre>
   </div>
 </section>
 

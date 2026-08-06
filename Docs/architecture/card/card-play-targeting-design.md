@@ -87,14 +87,14 @@ public interface ITargetView
 不同实体各自实现：
 
 ```csharp
-// 节点：改 SpriteRenderer 颜色
+// 节点：改 UGUI Image 颜色
 public class NodeTargetView : MonoBehaviour, ITargetView
 {
-    [SerializeField] private SpriteRenderer _sr;
+    [SerializeField] private Image _image;
 
     public void SetHighlight(HighlightState state)
     {
-        _sr.color = state switch
+        _image.color = state switch
         {
             HighlightState.Valid   => Color.green,
             HighlightState.Focused => Color.yellow,
@@ -103,7 +103,7 @@ public class NodeTargetView : MonoBehaviour, ITargetView
     }
 }
 
-// 核心：播放粒子特效
+// 核心：播放粒子特效（Screen Space-Camera Canvas + ParticleSystem）
 public class CoreTargetView : MonoBehaviour, ITargetView
 {
     [SerializeField] private ParticleSystem _glow;
@@ -364,7 +364,7 @@ public class NodeTargetView : MonoBehaviour, ITargetView,
     IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
 {
     [SerializeField] private int _entityId;      // Inspector 设置或 Initialize 传入
-    [SerializeField] private SpriteRenderer _sr;
+    [SerializeField] private Image _image;        // UGUI Image 渲染
 
     private void OnEnable()
         => TargetSelector.Instance?.RegisterView(_entityId, this);
@@ -380,7 +380,7 @@ public class NodeTargetView : MonoBehaviour, ITargetView,
 
     public void SetHighlight(HighlightState state)
     {
-        _sr.color = state switch
+        _image.color = state switch
         {
             HighlightState.Valid   => Color.green,
             HighlightState.Focused => Color.yellow,
@@ -391,9 +391,9 @@ public class NodeTargetView : MonoBehaviour, ITargetView,
 ```
 
 **BackgroundClickHandler** — 背景拦截：
-- 场景中透明 BoxCollider，Z 轴深度在 ITarget 之后（确保 ITarget 优先被 Raycast 命中）
+- Canvas 底层全屏 Image（raycastTarget = true），Sorting Order 最低
 - `IPointerClickHandler` → 直接调 `TargetSelector.Instance.Cancel()`
-- 仅在没有命中任何 ITarget 时才会收到事件
+- 仅在没有命中任何 ITarget（上层 Canvas Image）时才会收到事件——GraphicRaycaster 按 Sorting Order 从高到低 Raycast，背景 Image 在最低层
 
 **CardPlayer** — 手牌出牌调度：
 - 订阅 `EnterTargetMode`（EventBus）→ 通过 CardId 查 CardModel → `model.AsTargetSource()` → `TargetSelector.Instance.BeginTargeting(source)`
@@ -581,8 +581,9 @@ At(_choosingState, _idleState, () => !_view.IsSelected);
 ```csharp
 public static bool IsPointerInPlayZone()
 {
-    var ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
-    return Physics.Raycast(ray, out _, float.MaxValue, LayerMask.GetMask("PlayZone"));
+    // UGUI 方案：RectTransformUtility 判断鼠标是否在 PlayZone Image 区域内
+    return RectTransformUtility.RectangleContainsScreenPoint(
+        _playZoneRect, Mouse.current.position.ReadValue(), _camera);
 }
 ```
 
@@ -675,7 +676,7 @@ TargetSelector.Cancel():
 
 ### 4.4 ChoosingState 期间其他 ITarget 交互静止
 
-由现有机制覆盖：`CardViewHandler.IsOperating` 全局静态锁。ChoosingState 进入时设为 true，其他卡的 Collider 在 `CardView.Update()` 中被禁用。
+由现有机制覆盖：`CardViewHandler.IsOperating` 全局静态锁。ChoosingState 进入时设为 true，其他卡的 `CanvasGroup.blocksRaycasts` / `Image.raycastTarget` 在 `CardView.Update()` 中被禁用。
 
 ---
 
@@ -752,12 +753,12 @@ public struct CardUseAnimationFinished : IEvent { public CardView CardView; }
 已在 Section 2.3 定义接口。以下是 MVP 的 Debug 实现：
 
 ```csharp
-// MVP Debug 实现 —— 改 SpriteRenderer 颜色
+// MVP Debug 实现 —— 改 UGUI Image 颜色
 public class NodeTargetView : MonoBehaviour, ITargetView,
     IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
 {
     [SerializeField] private int _entityId;
-    [SerializeField] private SpriteRenderer _sr;
+    [SerializeField] private Image _image;
 
     private void OnEnable()
         => TargetSelector.Instance?.RegisterView(_entityId, this);
@@ -776,7 +777,7 @@ public class NodeTargetView : MonoBehaviour, ITargetView,
     public void SetHighlight(HighlightState state)
     {
         Debug.Log($"[TargetView] {_entityId} → {state}");
-        _sr.color = state switch
+        _image.color = state switch
         {
             HighlightState.Valid   => Color.green,
             HighlightState.Focused => Color.yellow,
@@ -795,7 +796,7 @@ public class NodeTargetView : MonoBehaviour, ITargetView,
 public void SetPlayableBorder(bool playable)
 {
     Debug.Log($"[CardView] PlayableBorder: {playable}");
-    _sr.color = playable ? Color.white : Color.gray;
+    _image.color = playable ? Color.white : Color.gray;
 }
 ```
 
@@ -909,7 +910,7 @@ public void Reset()
 }
 ```
 
-**触发场景**：Card A 正在 Hover 中（`IsOperating = true`），Card B 的 DOTween 动画结束触发 `CardViewPool.Release(cardB)` → `Reset()` → `SetOperating(false)` → Card A 的操作锁被意外打破，所有其他牌的 Collider 恢复。
+**触发场景**：Card A 正在 Hover 中（`IsOperating = true`），Card B 的 DOTween 动画结束触发 `CardViewPool.Release(cardB)` → `Reset()` → `SetOperating(false)` → Card A 的操作锁被意外打破，所有其他牌的 raycastTarget 恢复。
 
 **根因**：`SetOperating(false)` 同时清除静态 `IsOperating` 和实例 `IsThisOperating`，释放的是别人的锁。
 
@@ -974,7 +975,7 @@ private readonly CardModel _model;
 
 | 边界情况 | 处理方式 |
 |---------|---------|
-| CardView 作为 ITarget 时 IsOperating 冲突 | TargetSelector 激活期间，ITarget 类型的 CardView 需绕过 IsOperating Collider 禁用。在 `CardView.Update()` 中加判断：`TargetSelector.Instance.IsSelecting && TargetSelector.Instance.IsValidTarget(this)`。MVP 不涉及，届时改造 |
+| CardView 作为 ITarget 时 IsOperating 冲突 | TargetSelector 激活期间，ITarget 类型的 CardView 需绕过 IsOperating raycastTarget 禁用。在 `CardView.Update()` 中加判断：`TargetSelector.Instance.IsSelecting && TargetSelector.Instance.IsValidTarget(this)`。MVP 不涉及，届时改造 |
 
 ---
 

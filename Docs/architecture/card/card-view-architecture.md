@@ -125,8 +125,8 @@ CardView 访问 CardModel     →  ❌ 越界（View 不应知 Model）
   - CardViewHandler _handler   显示组件（SetColor / DOTween 等）
   - CardViewFSM     _fsm      状态机
   - CardModel       _model    运行时数据（仅绑定，不直接读）
-  - SortingGroup    _sortingGroup
-  - BoxCollider     _col
+  - CanvasGroup     _canvasGroup   raycast 控制 + 淡入淡出
+  - Image           _image     卡牌图像（UGUI 渲染）
 
 ── 输入状态标志位（internal，FSM 可读）──
   组① CardView 自己的 IPointer* 事件写入:
@@ -157,7 +157,7 @@ CardView 访问 CardModel     →  ❌ 越界（View 不应知 Model）
   ClearChoosing()     隐藏箭头 + 清零拖拽/选中标志
   SetDisabled()       内部 KillAll → 同 Idle + 置灰
   ClearDisabled()     取消置灰
-  FollowMouse()       transform.position = Handler.GetMouseWorldPosition()
+  FollowMouse()       RectTransform 跟随鼠标（屏幕空间，无需坐标转换）
   KillAllAnimations() 委托给 Handler.KillAll()
 
 ── 输入接口实现（IPointerEnter/Exit/Click/BeginDrag/Drag/EndDrag）──
@@ -179,11 +179,10 @@ CardView 访问 CardModel     →  ❌ 越界（View 不应知 Model）
 ```
 公开方法:
   SetColor(Color)              设置卡牌颜色
-  PlayMoveAnim(Vector3, dur)   DOTween 移动
+  PlayMoveAnim(Vector2, dur)   DOTween 移动（anchoredPosition）
   PlayScaleAnim(Vector3, dur)  DOTween 缩放
   PlayRotateAnim(Vector3, dur) DOTween 旋转
   KillAll()                    中断所有动画
-  GetMouseWorldPosition()      鼠标世界坐标
   SetOperating(bool)           全局操作锁管理
 
 静态:
@@ -360,7 +359,7 @@ public class DisabledState : CardViewState
 
 保留现有的双层防护：
 
-- **第一层（物理）：** CardHandler.IsOperating 全局锁 → CardView.Update() 关闭非操作卡的 Collider，射线无法穿透
+- **第一层（Raycast 阻断）：** CardHandler.IsOperating 全局锁 → CardView.Update() 关闭非操作卡的 `CanvasGroup.blocksRaycasts` / `Image.raycastTarget`，GraphicRaycaster 穿透到下层 Canvas
 - **第二层（软件）：** CardView.CurrentCardView 静态单例作为同帧兜底
 
 重构后该机制不变，逻辑封装在 CardHandler.SetOperating() 和 CardView.Update() 中。

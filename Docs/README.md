@@ -121,6 +121,7 @@ Docs/
 - `infrastructure/object-pool-system.md` — ObjectPool 泛型对象池架构
 - `card/card-view-architecture.md` — CardView MVC+FSM 架构设计
 - `card/card-play-targeting-design.md` — 卡牌打出与目标选择详细设计
+- `battlefield/battlefield-architecture.md` — BattleField 架构：NodeModel/NodeView/BattleFieldModel/BattleFieldView 四类两层设计
 
 > **关于 `csharp-naming-conventions.md` 与 `Assets/Scripts/README.md` 的关系**：
 > - `Docs/architecture/csharp-naming-conventions.md` 是**详细规范**——收录完整的九类命名与代码组织规则、反例/正例对照、团队待定项

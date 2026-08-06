@@ -530,9 +530,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6b6c6feee02db4358b0f8af2c1bbef5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CardView
-  baseSortingOrder: 0
-  col: {fileID: 0}
-  _handler: {fileID: 0}
+  _baseSortingOrder: 0
+  _col: {fileID: 0}
+  _view: {fileID: 0}
 --- !u!114 &348096680912187163
 MonoBehaviour:
   m_ObjectHideFlags: 0
