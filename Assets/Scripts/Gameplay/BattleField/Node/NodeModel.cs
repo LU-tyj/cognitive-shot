@@ -13,11 +13,11 @@ namespace Gameplay.BattleField.Node
         public InfoState InfoState { get; private set; } = InfoState.UnDetected;
         public bool IsDestroyed { get; private set; }
         
-        public NodeModel(int nodeId)
+        public NodeModel(int nodeId, int gridCols)
         {
             NodeId = nodeId;
-            Row = nodeId / 5;
-            Col = nodeId % 5;
+            Row = nodeId / gridCols;
+            Col = nodeId % gridCols;
         }
         
         #region Core 相关方法

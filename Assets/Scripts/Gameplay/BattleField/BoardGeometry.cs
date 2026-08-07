@@ -6,17 +6,19 @@ namespace Gameplay.BattleField
 {
     public static class BoardGeometry
     {
-        public const int GridSize = 5;
+        public static int GridRows { get; set; } = 5;
+        public static int GridCols { get; set; } = 5;
+        public static int CellCount => GridRows * GridCols;
 
-        public static int RowColToId(int row, int col) => row * GridSize + col;
-        public static (int row, int col) IdToRowCol(int nodeId) => (nodeId / GridSize, nodeId % GridSize);
+        public static int RowColToId(int row, int col) => row * GridCols + col;
+        public static (int row, int col) IdToRowCol(int nodeId) => (nodeId / GridCols, nodeId % GridCols);
 
         public static NodeModel[] GetNeighborhood(NodeModel[] grid, int row, int col, int radius = 1)
         {
             var result = new List<NodeModel>();
             for (int r = row - radius; r <= row + radius; r++)
                 for (int c = col - radius; c <= col + radius; c++)
-                    if (r >= 0 && r < GridSize && c >= 0 && c < GridSize)
+                    if (r >= 0 && r < GridRows && c >= 0 && c < GridCols)
                     {
                         var node = grid[RowColToId(r, c)];
                         if (!node.IsDestroyed)
@@ -28,9 +30,9 @@ namespace Gameplay.BattleField
         public static NodeModel[] GetCross(NodeModel[] grid, int row, int col)
         {
             var result = new List<NodeModel>();
-            for (int r = 0; r < GridSize; r++)
+            for (int r = 0; r < GridRows; r++)
                 result.Add(grid[RowColToId(r, col)]);
-            for (int c = 0; c < GridSize; c++)
+            for (int c = 0; c < GridCols; c++)
                 if (c != col)
                     result.Add(grid[RowColToId(row, c)]);
             return result.ToArray();
@@ -41,23 +43,23 @@ namespace Gameplay.BattleField
             var result = new List<NodeModel>();
             for (int r = rStart; r <= rEnd; r++)
                 for (int c = cStart; c <= cEnd; c++)
-                    if (r >= 0 && r < GridSize && c >= 0 && c < GridSize)
+                    if (r >= 0 && r < GridRows && c >= 0 && c < GridCols)
                         result.Add(grid[RowColToId(r, c)]);
             return result.ToArray();
         }
 
         public static NodeModel[] GetRow(NodeModel[] grid, int row)
         {
-            var result = new NodeModel[GridSize];
-            for (int c = 0; c < GridSize; c++)
+            var result = new NodeModel[GridCols];
+            for (int c = 0; c < GridCols; c++)
                 result[c] = grid[RowColToId(row, c)];
             return result;
         }
 
         public static NodeModel[] GetColumn(NodeModel[] grid, int col)
         {
-            var result = new NodeModel[GridSize];
-            for (int r = 0; r < GridSize; r++)
+            var result = new NodeModel[GridRows];
+            for (int r = 0; r < GridRows; r++)
                 result[r] = grid[RowColToId(r, col)];
             return result;
         }
@@ -72,7 +74,7 @@ namespace Gameplay.BattleField
             {
                 int r = r1 + dr * i;
                 int c = c1 + dc * i;
-                if (r >= 0 && r < GridSize && c >= 0 && c < GridSize)
+                if (r >= 0 && r < GridRows && c >= 0 && c < GridCols)
                     result.Add(grid[RowColToId(r, c)]);
             }
             return result.ToArray();

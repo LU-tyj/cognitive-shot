@@ -26,7 +26,6 @@ namespace Gameplay.BattleField
         public void UpdateCount(int coreCount)
         {
             _countText.text = $"x{coreCount}";
-            gameObject.SetActive(coreCount > 0);
         }
 
         private static Color GetBadgeColor(OverlayType type) => type switch

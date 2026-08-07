@@ -485,6 +485,51 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1 &1361848165
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1361848167}
+  - component: {fileID: 1361848166}
+  m_Layer: 0
+  m_Name: Testers
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1361848166
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1361848165}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2547c167b76474bcfb4139efba4c42ef, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gameplay.BattleField.BattleFieldTestInitiator
+  _battleFieldView: {fileID: 1660947202}
+--- !u!4 &1361848167
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1361848165}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1363874242
 GameObject:
   m_ObjectHideFlags: 0
@@ -652,18 +697,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2f54f583b3d84776b950ce463a9517bb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gameplay.BattleField.BattleFieldView
+  _config: {fileID: 11400000, guid: b1e3f4a5c6d7e8f9a0b1c2d3e4f5a6b7, type: 2}
   _nodePrefab: {fileID: 8721710541530932125, guid: fcd444b36eb74479dbcacc70fe24490b, type: 3}
   _badgePrefab: {fileID: 6591389513616640323, guid: 939623351d47e415ba813da80a7ce59d, type: 3}
+  _scanOverlayPrefab: {fileID: 5041762243393091713, guid: 252bdb5ff007d49f7a8b5ff75704d810, type: 3}
   _gridContainer: {fileID: 1660947198}
-  _cellSize: 120
-  _gridOrigin: {x: -240, y: 180}
   _localPlayerId: 0
-  _pencilStrokeSprite: {fileID: 0}
-  _solidOverlaySprite: {fileID: 0}
-  _destroyedSprite: {fileID: 0}
-  _ephemeralOverlayColor: {r: 1, g: 1, b: 0.6, a: 0.4}
-  _persistentOverlayColor: {r: 0.4, g: 1, b: 0.4, a: 0.3}
-  _destroyedOverlayColor: {r: 1, g: 0.2, b: 0.2, a: 0.6}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -672,3 +711,4 @@ SceneRoots:
   - {fileID: 842008902}
   - {fileID: 57792267}
   - {fileID: 1363874245}
+  - {fileID: 1361848167}

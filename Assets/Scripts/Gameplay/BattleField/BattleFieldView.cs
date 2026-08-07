@@ -10,22 +10,12 @@ namespace Gameplay.BattleField
 {
     public class BattleFieldView : MonoBehaviour
     {
+        [SerializeField] private BattleFieldConfig _config;
         [SerializeField] private GameObject _nodePrefab;
         [SerializeField] private GameObject _badgePrefab;
+        [SerializeField] private GameObject _scanOverlayPrefab;
         [SerializeField] private RectTransform _gridContainer;
-        [SerializeField] private float _cellSize = 120f;
-        [SerializeField] private Vector2 _gridOrigin = new Vector2(-240f, 180f);
         [SerializeField] private int _localPlayerId;
-
-        [Header("Overlay Sprites")]
-        [SerializeField] private Sprite _pencilStrokeSprite;
-        [SerializeField] private Sprite _solidOverlaySprite;
-        [SerializeField] private Sprite _destroyedSprite;
-
-        [Header("Overlay Colors")]
-        [SerializeField] private Color _ephemeralOverlayColor = new Color(1f, 1f, 0.6f, 0.4f);
-        [SerializeField] private Color _persistentOverlayColor = new Color(0.4f, 1f, 0.4f, 0.3f);
-        [SerializeField] private Color _destroyedOverlayColor = new Color(1f, 0.2f, 0.2f, 0.6f);
 
         public BattleFieldModel Model { get; private set; }
         public NodeView[] NodeViews { get; private set; }
@@ -33,28 +23,36 @@ namespace Gameplay.BattleField
         private readonly Dictionary<int, GameObject> _scanGroupToBadge = new();
         private readonly Queue<GameObject> _badgePool = new();
 
+        private readonly Dictionary<int, List<ScanAreaOverlay>> _scanGroupToOverlay = new();
+        private readonly Queue<ScanAreaOverlay> _overlayPool = new();
+
         private int _currentOutlinedGroupId = -1;
-        private readonly HashSet<int> _hoverHighlightedNodeIds = new();
 
         private EventBinding<TurnPhaseEvent> _turnPhaseBinding;
 
         #region Unity Lifecycle
         private void Awake()
         {
-            Model = new BattleFieldModel();
-            NodeViews = new NodeView[25];
+            BoardGeometry.GridRows = _config.GridRows;
+            BoardGeometry.GridCols = _config.GridCols;
 
-            for (int row = 0; row < 5; row++)
+            Model = new BattleFieldModel(_config);
+            int cellCount = _config.GridRows * _config.GridCols;
+            NodeViews = new NodeView[cellCount];
+
+            for (int row = 0; row < _config.GridRows; row++)
             {
-                for (int col = 0; col < 5; col++)
+                for (int col = 0; col < _config.GridCols; col++)
                 {
-                    int nodeId = row * 5 + col;
+                    int nodeId = BoardGeometry.RowColToId(row, col);
                     var go = Instantiate(_nodePrefab, _gridContainer);
                     var view = go.GetComponent<NodeView>();
 
-                    var pos = _gridOrigin + new Vector2(col * _cellSize, -row * _cellSize);
-                    (go.transform as RectTransform).anchoredPosition = pos;
+                    float x = _config.GridOrigin.x + col * (_config.CellSize + _config.CellSpacing);
+                    float y = _config.GridOrigin.y - row * (_config.CellSize + _config.CellSpacing);
+                    (go.transform as RectTransform).anchoredPosition = new Vector2(x, y);
 
+                    view.SetSize(_config.CellSize);
                     view.Model = Model.GetNode(nodeId);
                     view.SetViewingPlayerId(_localPlayerId);
 
@@ -101,10 +99,20 @@ namespace Gameplay.BattleField
 
             Sprite sprite = GetOverlaySpriteByType(type);
             Color color = GetOverlayColorByType(type);
+            float cellSize = _config.CellSize;
 
-            foreach (var nid in affectedNodeIds)
-                NodeViews[nid].SetOverlayImage(sprite, color);
+            var overlays = new List<ScanAreaOverlay>();
+            foreach (var n in nodes)
+            {
+                var overlay = GetOverlayFromPool();
+                overlay.Setup(sprite, color,
+                    GridToCanvasPos(n.Row, n.Col),
+                    new Vector2(cellSize, cellSize));
+                overlays.Add(overlay);
+            }
+            _scanGroupToOverlay[scanGroupId] = overlays;
 
+            // Badge
             var (centroidRow, centroidCol) = Model.GetCentroid(nodes);
             var badgeGo = GetBadgeFromPool();
             var badge = badgeGo.GetComponent<Badge>();
@@ -141,23 +149,44 @@ namespace Gameplay.BattleField
         #region 辅助方法
         private Sprite GetOverlaySpriteByType(OverlayType type) => type switch
         {
-            OverlayType.Ephemeral => _pencilStrokeSprite,
-            OverlayType.Persistent => _solidOverlaySprite,
-            OverlayType.Destroyed => _destroyedSprite,
+            OverlayType.Ephemeral => _config.PencilStrokeSprite,
+            OverlayType.Persistent => _config.SolidOverlaySprite,
+            OverlayType.Destroyed => _config.DestroyedSprite,
             _ => null
         };
 
         private Color GetOverlayColorByType(OverlayType type) => type switch
         {
-            OverlayType.Ephemeral => _ephemeralOverlayColor,
-            OverlayType.Persistent => _persistentOverlayColor,
-            OverlayType.Destroyed => _destroyedOverlayColor,
+            OverlayType.Ephemeral => _config.EphemeralOverlayColor,
+            OverlayType.Persistent => _config.PersistentOverlayColor,
+            OverlayType.Destroyed => _config.DestroyedOverlayColor,
             _ => Color.clear
         };
-        
+
         private Vector2 GridToCanvasPos(float row, float col)
         {
-            return _gridOrigin + new Vector2(col * _cellSize, -row * _cellSize);
+            return _config.GridOrigin + new Vector2(col * (_config.CellSize + _config.CellSpacing), -row * (_config.CellSize + _config.CellSpacing));
+        }
+        #endregion
+
+        #region Overlay 对象池
+        private ScanAreaOverlay GetOverlayFromPool()
+        {
+            if (_overlayPool.Count > 0)
+            {
+                var overlay = _overlayPool.Dequeue();
+                overlay.gameObject.SetActive(true);
+                overlay.CanvasGroup.alpha = 1f;
+                return overlay;
+            }
+            var go = Instantiate(_scanOverlayPrefab, _gridContainer);
+            return go.GetComponent<ScanAreaOverlay>();
+        }
+
+        private void ReturnOverlayToPool(ScanAreaOverlay overlay)
+        {
+            overlay.gameObject.SetActive(false);
+            _overlayPool.Enqueue(overlay);
         }
         #endregion
 
@@ -184,31 +213,35 @@ namespace Gameplay.BattleField
             if (scanGroupId == _currentOutlinedGroupId) return;
             ClearBadgeHighlight();
 
+            _currentOutlinedGroupId = scanGroupId;
+
             var groupNodes = Model.GetNodesByScanGroup(scanGroupId);
             if (groupNodes.Length == 0) return;
 
-            _currentOutlinedGroupId = scanGroupId;
-
-            var area = Model.GetScanArea(scanGroupId);
-            if (area == null) return;
-
-            Sprite sprite = GetOverlaySpriteByType(area.Type);
-            Color color = GetOverlayColorByType(area.Type);
+            if (_scanGroupToOverlay.TryGetValue(scanGroupId, out var overlays))
+                foreach (var o in overlays)
+                    o.CanvasGroup.alpha = 0.85f;
 
             foreach (var node in groupNodes)
-            {
-                NodeViews[node.NodeId].SetOverlayImage(sprite, color);
-                _hoverHighlightedNodeIds.Add(node.NodeId);
-            }
+                NodeViews[node.NodeId].ShowGroupOutline(true);
         }
 
         private void OnBadgeExited() => ClearBadgeHighlight();
 
         private void ClearBadgeHighlight()
         {
-            foreach (var nid in _hoverHighlightedNodeIds)
-                RefreshNodeOverlay(nid);
-            _hoverHighlightedNodeIds.Clear();
+            if (_currentOutlinedGroupId >= 0 && _scanGroupToOverlay.TryGetValue(_currentOutlinedGroupId, out var overlays))
+                foreach (var o in overlays)
+                    o.CanvasGroup.alpha = 1f;
+
+            var groupNodes = _currentOutlinedGroupId >= 0
+                ? Model.GetNodesByScanGroup(_currentOutlinedGroupId)
+                : null;
+
+            if (groupNodes != null)
+                foreach (var node in groupNodes)
+                    NodeViews[node.NodeId].ShowGroupOutline(false);
+
             _currentOutlinedGroupId = -1;
         }
         #endregion
@@ -218,6 +251,7 @@ namespace Gameplay.BattleField
         {
             if (e.Phase != TurnPhase.End) return;
 
+            // Collect ephemeral groups before clearing
             var ephemeralGroups = new List<int>();
             foreach (var (gid, _) in _scanGroupToBadge)
             {
@@ -226,10 +260,13 @@ namespace Gameplay.BattleField
                     ephemeralGroups.Add(gid);
             }
 
+            ClearBadgeHighlight();
+
             var affectedNodeIds = Model.ClearEphemeralAreas();
 
             foreach (var gid in ephemeralGroups)
             {
+                // Fade + recycle badge
                 if (_scanGroupToBadge.TryGetValue(gid, out var badgeGo))
                 {
                     var badge = badgeGo.GetComponent<Badge>();
@@ -256,13 +293,19 @@ namespace Gameplay.BattleField
                     }
                     _scanGroupToBadge.Remove(gid);
                 }
+
+                // Fade + recycle area overlays
+                if (_scanGroupToOverlay.TryGetValue(gid, out var overlays))
+                {
+                    foreach (var o in overlays)
+                        o.CanvasGroup.DOFade(0f, 0.5f)
+                            .OnComplete(() => ReturnOverlayToPool(o));
+                    _scanGroupToOverlay.Remove(gid);
+                }
             }
 
             foreach (var nid in affectedNodeIds)
-            {
-                RefreshNodeOverlay(nid);
                 NodeViews[nid].RefreshVisuals();
-            }
 
             EventBus<OverlayBatchClearedEvent>.Publish(new OverlayBatchClearedEvent
             {

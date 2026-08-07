@@ -35,6 +35,13 @@ namespace Gameplay.BattleField.Node
         private HighlightState _currentHighlightState = HighlightState.None;
         private bool _showGroupOutline;
 
+        public void SetSize(float size)
+        {
+            var rt = transform as RectTransform;
+            rt.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, size);
+            rt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, size);
+        }
+
         #region Unity Lifecycle
         private void Start()
         {

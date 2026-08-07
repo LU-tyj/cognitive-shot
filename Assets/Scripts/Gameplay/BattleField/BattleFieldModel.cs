@@ -14,11 +14,17 @@ namespace Gameplay.BattleField
         private int _nextScanGroupId = 1;
 
         #region Public API
-        public BattleFieldModel()
+        private readonly int _gridRows;
+        private readonly int _gridCols;
+
+        public BattleFieldModel(BattleFieldConfig config)
         {
-            NodeModels = new NodeModel[25];
-            for (int i = 0; i < 25; i++)
-                NodeModels[i] = new NodeModel(i);
+            _gridRows = config.GridRows;
+            _gridCols = config.GridCols;
+            int count = _gridRows * _gridCols;
+            NodeModels = new NodeModel[count];
+            for (int i = 0; i < count; i++)
+                NodeModels[i] = new NodeModel(i, _gridCols);
         }
 
         public void ResetAll()
@@ -26,8 +32,9 @@ namespace Gameplay.BattleField
             _scanAreas.Clear();
             _nodeToScanGroups.Clear();
             _nextScanGroupId = 1;
-            for (int i = 0; i < 25; i++)
-                NodeModels[i] = new NodeModel(i);
+            int count = _gridRows * _gridCols;
+            for (int i = 0; i < count; i++)
+                NodeModels[i] = new NodeModel(i, _gridCols);
         }
         
         public static int RowColToId(int row, int col) => BoardGeometry.RowColToId(row, col);
