@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using Gameplay.Turn;
 using Utils.EventBus;
 
 namespace Gameplay.BattleField
@@ -359,7 +360,7 @@ namespace Gameplay.BattleField
         #region Turn / Reset
         private void EndTurn()
         {
-            EventBus<TurnPhaseEvent>.Publish(new TurnPhaseEvent { Phase = TurnPhase.End });
+            EventBus<TurnPhaseEvent>.Publish(new TurnPhaseEvent { Phase = TurnPhase.TurnEnd });
             _lastAction = "回合结束 → Ephemeral 已清除";
         }
 

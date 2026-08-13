@@ -36,15 +36,11 @@ namespace Utils.EventBus
 
     public struct TurnPhaseEvent : IEvent
     {
-        public TurnPhase Phase;
+        public Gameplay.Turn.TurnPhase Phase;
     }
 
-    public enum TurnPhase
+    public struct BattleEndedEvent : IEvent
     {
-        Intent,
-        Draw,
-        Play,
-        EnemyTurn,
-        End
+        public bool PlayerWin;
     }
 }

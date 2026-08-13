@@ -4,6 +4,7 @@ using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
 using Gameplay.BattleField.Node;
+using Gameplay.Turn;
 using Utils.EventBus;
 
 namespace Gameplay.BattleField
@@ -249,7 +250,7 @@ namespace Gameplay.BattleField
         #region 事件调用方法
         private void OnTurnPhaseChanged(TurnPhaseEvent e)
         {
-            if (e.Phase != TurnPhase.End) return;
+            if (e.Phase != TurnPhase.TurnEnd) return;
 
             // Collect ephemeral groups before clearing
             var ephemeralGroups = new List<int>();
