@@ -514,6 +514,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2547c167b76474bcfb4139efba4c42ef, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gameplay.BattleField.BattleFieldTestInitiator
+  _battleFieldController: {fileID: 0}
   _battleFieldView: {fileID: 1660947202}
 --- !u!4 &1361848167
 Transform:
@@ -621,6 +622,7 @@ GameObject:
   - component: {fileID: 1660947201}
   - component: {fileID: 1660947200}
   - component: {fileID: 1660947202}
+  - component: {fileID: 1660947203}
   m_Layer: 5
   m_Name: BattleField
   m_TagString: Untagged
@@ -702,6 +704,20 @@ MonoBehaviour:
   _badgePrefab: {fileID: 6591389513616640323, guid: 939623351d47e415ba813da80a7ce59d, type: 3}
   _scanOverlayPrefab: {fileID: 5041762243393091713, guid: 252bdb5ff007d49f7a8b5ff75704d810, type: 3}
   _gridContainer: {fileID: 1660947198}
+--- !u!114 &1660947203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1660947197}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adc2ef89badbc498b93edf467a6de7f0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gameplay.BattleField.BattleFieldController
+  _config: {fileID: 11400000, guid: b1e3f4a5c6d7e8f9a0b1c2d3e4f5a6b7, type: 2}
+  _view: {fileID: 1660947202}
   _localPlayerId: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

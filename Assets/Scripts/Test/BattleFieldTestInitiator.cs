@@ -1,13 +1,15 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Gameplay.Turn;
+using Gameplay.Battle.ActionQueue;
+using Managers;
 using Utils.EventBus;
 
 namespace Gameplay.BattleField
 {
     public class BattleFieldTestInitiator : MonoBehaviour
     {
+        [SerializeField] private BattleFieldController _battleFieldController;
         [SerializeField] private BattleFieldView _battleFieldView;
 
         private System.Random _rng;
@@ -30,17 +32,39 @@ namespace Gameplay.BattleField
         // ── Selection state ──
         private HashSet<int> _selectedNodeIds = new();
 
+        // ── Turn system state ──
+        private BattleManager _battleManager;
+        private string _currentPhaseLabel = "—";
+        private EventBinding<TurnPhaseEvent> _turnPhaseBinding;
+
         private void Awake()
         {
             _rng = new System.Random();
             _overlayTypeNames = new[] { "Ephemeral (黄/临时)", "Persistent (绿/持续)", "Destroyed (红/摧毁)" };
+            _turnPhaseBinding = new EventBinding<TurnPhaseEvent>(OnTurnPhaseChanged);
+            EventBus<TurnPhaseEvent>.Subscribe(_turnPhaseBinding);
+        }
+
+        private void Start()
+        {
+            _battleManager = FindFirstObjectByType<BattleManager>();
+        }
+
+        private void OnDestroy()
+        {
+            EventBus<TurnPhaseEvent>.Unsubscribe(_turnPhaseBinding);
+        }
+
+        private void OnTurnPhaseChanged(TurnPhaseEvent e)
+        {
+            _currentPhaseLabel = e.Phase.ToString();
         }
 
         private void OnGUI()
         {
-            if (_battleFieldView == null)
+            if (_battleFieldController == null || _battleFieldView == null)
             {
-                GUILayout.Label("BattleFieldView 未绑定");
+                GUILayout.Label("BattleFieldController / BattleFieldView 未绑定");
                 return;
             }
 
@@ -107,9 +131,34 @@ namespace Gameplay.BattleField
 
             GUILayout.Space(10);
 
+            // ── 回合系统 ──
+            GUILayout.Label("── 回合系统 ──");
+            GUILayout.Label($"当前阶段: {_currentPhaseLabel}");
+            GUI.backgroundColor = Color.cyan;
+            if (GUILayout.Button("部署完成 → Intent", GUILayout.Height(28)))
+                _battleManager?.OnCoresDeployed();
+            if (GUILayout.Button("玩家回合结束 → EnemyTurn", GUILayout.Height(28)))
+                _battleManager?.EndPlayerTurn();
+            GUI.backgroundColor = oldBg;
+
+            GUILayout.Space(10);
+
+            // ── Action 测试 ──
+            GUILayout.Label("── Action 测试 ──");
+            GUI.backgroundColor = Color.magenta;
+            if (GUILayout.Button("DamageAction → 首个选中节点", GUILayout.Height(26)))
+                EnqueueDamageAction();
+            if (GUILayout.Button("ScanAction → 全部选中节点", GUILayout.Height(26)))
+                EnqueueScanAction();
+            if (GUILayout.Button("MoveAction → 前2个选中节点", GUILayout.Height(26)))
+                EnqueueMoveAction();
+            GUI.backgroundColor = oldBg;
+
+            GUILayout.Space(10);
+
             // ── Status ──
             GUILayout.Label("── 状态 ──");
-            var model = _battleFieldView.Model;
+            var model = _battleFieldController.Model;
             int detectedCount = model.NodeModels.Count(n => n.InfoState == InfoState.Detected);
             int destroyedCount = model.NodeModels.Count(n => n.IsDestroyed);
             int totalCores = model.NodeModels.Sum(n => n.TotalCoreCount);
@@ -168,7 +217,7 @@ namespace Gameplay.BattleField
             GUILayout.Space(4);
 
             // ── 5x5 Grid ──
-            var model = _battleFieldView.Model;
+            var model = _battleFieldController.Model;
             float cellSize = 50f;
             float gap = 3f;
 
@@ -272,11 +321,19 @@ namespace Gameplay.BattleField
                 return;
             }
 
-            var nodes = _selectedNodeIds
-                .Select(id => _battleFieldView.Model.GetNode(id))
-                .ToArray();
+            if (_battleManager != null)
+            {
+                _battleManager.ActionQueue.Enqueue(
+                    new ScanAction(_battleManager.BattlefieldModel,
+                        _selectedNodeIds.ToArray(), _selectedOverlayType));
+            }
+            else
+            {
+                var model = _battleFieldController.Model;
+                var nodes = _selectedNodeIds.Select(id => model.GetNode(id)).ToArray();
+                model.AddScanArea(nodes, _selectedOverlayType, model.CountCoresInNodes(nodes));
+            }
 
-            _battleFieldView.AddScanOverlay(_selectedOverlayType, nodes);
             _lastAction = $"{_selectedOverlayType} Scan → {_selectedNodeIds.Count} 节点 [{string.Join(",", _selectedNodeIds)}]";
             ClearSelection();
         }
@@ -303,7 +360,7 @@ namespace Gameplay.BattleField
         private void SelectCross(int row, int col)
         {
             ClearSelection();
-            var nodes = BoardGeometry.GetCross(_battleFieldView.Model.NodeModels, row, col);
+            var nodes = BoardGeometry.GetCross(_battleFieldController.Model.NodeModels, row, col);
             foreach (var n in nodes)
                 _selectedNodeIds.Add(n.NodeId);
         }
@@ -318,19 +375,17 @@ namespace Gameplay.BattleField
                 CoreId = _nextCoreId++,
                 IsReal = _coreIsReal
             };
-            _battleFieldView.Model.PlaceCore(nodeId, core);
-            _battleFieldView.NodeViews[nodeId].RefreshVisuals();
+            _battleFieldController.Model.PlaceCore(nodeId, core);
             _lastAction = $"Core#{core.CoreId} → Node#{nodeId} (P{core.OwnerPlayerId}, {(core.IsReal ? "Real" : "Fake")})";
         }
 
         private void RemoveCoreFromNode(int nodeId)
         {
-            var node = _battleFieldView.Model.GetNode(nodeId);
+            var node = _battleFieldController.Model.GetNode(nodeId);
             if (node.TotalCoreCount == 0) return;
 
             var core = node.Cores.Last();
-            _battleFieldView.Model.RemoveCore(nodeId, core.CoreId);
-            _battleFieldView.NodeViews[nodeId].RefreshVisuals();
+            _battleFieldController.Model.RemoveCore(nodeId, core.CoreId);
             _lastAction = $"移除 Core#{core.CoreId} ← Node#{nodeId}";
         }
 
@@ -343,7 +398,7 @@ namespace Gameplay.BattleField
 
         private void ClearAllCores()
         {
-            var model = _battleFieldView.Model;
+            var model = _battleFieldController.Model;
             for (int i = 0; i < model.NodeModels.Length; i++)
             {
                 var node = model.NodeModels[i];
@@ -352,25 +407,52 @@ namespace Gameplay.BattleField
                     model.RemoveCore(i, cid);
             }
             _nextCoreId = 1;
-            RefreshAllViews();
             _lastAction = "已清空全部 Core";
         }
         #endregion
 
         #region Turn / Reset
+        private void EnqueueDamageAction()
+        {
+            if (_battleManager == null || _selectedNodeIds.Count == 0) return;
+            int nodeId = _selectedNodeIds.First();
+            _battleManager.ActionQueue.Enqueue(
+                new DamageAction(_battleManager.BattlefieldModel, nodeId));
+            _lastAction = $"DamageAction → 节点 {nodeId}";
+        }
+
+        private void EnqueueScanAction()
+        {
+            if (_battleManager == null || _selectedNodeIds.Count == 0) return;
+            _battleManager.ActionQueue.Enqueue(
+                new ScanAction(_battleManager.BattlefieldModel,
+                    _selectedNodeIds.ToArray(), _selectedOverlayType));
+            _lastAction = $"ScanAction → {_selectedNodeIds.Count} 节点";
+        }
+
+        private void EnqueueMoveAction()
+        {
+            if (_battleManager == null || _selectedNodeIds.Count < 2) return;
+            var ids = _selectedNodeIds.Take(2).ToArray();
+            var from = _battleManager.BattlefieldModel.GetNode(ids[0]);
+            if (from.TotalCoreCount == 0) { _lastAction = "起始节点无核心"; return; }
+            var core = from.Cores.First();
+            _battleManager.ActionQueue.Enqueue(
+                new MoveAction(_battleManager.BattlefieldModel, ids[0], ids[1], core.CoreId));
+            _lastAction = $"MoveAction → Core#{core.CoreId}";
+        }
+
         private void EndTurn()
         {
-            EventBus<TurnPhaseEvent>.Publish(new TurnPhaseEvent { Phase = TurnPhase.TurnEnd });
-            _lastAction = "回合结束 → Ephemeral 已清除";
+            _battleManager?.EndPlayerTurn();
+            _lastAction = "请求回合结束";
         }
 
         private void ResetAll()
         {
-            _battleFieldView.Model.ResetAll();
+            _battleFieldController.Model.ResetAll();
             _nextCoreId = 1;
             ClearSelection();
-            foreach (var view in _battleFieldView.NodeViews)
-                view.RefreshVisuals();
             _lastAction = "已清零初始化";
         }
         #endregion

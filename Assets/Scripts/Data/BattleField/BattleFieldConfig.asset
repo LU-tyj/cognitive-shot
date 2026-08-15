@@ -15,7 +15,7 @@ MonoBehaviour:
   GridRows: 5
   GridCols: 5
   CellSize: 120
-  CellSpacing: -1
+  CellSpacing: 0
   GridOrigin: {x: -240, y: 180}
   PencilStrokeSprite: {fileID: 10911, guid: 0000000000000000f000000000000000, type: 0}
   SolidOverlaySprite: {fileID: 10911, guid: 0000000000000000f000000000000000, type: 0}

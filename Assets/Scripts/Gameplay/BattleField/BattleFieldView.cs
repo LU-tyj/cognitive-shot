@@ -1,11 +1,8 @@
 using System.Collections.Generic;
-using System.Linq;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
 using Gameplay.BattleField.Node;
-using Gameplay.Turn;
-using Utils.EventBus;
 
 namespace Gameplay.BattleField
 {
@@ -16,10 +13,11 @@ namespace Gameplay.BattleField
         [SerializeField] private GameObject _badgePrefab;
         [SerializeField] private GameObject _scanOverlayPrefab;
         [SerializeField] private RectTransform _gridContainer;
-        [SerializeField] private int _localPlayerId;
 
         public BattleFieldModel Model { get; private set; }
         public NodeView[] NodeViews { get; private set; }
+
+        private int _localPlayerId;
 
         private readonly Dictionary<int, GameObject> _scanGroupToBadge = new();
         private readonly Queue<GameObject> _badgePool = new();
@@ -29,15 +27,16 @@ namespace Gameplay.BattleField
 
         private int _currentOutlinedGroupId = -1;
 
-        private EventBinding<TurnPhaseEvent> _turnPhaseBinding;
-
-        #region Unity Lifecycle
-        private void Awake()
+        #region Public API
+        /// <summary>由 BattleFieldController 在 Awake 时调用。View 只创建视觉网格，不创建 Model、不订阅 EventBus。</summary>
+        public void Initialize(BattleFieldModel model, int localPlayerId)
         {
+            Model = model;
+            _localPlayerId = localPlayerId;
+
             BoardGeometry.GridRows = _config.GridRows;
             BoardGeometry.GridCols = _config.GridCols;
 
-            Model = new BattleFieldModel(_config);
             int cellCount = _config.GridRows * _config.GridCols;
             NodeViews = new NodeView[cellCount];
 
@@ -60,18 +59,8 @@ namespace Gameplay.BattleField
                     NodeViews[nodeId] = view;
                 }
             }
-
-            _turnPhaseBinding = new EventBinding<TurnPhaseEvent>(OnTurnPhaseChanged);
-            EventBus<TurnPhaseEvent>.Subscribe(_turnPhaseBinding);
         }
 
-        private void OnDestroy()
-        {
-            EventBus<TurnPhaseEvent>.Unsubscribe(_turnPhaseBinding);
-        }
-        #endregion
-
-        #region Public API
         public void SetNodeOverlay(int nodeId, OverlayType type)
         {
             NodeViews[nodeId].SetOverlayImage(
@@ -93,11 +82,9 @@ namespace Gameplay.BattleField
                 ClearNodeOverlay(nodeId);
         }
 
-        public int AddScanOverlay(OverlayType type, NodeModel[] nodes)
+        /// <summary>添加扫描叠层视觉。数据层已由 Model.AddScanArea 完成，此处只做视觉。</summary>
+        public void AddScanOverlayVisual(int scanGroupId, OverlayType type, int coreCount, NodeModel[] nodes)
         {
-            int coreCount = Model.CountCoresInNodes(nodes);
-            var (scanGroupId, affectedNodeIds) = Model.AddScanArea(nodes, type, coreCount);
-
             Sprite sprite = GetOverlaySpriteByType(type);
             Color color = GetOverlayColorByType(type);
             float cellSize = _config.CellSize;
@@ -110,10 +97,10 @@ namespace Gameplay.BattleField
                     GridToCanvasPos(n.Row, n.Col),
                     new Vector2(cellSize, cellSize));
                 overlays.Add(overlay);
+                RefreshNodeOverlay(n.NodeId);
             }
             _scanGroupToOverlay[scanGroupId] = overlays;
 
-            // Badge
             var (centroidRow, centroidCol) = Model.GetCentroid(nodes);
             var badgeGo = GetBadgeFromPool();
             var badge = badgeGo.GetComponent<Badge>();
@@ -121,29 +108,61 @@ namespace Gameplay.BattleField
             badge.OnHovered += OnBadgeHovered;
             badge.OnExited += OnBadgeExited;
 
-            var badgeRect = badgeGo.transform as RectTransform;
-            badgeRect.anchoredPosition = GridToCanvasPos(centroidRow, centroidCol);
+            (badgeGo.transform as RectTransform).anchoredPosition = GridToCanvasPos(centroidRow, centroidCol);
 
             _scanGroupToBadge[scanGroupId] = badgeGo;
 
             badgeGo.transform.DOPunchScale(Vector3.one * 0.3f, 0.3f);
-
-            EventBus<OverlayAddedEvent>.Publish(new OverlayAddedEvent
-            {
-                ScanGroupId = scanGroupId,
-                Type = type,
-                CoreCount = coreCount,
-                NodeIds = affectedNodeIds
-            });
-
-            return scanGroupId;
         }
 
-        public int AddScanOverlay(OverlayType type, int[] nodeIds)
+        /// <summary>清除叠层视觉：Badge/Overlay 淡出回收 + 受影响节点刷新。仅视觉操作，不接触 Model 写方法。</summary>
+        public void ClearOverlayVisuals(OverlayType type, int[] clearedGroupIds, int[] affectedNodeIds)
         {
-            NodeModel[] nodes = new NodeModel[nodeIds.Length];
-            nodes = nodeIds.Select(nid => Model.GetNode(nid)).ToArray();
-            return  AddScanOverlay(type, nodes);
+            ClearBadgeHighlight();
+
+            foreach (var gid in clearedGroupIds)
+            {
+                if (_scanGroupToBadge.TryGetValue(gid, out var badgeGo))
+                {
+                    var badge = badgeGo.GetComponent<Badge>();
+                    if (badge != null)
+                    {
+                        badge.OnHovered -= OnBadgeHovered;
+                        badge.OnExited -= OnBadgeExited;
+                    }
+
+                    var img = badgeGo.GetComponent<Image>();
+                    if (img != null)
+                    {
+                        float startAlpha = img.color.a;
+                        img.DOFade(0f, 0.5f)
+                            .OnComplete(() =>
+                            {
+                                img.color = new Color(img.color.r, img.color.g, img.color.b, startAlpha);
+                                ReturnBadgeToPool(badgeGo);
+                            });
+                    }
+                    else
+                    {
+                        ReturnBadgeToPool(badgeGo);
+                    }
+                    _scanGroupToBadge.Remove(gid);
+                }
+
+                if (_scanGroupToOverlay.TryGetValue(gid, out var overlays))
+                {
+                    foreach (var o in overlays)
+                        o.CanvasGroup.DOFade(0f, 0.5f)
+                            .OnComplete(() => ReturnOverlayToPool(o));
+                    _scanGroupToOverlay.Remove(gid);
+                }
+            }
+
+            foreach (var nid in affectedNodeIds)
+            {
+                RefreshNodeOverlay(nid);
+                NodeViews[nid].RefreshVisuals();
+            }
         }
         #endregion
 
@@ -244,74 +263,6 @@ namespace Gameplay.BattleField
                     NodeViews[node.NodeId].ShowGroupOutline(false);
 
             _currentOutlinedGroupId = -1;
-        }
-        #endregion
-
-        #region 事件调用方法
-        private void OnTurnPhaseChanged(TurnPhaseEvent e)
-        {
-            if (e.Phase != TurnPhase.TurnEnd) return;
-
-            // Collect ephemeral groups before clearing
-            var ephemeralGroups = new List<int>();
-            foreach (var (gid, _) in _scanGroupToBadge)
-            {
-                var area = Model.GetScanArea(gid);
-                if (area != null && area.Type == OverlayType.Ephemeral)
-                    ephemeralGroups.Add(gid);
-            }
-
-            ClearBadgeHighlight();
-
-            var affectedNodeIds = Model.ClearEphemeralAreas();
-
-            foreach (var gid in ephemeralGroups)
-            {
-                // Fade + recycle badge
-                if (_scanGroupToBadge.TryGetValue(gid, out var badgeGo))
-                {
-                    var badge = badgeGo.GetComponent<Badge>();
-                    if (badge != null)
-                    {
-                        badge.OnHovered -= OnBadgeHovered;
-                        badge.OnExited -= OnBadgeExited;
-                    }
-
-                    var img = badgeGo.GetComponent<Image>();
-                    if (img != null)
-                    {
-                        float startAlpha = img.color.a;
-                        img.DOFade(0f, 0.5f)
-                            .OnComplete(() =>
-                            {
-                                img.color = new Color(img.color.r, img.color.g, img.color.b, startAlpha);
-                                ReturnBadgeToPool(badgeGo);
-                            });
-                    }
-                    else
-                    {
-                        ReturnBadgeToPool(badgeGo);
-                    }
-                    _scanGroupToBadge.Remove(gid);
-                }
-
-                // Fade + recycle area overlays
-                if (_scanGroupToOverlay.TryGetValue(gid, out var overlays))
-                {
-                    foreach (var o in overlays)
-                        o.CanvasGroup.DOFade(0f, 0.5f)
-                            .OnComplete(() => ReturnOverlayToPool(o));
-                    _scanGroupToOverlay.Remove(gid);
-                }
-            }
-
-            foreach (var nid in affectedNodeIds)
-                NodeViews[nid].RefreshVisuals();
-
-            EventBus<OverlayBatchClearedEvent>.Publish(new OverlayBatchClearedEvent
-            {
-                Type = OverlayType.Ephemeral
-            });
         }
         #endregion
     }

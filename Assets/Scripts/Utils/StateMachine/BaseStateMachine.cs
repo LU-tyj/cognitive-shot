@@ -9,6 +9,8 @@ namespace Utils.StateMachine
         private Dictionary<Type, StateNode> nodes = new();
         private HashSet<Transition> anyTransition = new(); // 任何状态下都可以进行的转变
 
+        public IState CurrentState => current?.State;
+
         public void Update()
         {
             var transition = GetTransition();

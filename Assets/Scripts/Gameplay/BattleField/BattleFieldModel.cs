@@ -13,6 +13,19 @@ namespace Gameplay.BattleField
         private readonly Dictionary<int, List<int>> _nodeToScanGroups = new();
         private int _nextScanGroupId = 1;
 
+        #region 变更事件（Controller 订阅，驱动 View 同步）
+        /// <summary>扫描区域添加。AddScanArea() 成功后广播。</summary>
+        public event Action<int, OverlayType, int, NodeModel[]> ScanAreaAdded;
+        // scanGroupId, type, coreCount, nodes
+
+        /// <summary>扫描区域清除。ClearEphemeralAreas() / ClearAreas() 广播。</summary>
+        public event Action<OverlayType, int[], int[]> ScanAreasCleared;
+        // type, clearedGroupIds, affectedNodeIds
+
+        /// <summary>节点状态变化（核心放置/移动/移除/摧毁/重置）。</summary>
+        public event Action<int[]> NodesChanged;
+        #endregion
+
         #region Public API
         private readonly int _gridRows;
         private readonly int _gridCols;
@@ -29,12 +42,18 @@ namespace Gameplay.BattleField
 
         public void ResetAll()
         {
-            _scanAreas.Clear();
-            _nodeToScanGroups.Clear();
+            ClearAreas(OverlayType.Ephemeral);
+            ClearAreas(OverlayType.Persistent);
+            ClearAreas(OverlayType.Destroyed);
             _nextScanGroupId = 1;
+
             int count = _gridRows * _gridCols;
             for (int i = 0; i < count; i++)
                 NodeModels[i] = new NodeModel(i, _gridCols);
+
+            var allIds = new int[count];
+            for (int i = 0; i < count; i++) allIds[i] = i;
+            NodesChanged?.Invoke(allIds);
         }
         
         public static int RowColToId(int row, int col) => BoardGeometry.RowColToId(row, col);
@@ -146,7 +165,9 @@ namespace Gameplay.BattleField
                     node.SetDestroyed(true);
             }
 
-            return (groupId, nodeIds.ToArray());
+            var affectedNodeIds = nodeIds.ToArray();
+            ScanAreaAdded?.Invoke(groupId, type, coreCount, affectedNodeIds.Select(id => NodeModels[id]).ToArray());
+            return (groupId, affectedNodeIds);
         }
 
         public int[] ClearEphemeralAreas()
@@ -168,9 +189,10 @@ namespace Gameplay.BattleField
             foreach (var gid in toRemove)
                 _scanAreas.Remove(gid);
 
+            ScanAreasCleared?.Invoke(OverlayType.Ephemeral, toRemove.ToArray(), affectedNodes.ToArray());
             return affectedNodes.ToArray();
         }
-        
+
         public int[] ClearAreas(OverlayType type)
         {
             var affectedNodes = new HashSet<int>();
@@ -190,6 +212,7 @@ namespace Gameplay.BattleField
             foreach (var gid in toRemove)
                 _scanAreas.Remove(gid);
 
+            ScanAreasCleared?.Invoke(type, toRemove.ToArray(), affectedNodes.ToArray());
             return affectedNodes.ToArray();
         }
         #endregion
@@ -198,6 +221,7 @@ namespace Gameplay.BattleField
         public void PlaceCore(int nodeId, CoreInfo core)
         {
             NodeModels[nodeId].AddCore(core);
+            NodesChanged?.Invoke(new[] { nodeId });
         }
 
         public (NodeModel from, NodeModel to) MoveCore(int fromNodeId, int toNodeId, int coreId)
@@ -207,13 +231,21 @@ namespace Gameplay.BattleField
             var core = from.Cores.FirstOrDefault(c => c.CoreId == coreId);
             from.RemoveCore(coreId);
             to.AddCore(core);
+            NodesChanged?.Invoke(new[] { fromNodeId, toNodeId });
             return (from, to);
         }
 
         public NodeModel RemoveCore(int nodeId, int coreId)
         {
             NodeModels[nodeId].RemoveCore(coreId);
+            NodesChanged?.Invoke(new[] { nodeId });
             return NodeModels[nodeId];
+        }
+
+        public void DestroyNode(int nodeId)
+        {
+            NodeModels[nodeId].SetDestroyed(true);
+            NodesChanged?.Invoke(new[] { nodeId });
         }
         #endregion
     }

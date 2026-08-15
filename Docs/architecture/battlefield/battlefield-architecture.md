@@ -1,7 +1,7 @@
 ---
 title: BattleField 架构设计文档
 status: draft
-last_updated: 2026-08-06
+last_updated: 2026-08-15
 last_published: null
 related:
   - Docs/gdd/systems/03-battlefield-node-system.md
@@ -12,9 +12,9 @@ related:
 # BattleField 架构设计文档
 
 **项目：** Cognitive Shot
-**版本：** v3.0
+**版本：** v3.2
 **状态：** Draft
-**最后更新：** 2026-08-06
+**最后更新：** 2026-08-15
 
 ---
 
@@ -28,7 +28,7 @@ related:
 - **BattleFieldView（Mono）** 纯被动视觉层：网格创建、叠层绘制（通过 `ScanAreaOverlay` 逐节点实例化 + 对象池）、Badge 实例化与对象池、Badge hover 高亮
 - **BattleFieldConfig（ScriptableObject）** 集中管理所有可配置参数：Grid 尺寸、Cell 大小/间距、GridOrigin、Overlay Sprite/Color
 - **ScanAreaOverlay（Mono）** 单个节点叠层的视觉组件：持有 Image + CanvasGroup，由 BattleFieldView 对象池管理
-- **BattleFieldController（Mono，计划中）** 事件驱动协调层：监听游戏事件、解析覆盖区域、驱动 Model 更新 + View 刷新
+- **BattleFieldController（Mono）** 事件驱动协调层：创建 Model、订阅 Model 变更事件、驱动 View 刷新（Model 写操作由 BattleManager / ActionQueue 完成）
 - **BoardGeometry（静态类）** 棋盘几何计算（GetNeighborhood、GetCross 等），独立于 Model 和 View
 
 ### Public API 速查
@@ -40,12 +40,16 @@ related:
 | | `GetNodesByScanGroup(gid)` | 获取扫描组覆盖的节点 |
 | | `GetScanArea(gid)` / `GetEffectiveOverlay(nodeId)` | 扫描区域查询 / 叠层优先级解析 |
 | | `CountCoresInNodes(nodes)` / `GetCentroid(nodes)` | 核心统计 / 几何重心 |
-| | `PlaceCore(nodeId, core)` / `MoveCore(...)` / `RemoveCore(nodeId, coreId)` | 核心操作 |
-| | `AddScanArea(nodes, type, coreCount)` | 添加扫描区域（返回 scanGroupId + affectedNodeIds） |
-| | `ClearEphemeralAreas()` / `ClearAreas(type)` | 清除扫描区域（返回 affectedNodeIds） |
+| | `PlaceCore(nodeId, core)` / `MoveCore(...)` / `RemoveCore(nodeId, coreId)` / `DestroyNode(nodeId)` | 核心 / 节点操作（内部广播 NodesChanged） |
+| | `AddScanArea(nodes, type, coreCount)` | 添加扫描区域（返回 scanGroupId + affectedNodeIds，内部广播 ScanAreaAdded） |
+| | `ClearEphemeralAreas()` / `ClearAreas(type)` | 清除扫描区域（返回 affectedNodeIds，内部广播 ScanAreasCleared） |
 | | `ResetAll()` | 重置全部数据 |
-| **BattleFieldView** | `Model` / `NodeViews` | 数据模型 / 所有 NodeView 引用 |
-| | `AddScanOverlay(type, nodes)` | 添加扫描叠层（视觉 + 数据，当前兼任） |
+| | `ScanAreaAdded` / `ScanAreasCleared` / `NodesChanged` | 变更事件（§10.4） |
+| **BattleFieldController** | `Model` | 创建的 Model（BattleManager.Start 从此获取） |
+| **BattleFieldView** | `Model` / `NodeViews` | 数据模型（只读）/ 所有 NodeView 引用 |
+| | `AddScanOverlayVisual(scanGroupId, type, coreCount, nodes)` | 添加扫描叠层视觉（纯视觉，由 Controller 调用） |
+| | `Initialize(model, localPlayerId)` | 由 Controller 注入 Model 并建网格（§9.3） |
+| | `ClearOverlayVisuals(type, groupIds, nodeIds)` | 清除叠层视觉（纯视觉，由 Controller 调用） |
 | | `SetNodeOverlay(nodeId, type)` / `ClearNodeOverlay(nodeId)` / `RefreshNodeOverlay(nodeId)` | 单节点叠层管理（Badge hover 用） |
 | **NodeModel** | `NodeId` / `Row` / `Col` | 位置标识 |
 | | `InfoState` / `IsDestroyed` | 状态 |
@@ -73,9 +77,9 @@ related:
 
 **配置集中为 ScriptableObject。** 所有布局参数（GridRows/Cols、CellSize/Spacing、GridOrigin、Overlay Sprite/Color）集中到 `BattleFieldConfig`，BattleFieldView 和 BoardGeometry 从 Config 读取。
 
-**事件驱动解耦（计划中）。** 外部系统不直接调用 BattleFieldView，而是发布事件。BattleFieldController 监听事件、解析区域、驱动 View。
+**事件驱动解耦（v3.2 已实现）。** 外部系统不直接调用 BattleFieldView，也不直接写 Model。BattleManager（或其 ActionQueue 中的 GameAction）是 Model 的唯一写入口；Model 变更通过自身 C# 事件通知 BattleFieldController 驱动 View。
 
-### 架构总览（当前实现）
+### 架构总览（v3.0 旧版 — 已迁移）
 
 ```
                        ┌─────────────────────┐
@@ -120,38 +124,42 @@ related:
                                    └──────────────────────────┘
 ```
 
-### 架构总览（计划目标 — 引入 BattleFieldController）
+### 架构总览（当前实现 — v3.2）
 
 ```
-   CardSystem / TurnSystem / ...
-       │ 发布事件
+  CardSystem / TurnSystem / ...
+       │ 经 BattleManager 门面 / ActionQueue 写 Model
        ▼
   ┌─────────────────────────────────────────────┐
-  │              EventBus (L1)                   │
-  │  ScanEffectEvent  TurnPhaseEvent  ...        │
+  │        BattleFieldModel (纯 C#)              │
+  │  NodeModel[25] / ScanAreaData                │
+  │  写操作后广播 C# 变更事件：                    │
+  │  ScanAreaAdded / ScanAreasCleared /          │
+  │  NodesChanged                                │
   └────────────────────┬────────────────────────┘
-                       │ 监听
+                       │ 订阅 Model 事件
   ┌────────────────────▼──────────────────────────────┐
-  │         BattleFieldController (Mono)  ← 计划中    │
+  │         BattleFieldController (Mono)              │
   │  ┌──────────────────────────────────────────────┐ │
-  │  │ 监听游戏事件 → 解析覆盖区域                    │ │
-  │  │ → Model.AddScanArea() → View.AddScanOverlay()│ │
-  │  │ → Model.ClearEphemeralAreas() → View 清除    │ │
+  │  │ 创建 Model → 订阅 Model 变更事件               │ │
+  │  │ → 调用 View 视觉 API（纯被动渲染）             │ │
+  │  │ 不订阅 EventBus，不做数据写操作                │ │
   │  └──────────────────────────────────────────────┘ │
-  └──┬──────────────────────────┬────────────────────┘
-     │ 写数据                   │ 调视觉 API
-     ▼                          ▼
-  ┌──────────────────┐    ┌──────────────────────────┐
-  │ BattleFieldModel │    │   BattleFieldView (Mono)  │
-  │ (纯 C#)          │    │   纯被动视觉层             │
-  │ NodeModel[25]    │    │   网格 / 叠层 / Badge     │
-  │ ScanAreaData     │    │   不再订阅 EventBus       │
-  └──────────────────┘    └──────┬───────────────────┘
-                                 │ 持有
-                          ┌──────▼───────────┐
-                          │  NodeView[25]    │
-                          │  (Mono，3 层)    │
-                          └──────────────────┘
+  └──┬────────────────────────────────────────────────┘
+     │ 调视觉 API（View.Initialize / AddScanOverlayVisual / ...）
+     ▼
+  ┌──────────────────────────┐
+  │   BattleFieldView (Mono)  │
+  │   纯被动视觉层             │
+  │   网格 / 叠层 / Badge     │
+  │   不创建 Model，不订阅    │
+  │   EventBus               │
+  └──────┬───────────────────┘
+         │ 持有
+  ┌──────▼───────────┐
+  │  NodeView[25]    │
+  │  (Mono，3 层)    │
+  └──────────────────┘
 ```
 
 ---
@@ -168,34 +176,37 @@ NodeViews[7].Model             ──────┘
 
 - **BattleFieldModel** 是 NodeModel 的唯一所有者。创建、修改、销毁都通过它。
 - **NodeView** 持有只读引用。读取属性驱动自身渲染，从不调用修改方法。
-- 数据修改路径（当前）：`外部 → BattleFieldModel 操作数据 → BattleFieldView 驱动视觉更新`
-- 数据修改路径（计划）：`外部 → EventBus 发布事件 → BattleFieldController → Model + View`
+- 数据修改路径（v3.2 起）：`外部 → BattleManager 门面 / ActionQueue → Model 写操作 → Model 变更事件 → BattleFieldController → View 刷新`
 
 ---
 
 ## 3. 骨架阶段的临时边界 — 及迁移路径
 
-### 3.1 当前状态
+> **v3.2（2026-08-15）迁移已完成。** Controller 已实现并接管 Model 创建与事件绑定；View 已纯被动化；写入口已改经 ActionQueue / Model 写方法。下方为迁移前后对比记录。
 
-当前骨架阶段没有 BattleManager 和 BattleFieldController。`AddScanOverlay()` 放在 BattleFieldView 中，混合了两层操作：
+### 3.1 迁移前状态（v3.1）
 
-| 层 | 做什么 | 当前 | 迁移后 |
+迁移前骨架阶段没有 BattleManager 和 BattleFieldController。`AddScanOverlay()` 放在 BattleFieldView 中，混合了两层操作：
+
+| 层 | 做什么 | 迁移前 | 迁移后 |
 |----|--------|------|--------|
-| 游戏逻辑 | 计算核心数、调 Model.AddScanArea | BattleFieldView（临时） | **BattleFieldController** |
+| 游戏逻辑 | 计算核心数、调 Model.AddScanArea | BattleFieldView（临时） | **GameAction / BM 门面写 Model** |
 | 视觉 | 设 NodeView 叠层、实例化 Badge | BattleFieldView | BattleFieldView |
-| EventBus 订阅 | 监听 TurnPhaseEvent | BattleFieldView（临时） | **BattleFieldController** |
+| EventBus 订阅 | 监听 TurnPhaseEvent | BattleFieldView（临时） | **已移除**（回合结束清除改由 BM.EndPlayerTurn 写 Model） |
 
-外部系统通过直接调用 `BattleFieldView.AddScanOverlay()` 触发效果。TestInitiator 持有 BattleFieldView 引用。
+外部系统通过直接调用 `BattleFieldView.AddScanOverlay()` 触发效果，或直接写 `BattleFieldView.Model`（如 `Model.PlaceCore()`）后手动 `RefreshVisuals()`。TestInitiator 持有 BattleFieldView 引用。
 
-### 3.2 迁移路径
+### 3.2 迁移路径（三步，v3.2 全部完成）
 
-引入 BattleFieldController 分两步：
+引入 BattleFieldController 分三步：
 
-**第 1 步：新建 Controller，迁移 EventBus 订阅。** Controller 接管 `TurnPhaseEvent` 监听和 Ephemeral 清除逻辑。View 中的 `OnTurnPhaseChanged` 移除，`_turnPhaseBinding` 移到 Controller。
+**第 1 步：Model 增加变更事件。** `BattleFieldModel` 的写方法（`AddScanArea` / `ClearEphemeralAreas` / `PlaceCore` 等）在内部广播 C# 事件：`ScanAreaAdded` / `ScanAreasCleared` / `NodesChanged`。此步不改变现有调用方行为，事件暂无订阅者。
 
-**第 2 步：迁移 AddScanOverlay 入口。** 外部不再直接调 View。改为发布 `ScanEffectEvent`，Controller 监听后解析区域 + 调 View。View 的 `AddScanOverlay` 方法保留但变为 internal（仅供 Controller 调用）。
+**第 2 步：新建 Controller，接管 Model 创建与 Model→View 绑定。** Controller 在 Awake 中创建 Model（从 Config）、订阅 Model 变更事件、调用 `View.Initialize(model, localPlayerId)`。View 中的 `OnTurnPhaseChanged` / `_turnPhaseBinding` 移除，View 不再订阅任何事件。
 
-迁移期间，View 的旧 API 路径保持可用（不破坏现有 TestInitiator），逐步切换。
+**第 3 步：迁移写入口。** 外部不再直接调 View 或写 Model。写操作统一经 BattleManager 门面 / ActionQueue（GameAction 写 Model），视觉同步由 Model 事件自动驱动。View 的 `AddScanOverlay` 拆分为纯视觉方法 `AddScanOverlayVisual`（数据层操作已由调用方完成）。
+
+> **迁移后遗留（回合系统第 2 步，见 turn-system-architecture.md §8）：** `BM.EndPlayerTurn()` 尚未写 `Model.ClearEphemeralAreas()`——当前该方法为空，Ephemeral 清除链路（BM → Model → 事件 → Controller → View）已就绪，等待 BM 接入。测试面板可临时直接调 `Model.ClearEphemeralAreas()` 验证视觉链路。
 
 ---
 
@@ -632,7 +643,7 @@ public void ResetAll();
 
 **文件：** `Assets/Scripts/Gameplay/BattleField/BattleFieldView.cs`
 
-> **当前状态：** View 临时兼任了部分逻辑（§3.1）。计划中逻辑判断和 EventBus 订阅将移至 BattleFieldController。
+> **v3.2 起：** View 为纯被动视觉层。Model 由 Controller 注入（`Initialize`），不创建 Model、不订阅 EventBus、不写数据。
 
 ### 9.1 SerializeField
 
@@ -642,16 +653,17 @@ public void ResetAll();
 [SerializeField] private GameObject _badgePrefab;            // Badge Prefab
 [SerializeField] private GameObject _scanOverlayPrefab;      // ScanAreaOverlay Prefab
 [SerializeField] private RectTransform _gridContainer;       // 网格容器
-[SerializeField] private int _localPlayerId;
 ```
 
-布局参数（CellSize、GridOrigin 等）、叠层 Sprite/Color 不再作为 SerializeField，改为从 `_config` 读取。
+布局参数（CellSize、GridOrigin 等）、叠层 Sprite/Color 不再作为 SerializeField，改为从 `_config` 读取。`localPlayerId` 也不再是 SerializeField，由 Controller 经 `Initialize` 传入。
 
 ### 9.2 运行时数据
 
 ```csharp
-public BattleFieldModel Model { get; private set; }
+public BattleFieldModel Model { get; private set; }   // 只读引用，由 Initialize 注入
 public NodeView[] NodeViews { get; private set; }
+
+private int _localPlayerId;                            // 由 Initialize 传入
 
 // Badge 对象池 + scanGroup 索引
 private readonly Dictionary<int, GameObject> _scanGroupToBadge = new();
@@ -663,26 +675,27 @@ private readonly Queue<ScanAreaOverlay> _overlayPool = new();
 
 // Badge hover 高亮
 private int _currentOutlinedGroupId = -1;
-
-// 当前：View 自己订阅（迁移至 Controller 后移除）
-private EventBinding<TurnPhaseEvent> _turnPhaseBinding;
 ```
 
-### 9.3 生命周期
+### 9.3 生命周期（v3.2 已实现）
+
+View 自身没有 Awake / OnDestroy 逻辑。初始化由 Controller 在 Awake 时调用：
 
 ```csharp
-private void Awake()
+/// 由 BattleFieldController 在 Awake 时调用。View 只创建视觉网格，
+/// 不创建 Model、不订阅 EventBus。
+public void Initialize(BattleFieldModel model, int localPlayerId)
 {
+    Model = model;
+    _localPlayerId = localPlayerId;
+
     // 1. 注入 BoardGeometry 全局参数
     BoardGeometry.GridRows = _config.GridRows;
     BoardGeometry.GridCols = _config.GridCols;
 
-    // 2. 创建 Model
-    Model = new BattleFieldModel(_config);
+    // 2. 创建网格（位置从 Config 读取）
     int cellCount = _config.GridRows * _config.GridCols;
     NodeViews = new NodeView[cellCount];
-
-    // 3. 创建网格（位置从 Config 读取）
     for (int row = 0; row < _config.GridRows; row++)
         for (int col = 0; col < _config.GridCols; col++)
         {
@@ -694,27 +707,12 @@ private void Awake()
             float y = _config.GridOrigin.y - row * (_config.CellSize + _config.CellSpacing);
             (go.transform as RectTransform).anchoredPosition = new Vector2(x, y);
 
+            view.SetSize(_config.CellSize);
             view.Model = Model.GetNode(nodeId);
             view.SetViewingPlayerId(_localPlayerId);
+
             NodeViews[nodeId] = view;
         }
-
-    // 4. 订阅事件（迁移至 Controller 后移除）
-    _turnPhaseBinding = new EventBinding<TurnPhaseEvent>(OnTurnPhaseChanged);
-    EventBus<TurnPhaseEvent>.Subscribe(_turnPhaseBinding);
-}
-```
-
-### 9.4 计划中的初始化签名
-
-```csharp
-/// 由 BattleFieldController 在 Awake 时调用，替代 View 自己创建 Model。
-public void Initialize(BattleFieldModel model, int localPlayerId)
-{
-    Model = model;
-    _localPlayerId = localPlayerId;
-    // ... 创建网格、绑定 NodeView（同上）
-    // 不再订阅 EventBus
 }
 ```
 
@@ -724,7 +722,7 @@ public void Initialize(BattleFieldModel model, int localPlayerId)
 
 | 路径 | 使用场景 | 机制 |
 |------|----------|------|
-| Scan 叠层 | `AddScanOverlay` | 每个选中节点实例化一个 `ScanAreaOverlay`，以 `(CellSize, CellSize)` 精准覆盖该节点。同一 scanGroup 的 overlay 存为 List，统一管理 |
+| Scan 叠层 | `AddScanOverlayVisual` | 每个选中节点实例化一个 `ScanAreaOverlay`，以 `(CellSize, CellSize)` 精准覆盖该节点。同一 scanGroup 的 overlay 存为 List，统一管理 |
 | Badge hover 高亮 | `OnBadgeHovered` / `ClearBadgeHighlight` | 不操作独立 overlay，而是调整该 scanGroup 的 overlay alpha + 调用 `NodeView.ShowGroupOutline` |
 
 ```csharp
@@ -734,16 +732,14 @@ public void ClearNodeOverlay(int nodeId)
 public void RefreshNodeOverlay(int nodeId)
 ```
 
-### 9.6 核心接口：添加扫描叠层
+### 9.6 核心接口：添加扫描叠层（v3.2 已实现）
 
 ```csharp
-public int AddScanOverlay(OverlayType type, NodeModel[] nodes)
+// 纯视觉方法，由 Controller 在收到 Model 的 ScanAreaAdded 事件后调用。
+// 数据层（coreCount / scanGroupId）已由 Model.AddScanArea 完成，事件负载携带全部参数。
+public void AddScanOverlayVisual(int scanGroupId, OverlayType type, int coreCount, NodeModel[] nodes)
 {
-    // 1. 数据层（当前在 View，计划移至 Controller）
-    int coreCount = Model.CountCoresInNodes(nodes);
-    var (scanGroupId, affectedNodeIds) = Model.AddScanArea(nodes, type, coreCount);
-
-    // 2. 视觉层：每个选中节点实例化一个 ScanAreaOverlay
+    // 1. 视觉层：每个选中节点实例化一个 ScanAreaOverlay
     Sprite sprite = GetOverlaySpriteByType(type);
     Color color = GetOverlayColorByType(type);
     float cellSize = _config.CellSize;
@@ -756,10 +752,11 @@ public int AddScanOverlay(OverlayType type, NodeModel[] nodes)
             GridToCanvasPos(n.Row, n.Col),
             new Vector2(cellSize, cellSize));
         overlays.Add(overlay);
+        RefreshNodeOverlay(n.NodeId);   // 同步节点级叠层 Image
     }
     _scanGroupToOverlay[scanGroupId] = overlays;
 
-    // 3. Badge：放置在 centroid 位置
+    // 2. Badge：放置在 centroid 位置
     var (centroidRow, centroidCol) = Model.GetCentroid(nodes);
     var badgeGo = GetBadgeFromPool();
     var badge = badgeGo.GetComponent<Badge>();
@@ -769,14 +766,9 @@ public int AddScanOverlay(OverlayType type, NodeModel[] nodes)
     (badgeGo.transform as RectTransform).anchoredPosition = GridToCanvasPos(centroidRow, centroidCol);
     _scanGroupToBadge[scanGroupId] = badgeGo;
 
-    // 4. 弹性弹出 + 发布事件
+    // 3. 弹性弹出（不再发布 EventBus 事件）
     badgeGo.transform.DOPunchScale(Vector3.one * 0.3f, 0.3f);
-    EventBus<OverlayAddedEvent>.Publish(new OverlayAddedEvent { ... });
-
-    return scanGroupId;
 }
-
-public int AddScanOverlay(OverlayType type, int[] nodeIds);  // 重载
 ```
 
 ### 9.7 叠层视觉映射（从 Config 读取）
@@ -878,54 +870,48 @@ private void ClearBadgeHighlight()
 }
 ```
 
-### 9.11 EventBus 桥接：回合结束清除 Ephemeral
+### 9.11 清除叠层视觉（v3.2 已实现）
 
 ```csharp
-private void OnTurnPhaseChanged(TurnPhaseEvent e)
+// 纯视觉方法，由 Controller 在收到 Model 的 ScanAreasCleared 事件后调用。
+// 数据清除已由 Model.ClearEphemeralAreas() / ClearAreas() 完成，事件负载携带
+// clearedGroupIds（用于淡出回收对应的 Badge/Overlay）与 affectedNodeIds（用于刷新 NodeView）。
+public void ClearOverlayVisuals(OverlayType type, int[] clearedGroupIds, int[] affectedNodeIds)
 {
-    if (e.Phase != TurnPhase.End) return;
-
-    // 收集 Ephemeral group（数据清除前）
-    var ephemeralGroups = new List<int>();
-    foreach (var (gid, _) in _scanGroupToBadge)
-        if (Model.GetScanArea(gid)?.Type == OverlayType.Ephemeral)
-            ephemeralGroups.Add(gid);
-
     ClearBadgeHighlight();
-    var affectedNodeIds = Model.ClearEphemeralAreas();
 
-    foreach (var gid in ephemeralGroups)
+    foreach (var gid in clearedGroupIds)
     {
-        // Badge 淡出 + 回收
-        if (_scanGroupToBadge.TryGetValue(gid, out var badgeGo)) { /* DOFade → ReturnBadgeToPool */ }
-        // ScanAreaOverlay 淡出 + 回收
-        if (_scanGroupToOverlay.TryGetValue(gid, out var overlays))
-        {
-            foreach (var o in overlays) o.CanvasGroup.DOFade(0f, 0.5f).OnComplete(() => ReturnOverlayToPool(o));
-            _scanGroupToOverlay.Remove(gid);
-        }
+        // Badge 淡出 + 回收（DOFade → ReturnBadgeToPool，退订 OnHovered/OnExited）
+        // ScanAreaOverlay 淡出 + 回收（DOFade → ReturnOverlayToPool）
     }
 
-    foreach (var nid in affectedNodeIds) NodeViews[nid].RefreshVisuals();
-    EventBus<OverlayBatchClearedEvent>.Publish(new OverlayBatchClearedEvent { Type = OverlayType.Ephemeral });
+    foreach (var nid in affectedNodeIds)
+    {
+        RefreshNodeOverlay(nid);
+        NodeViews[nid].RefreshVisuals();
+    }
+    // 不发布 EventBus 事件（OverlayBatchClearedEvent 已被 Model 的 ScanAreasCleared 事件取代并移除）
 }
 ```
+
+> **触发方（回合系统第 2 步，未接入）：** 回合结束的清除由 `BM.EndPlayerTurn() → Model.ClearEphemeralAreas()` 触发（见 turn-system-architecture.md §8）。当前 `BM.EndPlayerTurn()` 为空；测试面板可临时直接调 `Model.ClearEphemeralAreas()` 验证链路。
 
 ### 9.12 职责边界
 
 **做：** 网格创建；ScanAreaOverlay 逐节点实例化 + 对象池；Badge 对象池；Badge hover 高亮（overlay alpha + group outline）
 
-**不做（计划）：** 不创建 Model（由 Controller 注入）；不订阅 EventBus；不处理"何时画"的决策
+**不做：** 不创建 Model（由 Controller 注入）；不订阅 EventBus；不写数据；不处理"何时画"的决策
 
 ---
 
-## 10. BattleFieldController（MonoBehaviour）— 计划中
+## 10. BattleFieldController（MonoBehaviour）— 已实现（v3.2）
 
-**文件（计划）：** `Assets/Scripts/Gameplay/BattleField/BattleFieldController.cs`
-**状态：** 暂定，待后续实现
+**文件：** `Assets/Scripts/Gameplay/BattleField/BattleFieldController.cs`
+**状态：** 已实现（v3.2，2026-08-15）
 **命名参照：** `CardViewController`
 
-BattleFieldController 是 BattleField 的事件驱动协调层。它解决当前 BattleFieldView 职责混合的问题——外部通过事件触发操作，Controller 监听、解析、驱动 Model + View。
+BattleFieldController 是 BattleField 的事件驱动协调层，职责是「Model 变更 → View 同步」的绑定：创建 Model、订阅 Model 变更事件、调用 View 视觉 API。Model 的写操作由 BattleManager 门面 / ActionQueue 完成，Controller 不写数据、不订阅 EventBus。
 
 ### 10.1 设计动机
 
@@ -934,6 +920,7 @@ BattleFieldController 是 BattleField 的事件驱动协调层。它解决当前
 | 问题 | 说明 |
 |------|------|
 | **View 混合逻辑和视觉** | `AddScanOverlay` 既算核心数又画叠层，违反"View 纯被动"的设计目标 |
+| **外部直接写 Model + 手动刷新** | TestInitiator 每次 `PlaceCore` / `RemoveCore` 后手动调 `RefreshVisuals()`，漏刷即数据/视觉不同步 |
 | **外部直接依赖 View** | 调用方需持有 BattleFieldView 引用、知道 API 签名、自己算覆盖节点 |
 | **View 同时是调用方和订阅方** | View 的 API 被外部调用，自身又订阅 TurnPhaseEvent，出入方向混乱 |
 | **副作用难扩展** | 探查触发时想加音效/粒子，需改 View 代码或让调用方承担 |
@@ -942,27 +929,28 @@ Controller 解决方式：
 
 | 改进 | 说明 |
 |------|------|
-| **事件驱动输入** | 外部只发事件（如 `ScanEffectEvent`），不依赖 BattleField 任何类型 |
-| **逻辑集中在 Controller** | 解析覆盖区域、计算核心数 → Model 操作 → View 刷新 |
+| **事件驱动同步** | 写操作（BM 门面 / ActionQueue 中的 GameAction）改完 Model，View 经 Model 事件自动同步，消灭手动刷新 |
+| **职责单向** | Controller 只做 Model 事件 → View 调用的绑定；不解析游戏规则、不订阅 EventBus、不写数据 |
 | **View 纯被动** | View 只暴露视觉 API，不接触 EventBus，不做逻辑判断 |
-| **副作用可插拔** | 音效/粒子/VFX 各自订阅事件，互不耦合 |
+| **副作用可插拔** | 音效/粒子/VFX 可订阅 Model 变更事件或 EventBus 命令事件，互不耦合 |
 
 ### 10.2 架构位置
 
 ```
 外部系统（CardSystem / TurnSystem / AI）
-    │ 发布事件
+    │ 经 BattleManager 门面 / ActionQueue 写 Model
     ▼
-EventBus ──→ BattleFieldController ──→ BattleFieldModel (写数据)
-              (事件→逻辑→调度)    │
-                                 └─→ BattleFieldView (调视觉 API)
+BattleFieldModel（纯 C# 数据）──(变更事件)──▶ BattleFieldController ──▶ BattleFieldView
+        ScanAreaAdded                          (事件 → 视觉调度)          (纯视觉 API)
+        ScanAreasCleared
+        NodesChanged
 ```
 
-Controller **不**被外部直接调用——它是纯事件消费者。它持有的引用方向：
+Controller **不**被外部直接调用——它是纯 Model 事件消费者。它持有的引用方向：
 
-- `BattleFieldModel` — 持有，执行数据操作
+- `BattleFieldModel` — 持有（创建它 + 订阅其变更事件）
 - `BattleFieldView` — 持有（通过 SerializeField 绑定），调用视觉 API
-- `BoardGeometry` — 静态调用，解析覆盖区域
+- 不持有：EventBus 订阅；不调用 BoardGeometry（覆盖区域解析由 CardManager / AIManager 生成 GameAction 时完成）
 
 ### 10.3 代码设计
 
@@ -971,133 +959,99 @@ namespace Gameplay.BattleField
 {
     public class BattleFieldController : MonoBehaviour
     {
+        [SerializeField] private BattleFieldConfig _config;
         [SerializeField] private BattleFieldView _view;
         [SerializeField] private int _localPlayerId;
 
-        private BattleFieldModel _model;
+        /// BattleManager.Start 从此处获取 Model 引用（胜负判定、注入 GameAction）。
+        public BattleFieldModel Model { get; private set; }
 
-        // EventBindings
-        private EventBinding<ScanEffectEvent> _scanBinding;
-        private EventBinding<TurnPhaseEvent> _turnBinding;
-        private EventBinding<CorePlacedEvent> _coreBinding;
-
-        #region Unity Lifecycle
         private void Awake()
         {
-            _model = new BattleFieldModel();
-            _view.Initialize(_model, _localPlayerId);
+            // 1. 创建 Model——BattleField 模块自包含，不依赖 BattleManager 的初始化顺序
+            Model = new BattleFieldModel(_config);
 
-            _scanBinding = new EventBinding<ScanEffectEvent>(OnScanEffect);
-            _turnBinding = new EventBinding<TurnPhaseEvent>(OnTurnPhase);
-            _coreBinding = new EventBinding<CorePlacedEvent>(OnCorePlaced);
+            // 2. 订阅 Model 变更事件（纯 C# 事件，非 EventBus）
+            Model.ScanAreaAdded += OnScanAreaAdded;
+            Model.ScanAreasCleared += OnScanAreasCleared;
+            Model.NodesChanged += OnNodesChanged;
 
-            EventBus<ScanEffectEvent>.Subscribe(_scanBinding);
-            EventBus<TurnPhaseEvent>.Subscribe(_turnBinding);
-            EventBus<CorePlacedEvent>.Subscribe(_coreBinding);
+            // 3. 初始化 View（View 不再创建 Model、不再订阅 EventBus）
+            _view.Initialize(Model, _localPlayerId);
         }
 
         private void OnDestroy()
         {
-            EventBus<ScanEffectEvent>.Unsubscribe(_scanBinding);
-            EventBus<TurnPhaseEvent>.Unsubscribe(_turnBinding);
-            EventBus<CorePlacedEvent>.Unsubscribe(_coreBinding);
+            if (Model == null) return;
+            Model.ScanAreaAdded -= OnScanAreaAdded;
+            Model.ScanAreasCleared -= OnScanAreasCleared;
+            Model.NodesChanged -= OnNodesChanged;
         }
-        #endregion
 
-        #region Event Handlers
-        private void OnScanEffect(ScanEffectEvent e)
+        #region Model 事件 → View 调用
+
+        private void OnScanAreaAdded(int scanGroupId, OverlayType type, int coreCount, NodeModel[] nodes)
         {
-            // 1. 解析覆盖节点（Controller 负责"算哪里"）
-            NodeModel[] nodes = e.ScanShape switch
-            {
-                ScanShape.Cross  => BoardGeometry.GetCross(_model.NodeModels, e.Row, e.Col),
-                ScanShape.Sector => BoardGeometry.GetSector(_model.NodeModels,
-                                        e.RStart, e.CStart, e.REnd, e.CEnd),
-                ScanShape.Row    => BoardGeometry.GetRow(_model.NodeModels, e.Row),
-                ScanShape.Col    => BoardGeometry.GetColumn(_model.NodeModels, e.Col),
-                _                => Array.Empty<NodeModel>()
-            };
-
-            if (nodes.Length == 0) return;
-
-            // 2. 数据层（Controller 负责操作 Model）
-            int coreCount = _model.CountCoresInNodes(nodes);
-            _model.AddScanArea(nodes, e.Type, coreCount);
-
-            // 3. 视觉层（View 只负责"画出来"）
-            _view.AddScanOverlay(e.Type, nodes);
+            _view.AddScanOverlayVisual(scanGroupId, type, coreCount, nodes);
         }
 
-        private void OnTurnPhase(TurnPhaseEvent e)
+        private void OnScanAreasCleared(OverlayType type, int[] clearedGroupIds, int[] affectedNodeIds)
         {
-            if (e.Phase != TurnPhase.End) return;
-
-            // 收集 Ephemeral group → Badge 淡出回收
-            var affectedNodeIds = _model.ClearEphemeralAreas();
-            _view.ClearEphemeralOverlays(affectedNodeIds);
-
-            EventBus<OverlayBatchClearedEvent>.Publish(
-                new OverlayBatchClearedEvent { Type = OverlayType.Ephemeral });
+            _view.ClearOverlayVisuals(type, clearedGroupIds, affectedNodeIds);
         }
 
-        private void OnCorePlaced(CorePlacedEvent e)
+        private void OnNodesChanged(int[] nodeIds)
         {
-            _model.PlaceCore(e.NodeId, new CoreInfo
-            {
-                OwnerPlayerId = e.OwnerPlayerId,
-                CoreId = e.CoreId,
-                IsReal = e.IsReal
-            });
-            _view.NodeViews[e.NodeId].RefreshVisuals();
+            foreach (var nid in nodeIds)
+                _view.NodeViews[nid].RefreshVisuals();
         }
+
         #endregion
     }
 }
 ```
 
-### 10.4 需要新增的事件
+### 10.4 需要新增的 Model 变更事件
 
 ```csharp
-/// 探查/扫描效果触发事件。由卡牌系统发布。
-public struct ScanEffectEvent : IEvent
-{
-    public OverlayType Type;       // Ephemeral / Persistent / Destroyed
-    public ScanShape ScanShape;    // Cross / Sector / Row / Col / Neighborhood
-    public int Row;                // 中心行（Cross/Row/Neighborhood 用）
-    public int Col;                // 中心列（Cross/Col/Neighborhood 用）
-    public int RStart, CStart;     // Sector 起止
-    public int REnd, CEnd;
-}
+// BattleFieldModel 新增 C# 变更事件（非 EventBus）。写方法内部广播，
+// Controller 订阅后驱动 View。事件负载携带 View 渲染所需的全部参数。
 
-public enum ScanShape
-{
-    Cross,
-    Sector,
-    Row,
-    Column,
-    Neighborhood
-}
+/// 扫描区域添加。AddScanArea() 成功后广播。
+public event Action<int, OverlayType, int, NodeModel[]> ScanAreaAdded;
+// scanGroupId, type, coreCount, nodes
 
-/// 核心被放置到节点上。
-public struct CorePlacedEvent : IEvent
-{
-    public int NodeId;
-    public int OwnerPlayerId;
-    public int CoreId;
-    public bool IsReal;
-}
+/// 扫描区域清除。ClearEphemeralAreas() / ClearAreas() 广播。
+/// clearedGroupIds 供 View 淡出回收对应的 Badge/Overlay。
+public event Action<OverlayType, int[], int[]> ScanAreasCleared;
+// type, clearedGroupIds, affectedNodeIds
+
+/// 节点状态变化（核心放置/移动/移除/摧毁）。PlaceCore/MoveCore/RemoveCore/DestroyNode 广播。
+public event Action<int[]> NodesChanged;
 ```
+
+实现注意：
+
+- `ClearEphemeralAreas()` / `ClearAreas()` 的返回需扩展为同时返回 `clearedGroupIds` 与 `affectedNodeIds`（或改由事件负载携带）。
+- 节点摧毁需经 Model 层方法（新增 `BattleFieldModel.DestroyNode(nodeId)`），外部不再直接调 `NodeModel.SetDestroyed`——否则 `NodesChanged` 不会触发。`DamageAction` 将改走 Model 层。
+- 原计划（v2.2）中的 `ScanEffectEvent` / `CorePlacedEvent` 取消：卡牌效果经 ActionQueue 中的 GameAction 直接写 Model，Model 事件驱动视觉；核心部署由部署系统（未实现）走 BM 门面写 Model。
 
 ### 10.5 View 需要新增的纯视觉方法
 
 ```csharp
 // 以下方法在 BattleFieldView 中新增，供 Controller 调用
 
-/// 清除 Ephemeral 叠层的视觉（Badge 淡出 + 节点叠层刷新）。
-/// 仅视觉操作，不接触 Model。
-public void ClearEphemeralOverlays(int[] affectedNodeIds)
+/// 添加扫描叠层视觉。数据层（coreCount / scanGroupId）已由 Model 操作完成。
+public void AddScanOverlayVisual(int scanGroupId, OverlayType type, int coreCount, NodeModel[] nodes)
 {
-    // 收集 Ephemeral group → Badge 淡出回收
+    // 实例化 ScanAreaOverlay × N + Badge + 弹性弹出
+    // 不调 Model、不发布 EventBus 事件
+}
+
+/// 清除叠层视觉：Badge/Overlay 淡出回收 + 节点刷新。仅视觉操作，不接触 Model。
+public void ClearOverlayVisuals(OverlayType type, int[] clearedGroupIds, int[] affectedNodeIds)
+{
+    // 遍历 clearedGroupIds → Badge/Overlay DOFade → 回收池
     // 遍历 affectedNodeIds → RefreshNodeOverlay + RefreshVisuals
 }
 ```
@@ -1105,27 +1059,35 @@ public void ClearEphemeralOverlays(int[] affectedNodeIds)
 ### 10.6 调用流程对比
 
 ```
-当前（直接调用）：
+当前（直接调用 + 手动刷新）：
   TestInitiator → _battleFieldView.AddScanOverlay(type, nodes)
                   → View 内部既操作 Model 又更新视觉
+  TestInitiator → _battleFieldView.Model.PlaceCore(...)
+                  → 手动 NodeViews[nid].RefreshVisuals()
 
-计划（事件驱动）：
-  CardSystem → EventBus.Publish(ScanEffectEvent{Cross, row=3, col=2})
-                  → BattleFieldController.OnScanEffect()
-                      → BoardGeometry.GetCross(grid, 3, 2)  → nodes
-                      → Model.AddScanArea(nodes, type, count)
-                      → View.AddScanOverlay(type, nodes)     // 纯视觉
+计划（BM 写 Model + Model 事件驱动）：
+  CardSystem → BM.ActionQueue.Enqueue(new ScanAction(model, nodeIds, type))
+                  → ScanAction.Execute() → Model.AddScanArea(nodes, type, count)
+                      → Model.ScanAreaAdded 事件
+                          → Controller.OnScanAreaAdded()
+                              → View.AddScanOverlayVisual(...)     // 纯视觉
+
+  玩家点「回合结束」→ BM.EndPlayerTurn() → Model.ClearEphemeralAreas()
+                      → Model.ScanAreasCleared 事件
+                          → Controller.OnScanAreasCleared()
+                              → View.ClearOverlayVisuals(...)      // 淡出回收
 ```
 
-### 10.7 迁移兼容
+### 10.7 迁移完成（v3.2）
 
-Controller 实现期间，View 现有 Public API 保持可用。TestInitiator 可继续直接调 View。迁移顺序：
+迁移四步均已落地：
 
-1. 新建 `BattleFieldController.cs`，实现事件订阅骨架
-2. 新建 `ScanEffectEvent`，TestInitiator 改为发事件验证 Controller 通路
-3. 将 View 中 `OnTurnPhaseChanged` 逻辑移至 Controller
-4. 移除 View 中的 EventBus 订阅代码
-5. View 的 `AddScanOverlay` 数据层操作移至 Controller（或 View 保留纯视觉版本）
+1. `BattleFieldModel` 增加变更事件（ScanAreaAdded / ScanAreasCleared / NodesChanged）+ `DestroyNode`
+2. 新建 `BattleFieldController.cs`：创建 Model、订阅 Model 事件、调 `View.Initialize`
+3. View 移除 EventBus 订阅（`OnTurnPhaseChanged`）与数据层操作（`AddScanOverlay`）；`BattleManager.Start` 改为从 Controller 获取 Model
+4. TestInitiator 等外部写入口改经 ActionQueue / Model 写方法，手动 `RefreshVisuals` 已删除
+
+> **场景接线（需在 Unity Editor 中手动完成）：** BattleFieldScene 中需在 BattleField GameObject 上新增 `BattleFieldController` 组件，绑定 `_config`（BattleFieldConfig.asset）、`_view`（同物体上的 BattleFieldView）、`_localPlayerId`；View 组件上的 `_localPlayerId` 字段已删除（该值移入 Controller）；TestInitiator 需新增 `_battleFieldController` 引用。
 
 ---
 
@@ -1204,97 +1166,82 @@ public struct NodeDestroyedEvent : IEvent
     public bool HitCore;
 }
 
-public struct OverlayAddedEvent : IEvent
-{
-    public int ScanGroupId;
-    public OverlayType Type;
-    public int CoreCount;
-    public int[] NodeIds;
-}
-
-public struct OverlayBatchClearedEvent : IEvent
-{
-    public OverlayType Type;
-}
-
 public struct TurnPhaseEvent : IEvent { public TurnPhase Phase; }
-
-public enum TurnPhase { Intent, Draw, Play, EnemyTurn, End }
 ```
 
-### 12.2 计划新增（配合 BattleFieldController）
+> **注意：** `OverlayAddedEvent` / `OverlayBatchClearedEvent` 已于 v3.2 移除——被 BattleFieldModel 的 C# 变更事件（§10.4）取代。`TurnPhase` 枚举已更新为 5 值（见 turn-system-architecture.md）。
+
+### 12.2 Model 变更事件（v3.2 已实现）
 
 ```csharp
-public struct ScanEffectEvent : IEvent
-{
-    public OverlayType Type;
-    public ScanShape ScanShape;
-    public int Row, Col;
-    public int RStart, CStart, REnd, CEnd;
-}
-
-public enum ScanShape { Cross, Sector, Row, Column, Neighborhood }
-
-public struct CorePlacedEvent : IEvent
-{
-    public int NodeId;
-    public int OwnerPlayerId;
-    public int CoreId;
-    public bool IsReal;
-}
+// BattleFieldModel 的 C# 变更事件（非 EventBus，定义见 §10.4）：
+//   ScanAreaAdded / ScanAreasCleared / NodesChanged
 ```
+
+### 12.3 计划新增（回合系统用）
+
+```csharp
+// EventBus 新增：外部驱动的请求事件（见 turn-system-architecture.md §2 规则 3）
+public struct CoresDeployedEvent : IEvent { }
+public struct PlayerTurnEndRequestedEvent : IEvent { }
+```
+
+原计划（v2.2）的 `ScanEffectEvent` / `CorePlacedEvent` / `ScanShape` 取消——卡牌效果经 ActionQueue 的 GameAction 直接写 Model，Model 事件驱动视觉，无需中间命令事件。
 
 ---
 
 ## 13. 核心流程时序
 
-### 13.1 扫描效果触发（当前实现 — 直接调用）
+### 13.1 扫描效果触发（v3.0 旧版 — 直接调用，已废弃）
 
 ```
 扫描效果触发（CardSystem / 测试脚本）
     │
     │  调 BoardGeometry.GetCross(grid, row, col) → 覆盖节点列表
     │
-    └─→ BattleFieldView.AddScanOverlay(Ephemeral, nodes)
+    └─→ BattleFieldView.AddScanOverlay(Ephemeral, nodes)   // 已移除
             ├─→ Model.CountCoresInNodes(nodes) → coreCount
             ├─→ Model.AddScanArea(nodes, type, coreCount)
             ├─→ 遍历 nodes → GetOverlayFromPool()
             │     └─→ ScanAreaOverlay.Setup(sprite, color, GridToCanvasPos(row,col), cellSize)
             ├─→ GetBadgeFromPool() → Badge 初始化 (coreCount>0 才显示) + 弹性弹出
-            └─→ EventBus<OverlayAddedEvent>.Publish(...)
+            └─→ EventBus<OverlayAddedEvent>.Publish(...)   // 已移除
 ```
 
-### 13.2 扫描效果触发（计划实现 — 事件驱动）
+### 13.2 扫描效果触发（当前实现 — BM 写 Model + Model 事件驱动）
 
 ```
 CardSystem
     │
-    │  EventBus.Publish(ScanEffectEvent{Cross, row=3, col=2})
+    │  BM.ActionQueue.Enqueue(new ScanAction(model, nodeIds, type))
     │
-    └─→ BattleFieldController.OnScanEffect(e)
-            ├─→ BoardGeometry.GetCross(grid, e.Row, e.Col) → nodes
-            ├─→ Model.CountCoresInNodes(nodes) → coreCount
-            ├─→ Model.AddScanArea(nodes, e.Type, coreCount)
-            └─→ View.AddScanOverlay(e.Type, nodes)   // 纯视觉
-                    ├─→ 遍历 nodes → ScanAreaOverlay.Setup(pos, cellSize)
-                    ├─→ Badge 初始化 + 弹性弹出
-                    └─→ EventBus<OverlayAddedEvent>.Publish(...)
+    └─→ ScanAction.Execute() → Model.AddScanArea(nodes, type, coreCount)
+            │
+            └─→ Model.ScanAreaAdded(scanGroupId, type, coreCount, nodes) 事件
+                    └─→ BattleFieldController.OnScanAreaAdded(...)
+                            └─→ View.AddScanOverlayVisual(...)   // 纯视觉
+                                    ├─→ 遍历 nodes → ScanAreaOverlay.Setup(pos, cellSize)
+                                    └─→ Badge 初始化 + 弹性弹出（不发布 EventBus 事件）
 ```
 
-### 13.3 回合结束 — Ephemeral 清除
+### 13.3 回合结束 — Ephemeral 清除（视觉链路已实现，BM 接入待回合系统第 2 步）
 
 ```
-TurnPhaseEvent(End)
+玩家点击「回合结束」
     │
-    │  当前：BattleFieldView 自己订阅处理
-    │  计划：BattleFieldController.OnTurnPhase()
+    │  BM.EndPlayerTurn()                       // 待实现（当前为空方法）
     │
-    └─→ Model.ClearEphemeralAreas() → affectedNodeIds
-        └─→ 遍历 Ephemeral groups
-                ├─→ ScanAreaOverlay.CanvasGroup.DOFade(0, 0.5s) → ReturnOverlayToPool
-                ├─→ Badge Image.DOFade(0, 0.5s) → ReturnBadgeToPool
-                └─→ EventBus<OverlayBatchClearedEvent>.Publish(Ephemeral)
-            └─→ 遍历 affectedNodeIds → NodeView.RefreshVisuals()
+    ├─→ Model.ClearEphemeralAreas() → (clearedGroupIds, affectedNodeIds)
+    │       └─→ Model.ScanAreasCleared(Ephemeral, groupIds, nodeIds) 事件
+    │               └─→ BattleFieldController.OnScanAreasCleared(...)   // 已实现
+    │                       └─→ View.ClearOverlayVisuals(...)           // 已实现
+    │                               ├─→ ScanAreaOverlay.CanvasGroup.DOFade(0, 0.5s) → 回收池
+    │                               ├─→ Badge Image.DOFade(0, 0.5s) → 回收池
+    │                               └─→ 遍历 affectedNodeIds → RefreshNodeOverlay + RefreshVisuals
+    │
+    └─→ EventBus.Publish(PlayerTurnEndRequestedEvent)   // 待实现 → PlayerTurnState 自完成 → FSM 流转
+
+    淡出动画（0.5s）与 EnemyTurn（2s 占位）并行，无需状态机等待
 ```
 
 ### 13.4 Badge 悬停 → 同组高亮
@@ -1312,30 +1259,33 @@ TurnPhaseEvent(End)
 
 ## 14. 接口契约
 
-### 14.1 当前：外部直接调用 BattleFieldView
+### 14.1 旧版（v3.0）：外部直接调用 BattleFieldView
 
 ```
 CardSystem / TestScript
     → BoardGeometry.GetCross(grid, row, col)              // 计算覆盖节点
-    → BattleFieldView.AddScanOverlay(type, nodes)          // 直接入口
+    → BattleFieldView.AddScanOverlay(type, nodes)          // 直接入口（已移除）
 ```
 
 外部不直接调 BattleFieldModel.AddScanArea——由 BattleFieldView 在内部调用。
 
-### 14.2 计划：事件驱动，外部不接触 BattleField
+### 14.2 当前（v3.2）：BM 写 Model，Model 事件驱动 View
 
 ```
 CardSystem
-    → EventBus.Publish(ScanEffectEvent{...})               // 唯一出口
-        → BattleFieldController 监听 → 解析 + Model + View
+    → BM.ActionQueue.Enqueue(new ScanAction(model, nodeIds, type))   // 唯一出口
+        → ScanAction.Execute() → Model.AddScanArea(...)
+            → Model.ScanAreaAdded 事件 → Controller → View.AddScanOverlayVisual(...)
 
-TurnSystem
-    → EventBus.Publish(TurnPhaseEvent{End})                // 唯一出口
-        → BattleFieldController 监听 → Model + View
+TurnSystem（玩家点回合结束）
+    → BM.EndPlayerTurn()                                              // 待接入
+        → Model.ClearEphemeralAreas()
+            → Model.ScanAreasCleared 事件 → Controller → View.ClearOverlayVisuals(...)
+        → EventBus.Publish(PlayerTurnEndRequestedEvent)               // 待接入
 
-CorePlacement
-    → EventBus.Publish(CorePlacedEvent{...})               // 唯一出口
-        → BattleFieldController 监听 → Model + View
+CorePlacement（部署系统，未实现）
+    → BM 门面 → Model.PlaceCore(...)
+        → Model.NodesChanged 事件 → Controller → View.NodeViews[nid].RefreshVisuals()
 ```
 
 ### 14.3 与 TargetSelector
@@ -1359,21 +1309,22 @@ NodeView.OnPointerEnter/Click → TargetSelector.Instance.OnTargetHovered/Clicke
 | **New** | `Assets/Scripts/Gameplay/BattleField/OverlayType.cs` |
 | **New** | `Assets/Scripts/Gameplay/BattleField/BoardGeometry.cs` |
 | **New** | `Assets/Scripts/Gameplay/BattleField/BattleFieldConfig.cs` |
-| **New** | `Assets/Scripts/Gameplay/BattleField/BattleFieldModel.cs` |
+| **New** | `Assets/Scripts/Gameplay/BattleField/BattleFieldModel.cs`（v3.2 扩展：变更事件 + DestroyNode） |
 | **New** | `Assets/Scripts/Gameplay/BattleField/BattleFieldView.cs` |
 | **New** | `Assets/Scripts/Gameplay/BattleField/ScanAreaOverlay.cs` |
 | **New** | `Assets/Scripts/Gameplay/BattleField/Badge.cs` |
 | **New** | `Assets/Scripts/Gameplay/BattleField/Node/NodeModel.cs` |
 | **New** | `Assets/Scripts/Gameplay/BattleField/Node/NodeView.cs` |
 | **New** | `Assets/Settings/BattleFieldConfig.asset` |
-| **Extend** | `Assets/Scripts/Utils/EventBus/Events.cs` |
+| **New** | `Assets/Scripts/Gameplay/BattleField/BattleFieldController.cs`（v3.2） |
+| **Extend** | `Assets/Scripts/Utils/EventBus/Events.cs`（v3.2：移除 OverlayAddedEvent / OverlayBatchClearedEvent） |
 
 ### 15.2 计划中
 
 | Action | File | 状态 |
 |--------|------|------|
-| **New** | `Assets/Scripts/Gameplay/BattleField/BattleFieldController.cs` | 暂定 |
-| **Extend** | `Assets/Scripts/Utils/EventBus/Events.cs` | 新增 ScanEffectEvent、CorePlacedEvent、ScanShape |
+| **Extend** | `Assets/Scripts/Utils/EventBus/Events.cs` | 新增 CoresDeployedEvent、PlayerTurnEndRequestedEvent（回合系统第 2 步） |
+| **Extend** | `Assets/Scripts/Managers/BattleManager.cs` | `EndPlayerTurn()` 写 Model.ClearEphemeralAreas + 广播请求事件（回合系统第 2 步） |
 
 ### 15.3 目录结构
 
@@ -1385,7 +1336,7 @@ Assets/Scripts/Gameplay/BattleField/
   ├── BattleFieldModel.cs         （纯 C# 数据模型）
   ├── BattleFieldView.cs          （Mono 视觉层 + 对象池）
   ├── ScanAreaOverlay.cs          （Mono 单节点叠层视觉组件）
-  ├── BattleFieldController.cs    （Mono 事件驱动协调层 — 计划中）
+  ├── BattleFieldController.cs    （Mono 事件驱动协调层）
   ├── Badge.cs                    （徽章 Prefab 脚本）
   └── Node/
       ├── NodeModel.cs            （纯 C# 节点数据）
@@ -1617,3 +1568,5 @@ public Vector2 GetCenteredOrigin()
 | 2026-08-06 | v2.2：新增 §10 BattleFieldController 计划设计（事件驱动协调层，与 CardViewController 命名一致）；补充当前 → 计划的架构对比图；定义迁移路径（两步走）；新增 ScanEffectEvent / CorePlacedEvent 事件规划；View API 标注当前/计划差异；更新接口契约为事件驱动模式 |
 | 2026-08-06 | v2.3：新增 §16 BattleFieldConfig SO 设计（布局参数集中管理）；BoardGeometry 从 const 改为静态可注入属性；BattleFieldModel/NodeModel 构造函数改为接收 Config/维度参数；GridOrigin 居中推导标记为未来可选 |
 | 2026-08-06 | v3.0：实现 BattleFieldConfig SO（Grid/Layout/Overlay Visuals 集中管理）；BoardGeometry 改为静态可注入属性；NodeModel 接收 gridCols；BattleFieldModel 接收 Config；叠层视觉改为 ScanAreaOverlay 逐节点实例化 + 对象池（不再使用 NodeView.SetOverlayImage）；Badge hover 改用 overlay alpha + ShowGroupOutline；新增 Public API 速查表；新增 ScanAreaOverlay.cs；Config asset 位于 Assets/Settings/ |
+| 2026-08-15 | v3.1：BattleFieldController 设计确认 MVP——订阅 Model C# 变更事件（ScanAreaAdded / ScanAreasCleared / NodesChanged），不订阅 EventBus、不写数据；Model 由 Controller 创建（模块自包含），BattleManager.Start 从中获取引用；View 移除 EventBus 订阅与数据层操作，新增 Initialize / AddScanOverlayVisual / ClearOverlayVisuals 纯视觉方法；ScanEffectEvent / CorePlacedEvent 计划取消；OverlayAddedEvent / OverlayBatchClearedEvent 由 Model 事件取代；回合结束清除改由 BM.EndPlayerTurn 写 Model 触发 |
+| 2026-08-15 | v3.2：MVP 重构落地。Model 新增 ScanAreaAdded / ScanAreasCleared / NodesChanged 事件 + DestroyNode，所有写方法内部广播；新建 BattleFieldController（创建 Model、订阅事件、驱动 View）；View 纯被动化（Initialize / AddScanOverlayVisual / ClearOverlayVisuals，移除 Awake 创建 Model、EventBus 订阅与 Overlay 事件发布）；EventBus 移除 OverlayAddedEvent / OverlayBatchClearedEvent；DamageAction 改走 Model.DestroyNode；BattleManager.Start 改为从 Controller 获取 Model；TestInitiator 改走 ActionQueue / Model 写方法并删除手动 RefreshVisuals |
