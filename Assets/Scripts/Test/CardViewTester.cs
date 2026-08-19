@@ -42,8 +42,7 @@ namespace Test
 
             if (_defaultCardData != null)
             {
-                var view = go.GetComponent<CardView>();
-                view?.ApplyCardData(_defaultCardData);
+                cardViewController.Initialize(_defaultCardData.ToModel());
             }
 
             _handView.AddCard(cardViewController);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Kalkatos.DottedArrow;
 using UnityEngine;
 
 namespace Gameplay.Target
@@ -10,6 +11,8 @@ namespace Gameplay.Target
 
         public event Action<TargetResult> OnConfirmed;
         public event Action OnCancelled;
+
+        [SerializeField] private Arrow _arrow;
 
         private readonly Dictionary<int, ITarget> _allTargets = new();
         private readonly Dictionary<int, ITargetView> _views = new();
@@ -50,7 +53,6 @@ namespace Gameplay.Target
             // TODO: 1. _isSelecting 守卫（已有会话则 return）
             //       2. 调 TargetingFilter.GetValidTargets 得到 _validTargets
             //       3. 遍历 _validTargets，查 _views 调 SetHighlight(Valid)
-            //       4. 显示 BezierArrows
             if (_currentSource != null) return;
             _currentSource = source;
             _selectedTargets.Clear();
@@ -63,9 +65,21 @@ namespace Gameplay.Target
                     view.SetHighlight(HighlightState.Valid);
                 }
             }
-            
-            if (source.RequiredCount <= 1)
-                Debug.Log("显示箭头UI");
+        }
+
+        /// <summary>
+        /// 目标选择箭头：由卡牌 ChoosingState 进出场驱动，场景中唯一的 Arrow 实例（Kalkatos.DottedArrow）。
+        /// </summary>
+        public void ShowArrow(Transform origin)
+        {
+            if (_arrow != null)
+                _arrow.SetupAndActivate(origin);
+        }
+
+        public void HideArrow()
+        {
+            if (_arrow != null)
+                _arrow.Deactivate();
         }
 
         public void OnTargetHovered(int entityId)
@@ -132,7 +146,6 @@ namespace Gameplay.Target
         {
             // TODO: 1. 遍历 _validTargets → SetHighlight(None)
             //       2. 清空 _validTargets、_hoveredEntityId、_currentSource
-            //       3. BezierArrows.Instance.Hide()
             foreach (var target in _validTargets)
             {
                 if (_views.TryGetValue(target.EntityId, out var view))
@@ -144,8 +157,6 @@ namespace Gameplay.Target
             _validTargets.Clear();
             _selectedTargets.Clear();
             _currentSource = null;
-            
-            Debug.Log("隐藏箭头UI");
         }
     }
 }

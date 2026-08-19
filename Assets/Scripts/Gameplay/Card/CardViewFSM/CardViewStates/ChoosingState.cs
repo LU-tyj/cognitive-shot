@@ -1,3 +1,4 @@
+using Gameplay.Target;
 using UnityEngine;
 
 namespace Gameplay.Card.FSM
@@ -12,6 +13,8 @@ namespace Gameplay.Card.FSM
         {
             base.OnEnter();
             Owner.SetChoosing();
+            if (TargetSelector.Instance != null)
+                TargetSelector.Instance.ShowArrow(Owner.transform);
             // 通知 CardPlayer 启动目标选择会话
             // EventBus.Publish(new EnterTargetMode { CardId = Owner.CardId });
             Debug.Log($"[ChoosingState] Enter: {Owner.CardId}");
@@ -20,6 +23,8 @@ namespace Gameplay.Card.FSM
         public override void OnExit()
         {
             Owner.ClearChoosing();
+            if (TargetSelector.Instance != null)
+                TargetSelector.Instance.HideArrow();
             // 通知 CardPlayer 退出目标选择会话
             // EventBus.Publish(new ExitTargetMode());
             Debug.Log($"[ChoosingState] Exit: {Owner.CardId}");

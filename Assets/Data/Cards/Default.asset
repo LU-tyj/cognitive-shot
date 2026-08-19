@@ -25,6 +25,6 @@ MonoBehaviour:
     _discardCount: 3
     _requiredSuits: 020000000400000008000000
     _hpCost: 0
-  _targetType: 0
-  _selectionMode: 0
-  _targetCount: 0
+  _targetType: 3
+  _selectionMode: 1
+  _targetCount: 1
