@@ -1,7 +1,7 @@
 ---
 title: 回合系统架构
 status: approved
-last_updated: 2026-08-15
+last_updated: 2026-08-19
 last_published: null
 related:
   - Docs/plan/2026-08-10-turn-system-design.md
@@ -80,7 +80,7 @@ TurnEndState 已移除：其唯一剩余工作是 0.5s 动画等待，而 Epheme
 | 职责 | 归属 | 时机 |
 |------|------|------|
 | 清除 Ephemeral 扫描约束 | `BM.EndPlayerTurn()`（写 Model → Model 事件 → View 淡出） | 玩家回合结束 |
-| 子弹未使用不累积 | `BM.EndPlayerTurn()` 预留接入点 | 玩家回合结束 |
+| 子弹跨回合积攒 | 无需回合边界处理——子弹是一张普通卡牌，回合结束不清零（GDD §2.4.1 [v2.10 修订]） | — |
 | 手牌上限 / 牌库耗尽检查 | `BM.StartPlayerTurn()`（抽牌时机；加速终结 §5.7） | 下回合开始 |
 | 敌方临时效果清除 | EnemyTurn 完成边界（AIManager 接入点，占位） | 敌方回合结束 |
 | 胜负判定 | `Any()` 全局中断，每帧评估 | 不受影响 |
@@ -153,7 +153,7 @@ CombatInitState 同模式订阅 `CoresDeployedEvent`。状态实例跨循环复�
 
 | 系统 | 接入点 | 状态 |
 |------|--------|------|
-| CardManager | `StartPlayerTurn()` 内抽牌 + 手牌上限检查；`EndPlayerTurn()` 内子弹清零 | 未实现 |
+| CardManager | `StartPlayerTurn()` 内抽牌 + 子弹加入手牌 + 手牌上限检查；`EndPlayerTurn()` 内**不**清子弹（跨回合积攒，GDD §2.4.1 [v2.10 修订]） | 未实现 |
 | AIManager | `RevealEnemyIntent()` 锁定意图；`ExecuteEnemyTurn()` 生成行动序列；EnemyTurn 完成时清除敌方临时效果 | 未实现 |
 | RelicManager | `ActionQueue.InsertFront()` 实际实现 | 未实现 |
 | 正式 BattleScene | 预放置 BattleManager，移除 Bootstrap | 未实现 |

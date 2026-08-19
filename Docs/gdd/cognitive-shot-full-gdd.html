@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cognitive Shot（认知射击）— 完整游戏设计文档 GDD v2.0</title>
+<title>Cognitive Shot（认知射击）— 完整游戏设计文档 GDD v2.10</title>
 <style>
   :root {
     --bg: #1a1a2e;
@@ -151,7 +151,7 @@
 <body>
 
 <nav id="toc">
-  <h2>GDD v2.8</h2>
+  <h2>GDD v2.10</h2>
   <a class="chapter" href="#ch1">第一章 · 游戏概述</a>
   <a class="section" href="#s1.1">1.1 游戏类型与定位</a>
   <a class="section" href="#s1.2">1.2 核心体验</a>
@@ -187,6 +187,7 @@
   <a class="section" href="#s5.4">5.4 敌方 AI 系统</a>
   <a class="section" href="#s5.5">5.5 敌方意图显示</a>
   <a class="section" href="#s5.6">5.6 战斗结算</a>
+  <a class="section" href="#s5.7">5.7 牌库耗尽与加速终结</a>
 
   <a class="chapter" href="#ch6">第六章 · 肉鸽地图</a>
   <a class="section" href="#s6.1">6.1 地图拓扑</a>
@@ -215,7 +216,7 @@
 <main>
 
 <h1>Cognitive Shot（认知射击）</h1>
-<p>完整游戏设计文档 · GDD v2.8 · 2026-07-10 更新 · 5 Agent 协作产出</p>
+<p>完整游戏设计文档 · GDD v2.10 · 2026-08-19 更新 · 5 Agent 协作产出</p>
 
 <div class="callout warn">
 <strong>v2.1 重大设计转向（2026-06-29）：</strong>从"类杀戮尖塔能量费用制"转向"类邪恶冥刻代价献祭制"。核心变更：取消能量/费用机制 → 代价系统（Sacrifice）+ 子弹（Bullet）+ 有限牌库耗尽；确立黑暗童话手绘世界观；战后双向结算（核心损失=代价 + 核心剩余=奖励）。单矩阵架构已确认（§3.4）。以下章节中标注 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> 或 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 修订</span> 的为本次更新内容。未标注章节保留 v2.0 原文，待后续对齐。
@@ -245,6 +246,12 @@
 <strong>v2.8 第五章修订（2026-07-10）：</strong>基于五人策划圆桌讨论（完整模式）+ 用户确认，对第五章进行重构。核心变更：(1) §5.1 CombatInit 玩家核心改为手动拖拽部署，双方均不重复分布，战中通过位移牌制造堆核；Resolve 更名为 Enemy Turn（敌方独立回合）；Play 阶段新增回合开始/结束子阶段；手牌满时弃牌获得余烬（推翻 v2.3 防刷规则）；加速终结在 Draw 阶段触发；(2) §5.3 盲打连锁奖励确认——命中 UnDetected 核心获 1 发额外子弹，仅当回合、不可再连锁、不设硬上限；(3) §5.4 删除 AI 类型模板（§5.4.2）和难度调节（§5.4.3），瞄准逻辑从 Top-N 改为 TOP-K 数据驱动参数；(4) §5.5 删除 Lv1/Lv2/Lv3 意图分级，意图始终精确节点诚实显示；(5) §5.6 结算数值数据驱动化，新增参数 Schema（EconomyConfig）；(6) 同步更新 §2.3 回合流程、§2.4.5 手牌管理溢出规则；(7) <strong>第九/十章（技术架构与开发路线图）从 GDD 中移除，拆分至独立文档管理</strong>。以下章节中标注 <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span> 的为本次更新内容。
 </div>
 
+<div class="callout info">
+<strong>v2.9 回合结构修订（2026-08-15）：</strong>Draw / Play 合并为 PlayerTurn——抽牌、行动、回合结束作为 PlayerTurn 内部的三个子步骤，与实现层 TurnFSM 对齐（见 <code>Docs/architecture/turn/</code>）。独立 End 阶段移除，其职责分配到回合边界（手牌上限与牌库耗尽检查移至抽牌子步骤）。以下章节中标注 <span class="badge" style="background:var(--scout);color:#000;">v2.9 修订</span> 的为本次更新内容。
+</div>
+<div class="callout info">
+<strong>v2.10 卡牌生命周期对齐（2026-08-19）：</strong>依据 CardManager 架构设计（<code>Docs/architecture/card/card-manager-architecture.md</code>）同步修订。核心变更：(1) <strong>子弹即普通瞬态卡牌</strong>——位于手牌区、跨回合积攒、弃置进弃牌堆，旧版"独立于手牌区 / 不累积 / 回合结束清零"表述作废；(2) <strong>新增卡牌区域模型</strong>——牌库 / 手牌 / 弃牌堆 / 已打出区，打出的牌进已打出区（不计余烬），弃置才计余烬；(3) <strong>弃牌堆永不回洗进牌库</strong>，牌库耗尽即永久耗尽（§5.7 触发条件改为"牌库为空"）；(4) 余烬取回时手牌已满 → <strong>拒绝取回</strong>。以下章节中标注 <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span> / <span class="badge" style="background:var(--scout);color:#000;">v2.10 新增</span> / <span class="badge" style="background:var(--scout);color:#000;">v2.10 重写</span> 的为本次更新内容。
+</div>
 <!-- ═══════════════════════════════════════════ -->
 <!-- 第一章 -->
 <!-- ═══════════════════════════════════════════ -->
@@ -276,8 +283,8 @@
 </div>
 
 <div class="callout tip">
-<strong>支柱三：弹尽粮绝，仍可一战（Last Bullet） <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span></strong><br>
-每回合自动获得 1 发免费子弹，可攻击任意 1 个节点。子弹不消耗任何代价——它是你在资源枯竭后的最后依托。牌库耗尽不代表战斗结束，你永远有一发子弹的权利。但仅靠子弹不足以取胜——它是底线，不是策略。
+<strong>支柱三：弹尽粮绝，仍可一战（Last Bullet） <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></strong><br>
+每回合自动获得 1 发免费子弹，可攻击任意 1 个节点。子弹不消耗任何代价——它是你在资源枯竭后的最后依托。牌库耗尽不代表战斗结束，你永远有一发子弹的权利（子弹是一张普通卡牌，可跨回合积攒 <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span>，§2.4.1）。但仅靠子弹不足以取胜——它是底线，不是策略。
 </div>
 
 <div class="callout tip">
@@ -336,48 +343,57 @@
 <h3 id="s2.2">2.2 Run 结构</h3>
 <p>（同 v2.0，未变更）</p>
 
-<h3 id="s2.3">2.3 回合流程 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span></h3>
-<p>单场战斗采用 <strong>5 阶段 FSM</strong> 编排：</p>
-<pre><code>Intent ──→ Draw ──→ Play ──→ Enemy Turn ──→ End
-  ↑                                                 │
-  └─────────────────────────────────────────────────┘</code></pre>
+<h3 id="s2.3">2.3 回合流程 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.9 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></h3>
+<p>单场战斗采用 <strong>5 状态 FSM</strong> 编排（CombatInit 一次性 + Intent / PlayerTurn / EnemyTurn 循环 + BattleEnd 终止）：</p>
+<pre><code>CombatInit（一次性）──▶ Intent ──▶ PlayerTurn ──▶ EnemyTurn
+                           ▲                        │
+                           └────────────────────────┘
+
+任意状态 ──(任一方真实核心全灭)──▶ BattleEnd（终止）</code></pre>
 
 <table>
   <tr><th>阶段</th><th>说明</th><th>转换条件</th></tr>
+  <tr><td><strong>CombatInit（战斗初始化）</strong></td><td>生成 25 节点。玩家将 3 个核心<strong>拖拽至节点</strong>手动部署（双方均不重复分布）。敌方 3 个核心由<strong>固定种子随机分配</strong>（不重复）。概率系统初始化。玩家点击<strong>"开始战斗"</strong>；若直接点击则弹窗询问"是否随机分配剩下的核心？" <span class="badge" style="background:var(--scout);color:#000;">v2.8</span></td><td>玩家点击"开始战斗"</td></tr>
   <tr><td><strong>Intent（意图揭示）</strong></td><td>AI 锁定决策，暴露意图（<strong>始终精确节点</strong>，诚实不虚晃）。<strong>玩家在抽牌前已知晓敌方本回合行动</strong></td><td>玩家确认</td></tr>
-  <tr><td><strong>Draw（抽牌）</strong></td><td>抽 <strong>1 张</strong>牌，获得 1 发<strong>子弹（Bullet）</strong>。若牌库无牌可抽，触发<strong>加速终结</strong>（见 §5.7） <span class="badge" style="background:var(--scout);color:#000;">v2.2</span></td><td>自动完成</td></tr>
-  <tr><td><strong>Play（玩家回合）</strong></td><td><strong>回合开始</strong>：显示 UI + 触发效果。→ 自由出牌（需支付代价）+ 使用子弹（免费）。无出牌数量硬上限——受"你愿意支付多少代价"约束。→ 玩家点击<strong>"回合结束"</strong>：清除 Ephemeral 扫描约束及临时效果 <span class="badge" style="background:var(--scout);color:#000;">v2.8</span></td><td>玩家点击"回合结束"</td></tr>
-  <tr><td><strong>Enemy Turn（敌方回合）</strong></td><td><strong>回合开始</strong>：触发敌方效果。→ AI 执行行动循环（原子操作序列）。→ AI 侦察结果揭示。→ 检查胜负。→ <strong>回合结束</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.8</span></td><td>所有敌方行动结算完成</td></tr>
-  <tr><td><strong>End（回合结束）</strong></td><td>子弹未使用不累积。手牌上限 10——满时新抽到的牌<strong>自动弃入弃牌堆并获余烬</strong>。检查牌库是否耗尽 <span class="badge" style="background:var(--scout);color:#000;">v2.8</span></td><td>自动完成</td></tr>
+  <tr><td><strong>PlayerTurn（玩家回合）</strong></td><td><strong>抽牌子步骤</strong>：抽 <strong>1 张</strong>牌，获得 1 发<strong>子弹（Bullet）</strong>（加入手牌 <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span>）。若牌库无牌可抽，触发<strong>加速终结</strong>（见 §5.7）。若手牌已满（上限 10），新抽到的牌<strong>自动弃入弃牌堆并获余烬</strong>。→ <strong>行动子步骤</strong>：自由出牌（需支付代价）+ 使用子弹（免费）。无出牌数量硬上限。→ 玩家点击<strong>"回合结束"</strong>：清除 Ephemeral 扫描约束及临时效果。子弹<strong>不清零</strong>，可跨回合积攒 <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></td><td>玩家点击"回合结束"</td></tr>
+  <tr><td><strong>Enemy Turn（敌方回合）</strong></td><td><strong>回合开始</strong>：触发敌方效果。→ AI 执行行动循环（原子操作序列）。→ AI 侦察结果揭示。→ 检查胜负。→ <strong>回合结束</strong>：清除敌方临时效果 <span class="badge" style="background:var(--scout);color:#000;">v2.8</span></td><td>所有敌方行动结算完成</td></tr>
 </table>
 
 <div class="callout info">
 <strong>v2.1 关键变化：</strong>Draw 阶段不再重置"能量"，而是获得 1 发子弹。Play 阶段不再受 3 能量的出牌上限约束——理论上可打出手中所有牌，只需支付每张牌的代价。出牌约束从"外部配额"变为"内部权衡"。<br>
 <strong>v2.2 关键变化①——回合顺序：</strong>Intent 阶段移至 Draw 之前。玩家在抽牌前看到敌方意图，可在知晓敌方行动后再决定如何使用抽到的牌。这一变化将"先抽牌再看意图"的被动响应转变为"先看意图再抽牌应对"的主动决策。<br>
 <strong>v2.2 关键变化②——抽牌速度：</strong>Draw 阶段抽牌数从 4 张减为 <strong>1 张</strong>。牌库消耗速度大幅降低，战斗压力从"牌快用完了"转移到"手牌在萎缩，每张牌的选择更重"。初始牌组从 8 张扩至 <strong>15 张</strong>（§2.4.3）。<br>
-<strong>v2.8 关键变化：</strong>Resolve 更名为 <strong>Enemy Turn</strong>（敌方独立回合）。Play 阶段新增回合开始/结束子阶段。手牌满时弃牌<strong>获得余烬</strong>（推翻 v2.3 防刷规则）。加速终结在 Draw 阶段牌库无牌时触发。
+<strong>v2.8 关键变化：</strong>Resolve 更名为 <strong>Enemy Turn</strong>（敌方独立回合）。Play 阶段新增回合开始/结束子阶段。手牌满时弃牌<strong>获得余烬</strong>（推翻 v2.3 防刷规则）。加速终结在 Draw 阶段牌库无牌时触发。<br>
+<strong>v2.9 关键变化：</strong><br>
+(1) <strong>Draw / Play 合并为 PlayerTurn</strong>：抽牌、行动、回合结束作为 PlayerTurn 内部的三个子步骤（与实现层对齐，见 Docs/architecture/turn/）。<br>
+(2) <strong>独立 End 阶段移除</strong>：其职责分配到回合边界——手牌上限检查在抽牌子步骤执行；牌库耗尽检查同抽牌子步骤（加速终结 §5.7）。子弹清零规则自 v2.10 起废止：子弹是一张普通卡牌，跨回合积攒（§2.4.1）。
 </div>
 
 <h3 id="s2.4">2.4 资源系统 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 重写</span></h3>
 
-<h4>2.4.1 子弹（Bullet） <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span></h4>
+<h4>2.4.1 子弹（Bullet） <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.9 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.10 重写</span></h4>
+
+<div class="callout warn">
+<strong><span class="badge" style="background:var(--scout);color:#000;">v2.10 重写</span> 子弹就是一张普通的卡牌。</strong>它位于手牌区、可跨回合积攒、被弃置时进入弃牌堆——旧版"独立于手牌区 / 不累积 / 回合结束清零"的表述作废。
+</div>
+
 <ul>
-  <li><strong>获得</strong>：每回合 Draw 阶段自动获得 1 发，不累积（未使用则消失）</li>
+  <li><strong>获得</strong>：每回合 PlayerTurn 的抽牌子步骤自动获得 1 发，<strong>加入手牌</strong>；可<strong>跨回合积攒</strong>（回合结束不清零） <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></li>
   <li><strong>效果</strong>：攻击任意 1 个节点（盲打命中率 12%，侦察后提升至对应概率）</li>
   <li><strong>代价</strong>：免费——不消耗 HP、金币、牌库</li>
   <li><strong>定位</strong>：每回合的"安全底线"——至少能做一件事。它不替代出牌，它是"我不出牌时的下限行动"</li>
   <li><strong>花色</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.2</span>：子弹的花色为<strong>银色（Silver）</strong>——银色是万能花色，包含全部颜色（蓝/红/绿）。在颜色费用匹配中，子弹可满足任意颜色要求。银色同时是 <strong>Rare 卡牌专属花色</strong>，Rare 卡牌可拥有银色作为其花色之一</li>
-  <li><strong>UI 地位</strong>：独立于手牌区，永远在同一位置，视觉语言用"机会"而非"任务"</li>
+  <li><strong>归属</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.10 新增</span>：位于<strong>手牌区</strong>，受手牌上限（10 张）约束；被弃置时进入<strong>弃牌堆</strong>，可被余烬取回；打出的子弹进入已打出区（§2.4.5）</li>
+  <li><strong>瞬态性</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.10 新增</span>：子弹是<strong>瞬态卡牌</strong>——战斗结束时从牌组中移除，不进入下一场战斗</li>
 </ul>
 
-<h4>2.4.2 代价系统（Sacrifice） <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span></h4>
+<h4>2.4.2 代价系统（Sacrifice） <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></h4>
 <p><strong>替代原能量/费用机制。</strong>打出卡牌不再消耗"能量"，而是支付卡牌上标注的<strong>代价（Cost）</strong>。代价类型：</p>
 
 <table>
   <tr><th>代价类型</th><th>说明</th><th>设计意图</th></tr>
   <tr><td><strong>消耗代价</strong></td><td>从手牌中消耗 X 张其他牌（无硬上限，自然约束为手牌数）</td><td>主要代价类型——牺牲未来选择换当前行动。每消耗 1 张牌 = 1 层余烬环进度</td></tr>
   <tr><td><strong>HP 代价</strong></td><td>支付 X 点 HP</td><td>Run 层持久代价——"我赌自己活得下来"。HP:余烬汇率为 1:0.5（实际 HP 消耗 = 余烬预算 × 2），体现"代价"主题——以血代牌消费更高。<span class="badge" style="background:var(--scout);color:#000;">v2.7 修订</span></td></tr>
-  <tr><td><strong>子弹消耗</strong></td><td>消耗本回合的子弹作为代价</td><td>"用免费机会换取更强效果"</td></tr>
   <tr><td><strong>敌方增益</strong></td><td>敌方获得某种优势（+1 行动、恢复核心移动等）</td><td>"我能扛住压力"——控制型/节奏型玩家</td></tr>
 </table>
 
@@ -385,19 +401,20 @@
 <strong>流派与代价亲和（v2.2 更新 · v2.3 修订）：</strong>
 <ul>
   <li>三个流派<strong>统一以消耗/献祭为基础代价</strong>——从手牌中消耗 X 张其他牌来支付。这是玩法核心，所有流派平等使用余烬系统。</li>
-  <li><strong>子弹即卡牌</strong>——子弹（银色万能花色）本身就是一张特殊的卡牌，消耗子弹 = 消耗卡牌，自然纳入消耗代价体系，不需要单独的"子弹消耗"代价类型。</li>
+  <li><strong>子弹即卡牌</strong>——子弹本身就是一张普通的卡牌（§2.4.1 <span class="badge" style="background:var(--scout);color:#000;">v2.10 重写</span>），消耗子弹 = 消耗卡牌，自然纳入消耗代价体系，不需要单独的"子弹消耗"代价类型（代价表中的"子弹消耗"行已于 v2.10 移除）。</li>
   <li>流派差异化体现在<strong>效果倾向</strong>（Scout 侦察 / Bombard 攻击 / Obscure 遮蔽位移）和<strong>花色协同</strong>上，而非代价类型。</li>
 </ul>
 代价类型统一、代价量差异化。<br>
 <strong>v2.2：消耗代价无硬上限。</strong>玩家可消耗任意数量的牌来支付代价——自然约束为手牌数（手牌上限 10 张）。超过 5 张消耗的余烬预算在实际游戏中难以执行，推荐使用 HP 或混合代价。详见 §4.4 代价曲线。
 </div>
 
-<h4>2.4.3 牌库耗尽 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span></h4>
+<h4>2.4.3 牌库耗尽 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></h4>
 <ul>
   <li><strong>牌库规模</strong>：初始 <strong>15 张</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.2</span>（v2.1 为 8 张），Run 终局约 26 张</li>
   <li><strong>抽牌速度</strong>：每回合抽 <strong>1 张</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.2</span>（v2.1 为 4 张）</li>
-  <li><strong>耗尽时间</strong>：约 15-20 回合（含余烬取回）。正常战斗中牌库耗尽不再是主要压力来源——战斗通常在 5-10 回合内因核心被毁而结束</li>
-  <li><strong>耗尽后</strong>：无牌可出，仅剩每回合 1 发子弹。进入"纯子弹终局"</li>
+  <li><strong>永不回洗</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.10 新增</span>：弃牌堆是<strong>单向墓地</strong>，永不回洗进牌库——牌库耗尽即永久耗尽。有限牌库 = 自然倒计时</li>
+  <li><strong>耗尽时间</strong>：约 15 回合（15 张牌库 / 每回合 1 张）。正常战斗中牌库耗尽不再是主要压力来源——战斗通常在 5-10 回合内因核心被毁而结束</li>
+  <li><strong>耗尽后</strong>：无牌可抽，仅剩子弹（每回合仍获得 1 发，可跨回合积攒）。进入"纯子弹终局" <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></li>
   <li><strong>加速终结机制</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.2</span>：牌库耗尽后，每次抽牌尝试失败时随机摧毁 <strong>N</strong> 个空节点（N = 累计抽牌失败次数，递增）。仅摧毁无核心节点——战场缩小 → 命中率自然提升 → 强制终局。详见 §5.7</li>
   <li><strong>隐性代价</strong>：每出一张牌 = 牌库寿命缩短。但由于抽牌速度降低（1 张/回合），每张消耗牌的相对成本更高——你需要等一整回合才能抽回 1 张</li>
 </ul>
@@ -414,28 +431,43 @@
 <p><strong>技术要求：</strong>代价说明文本、奖励预览文本、按钮文案均通过配置表/本地化表驱动，不硬编码在 UI 预制体中。节点数据结构需包含 <code>costDescription</code>（文本）、<code>rewardPreview</code>（文本）、<code>enterButtonText</code>、<code>exitButtonText</code> 字段。</p>
 <p><strong>目的</strong>：将策略分为"战前规划"和"战中执行"两阶段。玩家根据代价规则决定是否进入该战斗、根据奖励预览决定是否选择该路线。</p>
 
-<h4>2.4.5 手牌管理 <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.3 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span></h4>
+<h4>2.4.5 手牌管理 <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.3 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.9 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></h4>
 <table>
   <tr><th>资源</th><th>数值</th><th>说明</th></tr>
   <tr><td>手牌上限</td><td>10 张</td><td>手牌数量不可超过 10。满时新牌自动弃入弃牌堆并获得余烬</td></tr>
   <tr><td>初始手牌</td><td>5 张</td><td>战斗开始时从牌库抽取</td></tr>
 </table>
 
-<h5>手牌溢出规则 <span class="badge" style="background:var(--scout);color:#000;">v2.3 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span></h5>
+<h5>卡牌区域（Zones） <span class="badge" style="background:var(--scout);color:#000;">v2.10 新增</span></h5>
+<p>每张卡牌实例在任意时刻位于且仅位于一个区域：</p>
+<table>
+  <tr><th>区域</th><th>说明</th><th>进入条件</th></tr>
+  <tr><td><strong>牌库（Deck）</strong></td><td>战斗内待抽牌堆，抽牌时从顶部抽取</td><td>战斗初始化（InitBattle）时全场回洗一次：各区域的牌收回牌库并洗牌；卡牌效果"洗入牌库"</td></tr>
+  <tr><td><strong>手牌（Hand）</strong></td><td>玩家持有、可打出的牌；上限 10 张</td><td>抽牌；余烬取回；效果"加入手牌"</td></tr>
+  <tr><td><strong>弃牌堆（Discard）</strong></td><td>单向墓地——战斗内<strong>永不回洗</strong>进牌库（牌库耗尽即永久耗尽）。弃置的牌计入余烬</td><td>消耗代价（弃置）、手牌溢出、效果"弃 X 张牌"、弃置子弹</td></tr>
+  <tr><td><strong>已打出区（Played）</strong></td><td>本回合（或本场）已打出的牌，用于结算展示与牌库计数</td><td><strong>任何区域</strong>的卡牌被成功打出后进入（打出的牌不计入余烬）</td></tr>
+</table>
+
+<div class="callout warn">
+<strong><span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span> 打出的牌与弃置的牌结构分离</strong>：打出的牌进入已打出区（不计入余烬）；被弃置（消耗/溢出）的牌进入弃牌堆（计入余烬）。旧版"打出的牌进入弃牌堆"的表述作废。战斗内弃牌堆<strong>不会</strong>回洗进牌库（§2.4.3 永不回洗）；全场回洗仅在下一场战斗初始化时发生。
+</div>
+
+<h5>手牌溢出规则 <span class="badge" style="background:var(--scout);color:#000;">v2.3 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></h5>
 <p>当手牌已达上限（10 张）时，任何"加入手牌"操作将导致新牌<strong>自动弃入弃牌堆</strong>：</p>
 <ul>
-  <li><strong>触发场景</strong>：Draw 阶段抽牌手牌已满、卡牌效果"抽 X 张牌"超出上限、余烬取回手牌已满</li>
+  <li><strong>触发场景</strong>：PlayerTurn 抽牌子步骤抽牌时手牌已满、卡牌效果"抽 X 张牌"超出上限 <span class="badge" style="background:var(--scout);color:#000;">v2.9</span></li>
   <li><strong>获得余烬</strong>——弃入弃牌堆的牌<strong>计入余烬进度</strong>（v2.8 推翻 v2.3 防刷规则：战术满手牌成为合法策略，但代价是损失抽到的牌）</li>
   <li><strong>消耗语义</strong>：进入弃牌堆，可被余烬取回，非彻底移出本场战斗</li>
   <li><strong>视觉反馈</strong>：牌短暂闪现后化为粒子效果飞入弃牌堆 + 战斗日志条目记录（无声消耗是信任杀手）</li>
+  <li><strong>余烬取回特例</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span>：取回时手牌已满 → <strong>拒绝取回</strong>（不支付余烬、卡牌留在弃牌堆），与抽牌/效果的溢出语义不同</li>
 </ul>
 <p><strong>战斗外操作</strong>（选牌/买牌/奖励）：不受手牌上限约束，直接进入牌库。</p>
 
 <div class="callout warn">
-<strong>v2.1：能量系统已废弃。</strong>原"3 能量/回合"模型被代价系统（§2.4.2）替代。能量上限不再是出牌约束——约束来自"你愿意/能够支付多少代价"。详见第二章。
+<strong>v2.1：能量系统已废弃。</strong>原"3 能量/回合"模型被代价系统（§2.4.2）替代。能量上限不再是出牌约束——约束来自"你愿意/能够支付多少代价"。
 </div>
 
-<h4>2.4.6 余烬系统（Ember） <span class="badge" style="background:var(--scout);color:#000;">v2.2 新增</span></h4>
+<h4>2.4.6 余烬系统（Ember） <span class="badge" style="background:var(--scout);color:#000;">v2.2 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></h4>
 <p>余烬是 Cognitive Shot 的<strong>通用设计度量单位</strong>和<strong>消耗取回进度环</strong>。详细经济模型见 <code>Docs/superpowers/specs/2026-07-08-ember-economy-model.md</code>。</p>
 
 <h5>设计度量（设计师使用，不对玩家展示）</h5>
@@ -457,9 +489,9 @@
 
 <h5>余烬取回环（玩家可见） <span class="badge" style="background:var(--scout);color:#000;">v2.3 修订</span></h5>
 <ul>
-  <li><strong>形态</strong>：4 段分段环，位于弃牌堆图标旁。每弃 1 张牌点亮 1 段</li>
+  <li><strong>形态</strong>：4 段分段环，位于弃牌堆图标旁。每<strong>弃置</strong> 1 张牌（进入弃牌堆）点亮 1 段；<strong>打出的牌不计入</strong>（进入已打出区，§2.4.5） <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></li>
   <li><strong>满 4 段</strong>：环脉动（金色呼吸光晕）+ 微光提示音。玩家可点击触发取回</li>
-  <li><strong>取回操作</strong>：点击脉动环 → 弃牌堆<strong>水平平铺展开</strong>（显示所有弃牌的小缩略图，可左右滑动）→ 悬停高亮 → 点击选择 → 卡牌飞入手牌。右键取消不消耗</li>
+  <li><strong>取回操作</strong>：点击脉动环 → 弃牌堆<strong>水平平铺展开</strong>（显示所有弃牌的小缩略图，可左右滑动）→ 悬停高亮 → 点击选择 → 卡牌飞入手牌。右键取消不消耗。手牌已满（10 张）时<strong>拒绝取回</strong>且不消耗余烬 <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></li>
   <li><strong>余烬无上限</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.3</span>：余烬数字可无限累积，不受 4 段环视觉限制。取回成本固定为 4 点余烬取回 1 张牌</li>
   <li><strong>跨回合</strong>：出牌阶段结束前未取回，环保持全亮进入下一回合（不浪费）</li>
   <li><strong>时机</strong>：仅限己方回合的出牌阶段内手动触发</li>
@@ -861,20 +893,20 @@
 <!-- ═══════════════════════════════════════════ -->
 <h2 id="ch5">第五章 · 战斗系统</h2>
 
-<h3 id="s5.1">5.1 战斗 TurnFSM <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span></h3>
-<p>采用 <strong>5 阶段 FSM</strong> 编排，与第二章 2.3 保持一致：</p>
-<pre><code>Intent ──→ Draw ──→ Play ──→ Enemy Turn ──→ End
-  ↑                                                 │
-  └─────────────────────────────────────────────────┘</code></pre>
+<h3 id="s5.1">5.1 战斗 TurnFSM <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.9 修订</span></h3>
+<p>采用 <strong>5 状态 FSM</strong> 编排（CombatInit 一次性 + Intent / PlayerTurn / EnemyTurn 循环 + BattleEnd 终止），与第二章 2.3 保持一致：</p>
+<pre><code>CombatInit（一次性）──▶ Intent ──▶ PlayerTurn ──▶ EnemyTurn
+                           ▲                        │
+                           └────────────────────────┘
+
+任意状态 ──(任一方真实核心全灭)──▶ BattleEnd（终止）</code></pre>
 
 <table>
   <tr><th>阶段</th><th>说明</th><th>转换条件</th></tr>
   <tr><td><strong>CombatInit（战斗初始化）</strong></td><td>生成 25 节点。玩家在左侧栏将 3 个核心<strong>拖拽至节点</strong>（手动部署，双方均不重复分布——战中通过位移牌制造堆核局面）。敌方 3 个核心由<strong>固定种子随机分配</strong>（不重复）。概率系统初始化。拖完后点击<strong>"开始战斗"</strong>图标；若直接点击则弹窗询问"是否随机分配剩下的核心？"（确定/取消） <span class="badge" style="background:var(--scout);color:#000;">v2.8</span></td><td>玩家点击"开始战斗"</td></tr>
   <tr><td><strong>Intent（意图揭示）</strong></td><td>AI 锁定行动决策，暴露意图（<strong>始终精确节点</strong>，诚实不虚晃）。<strong>玩家在抽牌前已知晓敌方本回合行动</strong> <span class="badge" style="background:var(--scout);color:#000;">v2.2</span></td><td>玩家确认</td></tr>
-  <tr><td><strong>Draw（抽牌）</strong></td><td>抽 <strong>1 张</strong>牌，获得 <strong>1 发子弹</strong>。若牌库无牌可抽，触发<strong>加速终结</strong>（见 §5.7） <span class="badge" style="background:var(--scout);color:#000;">v2.2</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8</span></td><td>自动完成</td></tr>
-  <tr><td><strong>Play（玩家回合）</strong></td><td><strong>回合开始</strong>：显示回合开始 UI，触发回合开始效果。→ 自由出牌（需支付<strong>代价</strong>）+ 使用子弹（免费）。无出牌数量硬上限。→ 玩家按下<strong>"回合结束"按钮</strong>进入<strong>回合结束</strong>：清除<strong>Ephemeral 扫描约束</strong>（黄色叠层淡出）、清除临时效果。玩家打出的卡牌效果在 Play 阶段<strong>即时结算</strong> <span class="badge" style="background:var(--accent);color:#fff;">v2.1</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8</span></td><td>玩家点击"回合结束"</td></tr>
+  <tr><td><strong>PlayerTurn（玩家回合）</strong></td><td><strong>抽牌子步骤</strong>：抽 <strong>1 张</strong>牌，获得 <strong>1 发子弹</strong>（加入手牌 <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span>）。若牌库无牌可抽，触发<strong>加速终结</strong>（见 §5.7）。若手牌已满（上限 10），新抽到的牌<strong>自动弃入弃牌堆并获余烬</strong>。→ <strong>行动子步骤</strong>：显示回合开始 UI，触发回合开始效果 → 自由出牌（需支付<strong>代价</strong>）+ 使用子弹（免费），无出牌数量硬上限，卡牌效果<strong>即时结算</strong>。→ 玩家按下<strong>"回合结束"按钮</strong>：清除<strong>Ephemeral 扫描约束</strong>（黄色叠层淡出）、清除临时效果。子弹<strong>不清零</strong>，可跨回合积攒 <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.1</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8</span> <span class="badge" style="background:var(--scout);color:#000;">v2.9</span></td><td>玩家点击"回合结束"</td></tr>
   <tr><td><strong>Enemy Turn（敌方回合）</strong></td><td><strong>回合开始</strong>：触发敌方回合开始效果。→ AI 按行动循环执行原子操作序列（侦察/攻击/移动）。→ AI 侦察结果揭示（节点概率更新）。→ 检查胜负。→ <strong>回合结束</strong>：清除敌方临时效果 <span class="badge" style="background:var(--scout);color:#000;">v2.8</span></td><td>所有敌方行动结算完成</td></tr>
-  <tr><td><strong>End（回合结束）</strong></td><td>子弹未使用不累积。手牌上限 10——手牌数量为 10 时，新抽到的牌<strong>自动弃入弃牌堆</strong>并<strong>获得余烬</strong>。检查牌库是否耗尽 <span class="badge" style="background:var(--accent);color:#fff;">v2.1</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8</span></td><td>自动完成</td></tr>
 </table>
 
 <div class="callout info">
@@ -883,10 +915,14 @@
 (2) <strong>Resolve → Enemy Turn</strong>：明确为敌方独立回合，含回合开始/结束子阶段。<br>
 (3) <strong>Play 阶段重构</strong>：新增回合开始（显示 UI + 触发效果）和回合结束（点击按钮 → 清除 Ephemeral 约束和临时效果）子阶段。玩家卡牌效果在 Play 中即时结算。<br>
 (4) <strong>手牌满弃牌产余烬</strong>：推翻 v2.3 防刷规则——手牌满 10 张时新抽到的牌自动弃入弃牌堆并获得余烬。战术满手牌成为合法策略，但代价是损失抽到的牌。<br>
-(5) <strong>加速终结触发</strong>：在 Draw 阶段牌库无牌时触发（原 End 阶段检查移除）。
+(5) <strong>加速终结触发</strong>：在 Draw 阶段牌库无牌时触发（原 End 阶段检查移除）。<br>
+<strong>v2.9 关键变化：</strong><br>
+(1) <strong>Draw / Play 合并为 PlayerTurn</strong>：抽牌、行动、回合结束作为 PlayerTurn 内部的三个子步骤（与实现层对齐，见 Docs/architecture/turn/）。<br>
+(2) <strong>独立 End 阶段移除</strong>：其职责分配到回合边界——手牌上限与牌库耗尽检查移至抽牌子步骤（加速终结 §5.7 触发时机不变）。子弹清零规则自 v2.10 起废止：子弹是一张普通卡牌，跨回合积攒（§2.4.1）。
 </div>
 
 <h3 id="s5.2">5.2 攻击判定流程 <span class="badge" style="background:var(--scout);color:#000;">v2.6 修订</span></h3>
+
 <p>采用<strong>概率驱动 + 2 态信息模型</strong>（与 §3.2 一致）。攻击判定基于节点的概率值（贝叶斯后验），而非固定命中率表：</p>
 
 <table>
@@ -904,7 +940,7 @@
   36+ 节点（≈8%）：侦察变体力活，轰炸流赌博感过强
 </div>
 
-<h3 id="s5.3">5.3 轰炸流引擎：盲打连锁奖励 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.6 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8 确认</span></h3>
+<h3 id="s5.3">5.3 轰炸流引擎：盲打连锁奖励 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.6 修订</span> <span class="badge" style="background:#4ecdc4;color:#000;">v2.8 确认</span> <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></h3>
 <div class="callout info">
 <strong>v2.1：原"肾上腺素机制"（Unknown 命中→下张牌费用-1）已废弃。</strong>费用减免在代价系统中无对应概念。Bombard 流派的核心引擎方向为"盲打命中后的连锁奖励"——额外的独立收益，而非代价折扣。<br>
 <strong>v2.8 确认：</strong>连锁奖励形式、数值与约束规则已确定，不再标记为"待确认"。
@@ -913,7 +949,7 @@
   <li><strong>连锁奖励（v2.8 确认）</strong>：对 <strong>UnDetected</strong> 节点的攻击命中核心 → 获得 <strong>1 发额外子弹</strong></li>
   <li><strong>额外子弹规则</strong>：
     <ul>
-      <li>仅限<strong>当回合</strong>使用，不可跨回合积攒（遵循子弹不累积的通用规则）</li>
+      <li>额外子弹同样是一张普通卡牌，加入手牌，可跨回合积攒（§2.4.1 子弹规则 <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span>）</li>
       <li>额外子弹<strong>不可再触发连锁</strong>（防止理论上的无限循环）</li>
       <li><strong>不设每回合硬上限</strong>——12% 盲打命中率本身具有强自限性：连续命中 3 次的概率仅 1.44%，"无限滚雪球"的数学条件不成立</li>
     </ul>
@@ -988,10 +1024,10 @@
 
 <p><strong>关键设计</strong>：胜利奖励为<strong>固定内容</strong>——无论核心损失多少，金币和卡牌奖励相同。核心损失仅影响 HP 扣除。非线性递增惩罚（丢第二个核心比丢第一个更严重）增加战斗后半段的风险张力。奖励可选拿的设计给了玩家控制牌组规模的自由。"无伤通关"以<strong>成就系统</strong>承载，不纳入基础结算。</p>
 
-<h3 id="s5.7">5.7 牌库耗尽与加速终结 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span></h3>
-<p>牌库耗尽后，战斗进入"纯子弹终局"——玩家仅剩每回合 1 发子弹。为防止终局变成漫长的运气游戏，引入<strong>加速终结机制</strong>：</p>
+<h3 id="s5.7">5.7 牌库耗尽与加速终结 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> <span class="badge" style="background:var(--scout);color:#000;">v2.2 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.8 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.9 修订</span> <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></h3>
+<p>牌库耗尽后，战斗进入"纯子弹终局"——玩家无牌可抽，仅剩子弹（每回合仍获得 1 发，可跨回合积攒） <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span>。为防止终局变成漫长的运气游戏，引入<strong>加速终结机制</strong>：</p>
 <ul>
-  <li><strong>触发条件</strong>：在 <strong>Draw 阶段</strong>（或卡牌效果抽牌时），牌库中<strong>无卡牌可抽</strong>（抽牌堆 + 弃牌堆均为空）</li>
+  <li><strong>触发条件</strong>：在 <strong>PlayerTurn 的抽牌子步骤</strong>（或卡牌效果抽牌时），牌库中<strong>无卡牌可抽</strong>（牌库为空——弃牌堆永不回洗进牌库，§2.4.3） <span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span></li>
   <li><strong>效果</strong>：每次抽牌尝试失败时，随机摧毁 <strong>N</strong> 个<strong>未被占用的节点</strong>（不包含有核心的节点）。N = 本场战斗中累计的抽牌失败次数（第 1 次失败摧毁 1 个、第 2 次摧毁 2 个、第 3 次摧毁 3 个……）</li>
   <li><strong>摧毁规则</strong>：仅摧毁空节点（无核心）。若无可摧毁的空节点（所有剩余节点均被核心占据），则加速终结不再触发——此时战场已缩小至核心数=节点数，命中率 100%</li>
   <li><strong>设计意图</strong>：战场缩小 = 概率密度增大 = 盲打命中率自然提升。递增的 N 制造逐步加剧的紧迫感——前几次失败还能忍受，越往后崩塌越快。终局从"25 格大海捞针"演变为"最后几张桌子上翻牌"——紧张感递增而非运气感蔓延</li>
@@ -1051,6 +1087,9 @@
 </table>
 <div class="callout info">
 <strong>v2.6：能量系统已废弃（v2.1）。</strong>战斗内资源以代价系统（消耗/HP/敌方增益）+ 子弹 + 余烬进度环替代。出牌约束来自"你愿意支付多少代价"，而非能量上限。
+</div>
+<div class="callout info">
+<strong><span class="badge" style="background:var(--scout);color:#000;">v2.10 修订</span>（2026-08-19）：</strong>牌库<strong>集合</strong>为 Run 级持久（跨战斗保留，卡牌获取/删除/升级影响牌库本身），"每场战斗重置"指<strong>战斗初始化时全场回洗</strong>——各区域的牌收回牌库、洗牌、抽 5 张（§2.4.5）；战斗内弃牌堆永不回洗进牌库（§2.4.3）。余烬进度与子弹（瞬态卡牌）每场战斗重置。
 </div>
 
 <p><strong>核心经济循环</strong>：战斗 → 金币/卡牌掉落 → 商店消费 → 卡组成长 → 更强战斗力 → 更少核损 → HP 留存 → HP 可交易 → 更多卡牌/遗物</p>
@@ -1193,9 +1232,9 @@
 <hr style="margin: 48px 0; border-color: var(--border);">
 
 <p style="text-align: center; color: var(--text2); font-size: 13px;">
-  Cognitive Shot GDD v2.8 · 2026-07-10 更新<br>
-  基于 v2.0-v2.7 累积修订 · 第九/十章（技术架构与开发路线图）已拆分至独立文档管理<br>
-  v2.1 代价系统 · v2.2 余烬/花色 · v2.3 前两章修订 · v2.4 第三章术语统一 · v2.5 第三章深度重写 · v2.6 全文一致性修订 · v2.7 第四部分重设计 · v2.8 第五章修订
+  Cognitive Shot GDD v2.10 · 2026-08-19 更新<br>
+  基于 v2.0-v2.9 累积修订 · 第九/十章（技术架构与开发路线图）已拆分至独立文档管理<br>
+  v2.1 代价系统 · v2.2 余烬/花色 · v2.3 前两章修订 · v2.4 第三章术语统一 · v2.5 第三章深度重写 · v2.6 全文一致性修订 · v2.7 第四部分重设计 · v2.8 第五章修订 · v2.9 回合系统对齐 · v2.10 卡牌区域与子弹规则
 </p>
 
 </main>
