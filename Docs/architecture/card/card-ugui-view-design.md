@@ -1,0 +1,311 @@
+---
+title: "卡牌视图 UGUI 重构设计规格"
+status: reviewing
+last_updated: 2026-08-19
+last_published: null
+related: [card-view-architecture.md, card-play-targeting-design.md, ../../gdd/systems/04-card-system.md, ../../gdd/core/02-core-rules.md]
+---
+
+# 卡牌视图 UGUI 重构设计规格
+
+**项目：** Cognitive Shot
+**版本：** v3.0（UGUI 重构）
+**状态：** Reviewing
+**最后更新：** 2026-08-18
+
+---
+
+## 1. 概述
+
+### 1.1 背景与目标
+
+卡牌渲染载体从 **SpriteRenderer + BoxCollider（世界空间）** 迁移为 **UGUI 驱动**（`Image` / `TextMeshProUGUI` + `GraphicRaycaster`）。卡牌布局依据 GDD §2.4.7 费用 UI 规范与 `Docs/ui-mockups/card-ui-demo.html` 视觉规范，具体层级以 CardUIScene 中 Card 对象为准。
+
+本次重构范围（已确认）：
+
+1. **卡牌数据** — CardDataSo / CardModel 对齐 GDD（花色、类型、稀有度、代价表达式）
+2. **卡牌元素引用** — 新 UGUI 版 CardView 持有全部卡面元素引用
+3. **卡牌交互显示控制** — CardViewController 的 UGUI 适配（射线、排序、跟手、置灰）
+4. **卡面特效** — 混合方案：自定义 UGUI Shader（呼吸光晕/描边/流光）+ DOTween（transform 与材质参数动画）
+5. **HandView 最小适配** — 保留 Spline 布局结构，仅适配新接口；坐标转换遗留问题标注为已知问题
+
+不在本次范围：出牌流程（CardPlayer 骨架）、目标选择视觉（BezierArrows 已删除，ChoosingState 仅保留放大微浮）、手牌布局专项（分辨率适配）。
+
+### 1.2 组件架构
+
+```
+CardDataSo (ScriptableObject)          ← 静态卡牌模板（对齐 GDD）
+  └─ ToModel() ──┐
+                 ▼
+CardModel (纯C#)                       ← 运行时本体（暴露 Type/Suits/Rarity/Cost）
+                 │
+                 │ CardViewPool.Get(model) → Initialize(model)
+                 ▼
+CardViewController (MB, Card 根)       ← 输入标志位 + FSM owner + 状态视觉调用
+  ├─ 标志位: IsPointerOver / IsDragging / IsSelected / IsDisabled
+  └─ CardViewFSM (纯C#，零改动)       ← Idle/Hover/Drag/Choosing/Disabled
+        │ State.OnEnter → Controller.SetXxx()
+        ▼
+CardView (MB, Card 根, UGUI 版)       ← 显示原语：元素引用 + 数据绑定 + 动画 + 特效
+```
+
+- `CardView` 沿用原类名与职责边界（显示原语：动画执行 + 颜色/置灰控制 + 全局操作锁），仅渲染载体从 SpriteRenderer 换成 UGUI 元素。
+- `CardViewController` 沿用原职责（输入事实记录者 + FSM owner + 状态视觉调用者），仅适配 UGUI 坐标/排序/射线机制。
+- `CardViewFSM` + 5 个 State、`CardViewPool` **零逻辑改动**。
+
+### 1.3 方案选型记录
+
+| 候选 | 结论 |
+|---|---|
+| A. 单组件全包（一个 UGUI CardView 含输入+FSM+视觉） | 否决：职责过多，违背 MVC 拆分方向 |
+| **B. 双组件拆分（CardView 视觉层 + CardViewController 控制层）** | **采用** |
+| C. 三组件再拆 CardInteraction | 否决：输入仅 FSM 一个消费者，无实际收益（YAGNI） |
+| 特效：纯叠加 Sprite / 纯 Shader | 否决：采用混合（Shader 做光晕描边流光，DOTween 做 transform 与参数动画） |
+
+---
+
+## 2. 数据层设计
+
+### 2.1 新增枚举（`Assets/Scripts/Data/Card/`）
+
+| 枚举 | 值 | 说明 |
+|---|---|---|
+| `CardType` | `Attack` / `Skill` / `Power` | 机制类型：攻击 / 技能 / 能力（GDD §4.1） |
+| `CardSuit` | `Silver` / `Blue` / `Red` / `Green`，`[Flags]` | 花色（GDD §2.4.7）；银=万能（Rare 专属+子弹），一张牌可多花色 |
+| `CardRarity` | `Common` / `Uncommon` / `Rare` | 稀有度（GDD §4.5）：边框 铜 / 银 / 金 |
+
+注意：**无学派（Scout/Bombard/Obscure）标签字段**——学派倾向由花色表达，不存每张卡上。
+
+### 2.2 CardCostSpec（`[Serializable]` 纯 C#）
+
+代价表达式，嵌入 CardDataSo：
+
+```
+字段:
+  DiscardCount (int)                 弃牌数量 → 决定宝石槽数
+  RequiredSuits (List<CardSuit>)     颜色要求（如地雷=[Red]；急袭=[Red] 表示 1 红 + 1 任意）
+  HpCost (int)                       可选 HP 代价，0 = 无
+
+派生:
+  AnyCount => DiscardCount - RequiredSuits.Count   无色（任意）槽数
+```
+
+- GDD 约束：宝石槽最多 3 个；HP 代价牌从 Run 奖励引入（初始牌组无），UI 槽位预留，结算层负责 HP=余烬×2 翻倍规则。
+- 不含余烬预算（EmberBudget）——仅设计期度量，不入运行时数据。
+
+### 2.3 CardDataSo 字段变更
+
+| 操作 | 字段 | 说明 |
+|---|---|---|
+| 新增 | `CardType Type` | 类型徽章文字来源 |
+| 新增 | `CardSuit Suits` | 自身花色（ValuePanel 宝石） |
+| 新增 | `CardRarity Rarity` | 边框着色/材质参数 |
+| 新增 | `CardCostSpec Cost` | 代价表达式（CostPanel 宝石） |
+| 保留 | CardId / CardName / CardDescription / CardIcon / CardBack / BaseCost / TargetType / SelectionMode / TargetCount | 不变 |
+| 删除 | `BaseDamage` | GDD 无攻击力概念，伤害由效果层决定 |
+| 删除 | `CardCover` | 与 CardIcon 职责重叠 |
+
+### 2.4 CardModel 扩展
+
+- 新增属性：`Type` / `Suits` / `Rarity` / `Cost`（delegate 到 CardDataSo）。
+- 新增派生 `CostGemOrder`：`List<CardSuit?>`，显示顺序 = 有色要求在前（按 RequiredSuits 顺序），其余填 `null`（任意/无色）。视觉层直接消费，不做顺序推导。
+
+### 2.5 数据 → UI 映射
+
+| 卡面区域 | 场景对象 | 数据来源 |
+|---|---|---|
+| 边框 | CardBack (Image) | `Rarity` → 材质参数/预设 Sprite |
+| 卡图 | CardImageMask / CardImage | `CardIcon` sprite |
+| 卡名 | CardName (TMP) | `CardName` |
+| 类型徽章 | TagPanel / TagText (TMP) | `Type` → 攻击/技能/能力 |
+| 代价宝石 | CostPanel / Mana_0..2 (Image) | `Cost.CostGemOrder`：槽位数=DiscardCount，颜色=要求色，无色槽=灰白宝石，多余槽 `SetActive(false)` |
+| 描述 | DiscriptionPanel / DiscriptionText (TMP) | `CardDescription` |
+| 花色宝石 | ValuePanel / Value_0..2 (Image) | `Suits`，最多 3 个，多余槽隐藏 |
+
+---
+
+## 3. CardView（UGUI 版）视觉层
+
+重写 `Assets/Scripts/Gameplay/Card/CardView.cs`。职责与旧版一致：显示原语 + 颜色/置灰控制 + 全局操作锁（`IsOperating` 静态锁保留）。不处理输入，不读 FSM 状态。
+
+### 3.1 元素引用（场景对象名不变）
+
+| 字段 | 场景对象 | 类型 |
+|---|---|---|
+| `_frame` | CardBack | `Image` |
+| `_artMask` | CardImageMask | `Mask` |
+| `_artImage` | CardImage | `Image` |
+| `_nameText` | CardName | `TMP_Text` |
+| `_costPanel` | CostPanel | `RectTransform` |
+| `_costGems` | Mana_0 / Mana_1 / Mana_2 | `List<Image>` |
+| `_descText` | DiscriptionText | `TMP_Text` |
+| `_tagText` | TagText | `TMP_Text` |
+| `_suitGems` | Value_0 / Value_1 / Value_2 | `List<Image>` |
+| `_canvasGroup` | Card（根，需添加组件） | `CanvasGroup` |
+
+> 场景对象名一律不改（CardBack / Mana_* / Value_* / Discription* 保持原样），字段名按代码语义命名。
+
+### 3.2 方法
+
+```
+数据绑定:
+  ApplyCardData(CardDataSo data)      一次性填充：卡名/描述/类型文字、卡图 sprite、
+                                      代价宝石（按 CostGemOrder 设色、隐藏多余槽）、
+                                      花色宝石（按 Suits 设色、隐藏多余槽）、
+                                      稀有度边框（材质参数或预设 Sprite）
+
+动画原语:
+  MoveTo(Vector2 anchoredPos, float dur, Ease)    DOTween anchoredPosition
+  ScaleTo(Vector3 scale, float dur, Ease)         DOTween localScale
+  RotateTo(float zAngle, float dur, Ease)         DOTween 绕 Z 轴 localRotation
+  KillAll()                                       中断全部 tween + 材质参数 tween
+
+视觉调控:
+  SetGray(bool)                         CanvasGroup alpha 置灰
+  SetOperating(bool)                    全局操作锁（静态 IsOperating 保留）
+
+特效:
+  PlayRarityGlow(bool on)               Rare 金色呼吸：DOFloat 驱动 _GlowIntensity 0↔1 循环
+  SetPlayableHighlight(bool on)         可打出高亮：描边参数切换（Shader）
+  PlayUseAnimation(Action onComplete)   出牌动画：放大 + DOFade 淡出，回调发布 CardUseAnimationFinished
+```
+
+### 3.3 特效实现（混合方案）
+
+**自定义 UGUI Shader**（建议命名 `UI/CardFX`，URP 17 兼容，基于 UI/Default 扩展）：
+
+| 参数 | 用途 |
+|---|---|
+| `_MainTex` | 卡面纹理（UI 标准） |
+| `_GlowColor` / `_GlowIntensity` | 呼吸光晕（mockup rareGlow 效果），DOTween `DOFloat` 循环驱动 |
+| `_OutlineColor` / `_OutlineWidth` | 可打出高亮描边 |
+| `_ScanlineColor` / `_ScanlinePos` | Rare 流光，`_ScanlinePos` 由 `_Time` 或 DOTween 驱动 |
+
+- **材质管理**：CardView Awake 时 clone 材质实例，`OnDestroy` 释放；`ApplyCardData` 按稀有度设置参数。
+- **DOTween 部分**：transform 动画、`DOFloat` 材质参数呼吸、`DOFade` 出牌消失全部走 DOTween。
+- **置灰**：CanvasGroup alpha，不占 Shader 通道。
+- Shader 资产与材质的创建步骤见 §8 场景布置方法（用户 Editor 操作）。
+
+### 3.4 职责边界
+
+- ✅ 持有元素引用、执行数据绑定、播放动画/特效、管理操作锁
+- ❌ 不处理输入、不读 FSM 状态、不做游戏逻辑（与旧版一致）
+
+---
+
+## 4. CardViewController 交互控制层
+
+改造 `Assets/Scripts/Gameplay/Card/CardViewController.cs`。职责不变：输入事实记录者（IPointer* 写组①标志位）+ FSM owner + 状态视觉调用者。
+
+### 4.1 UGUI 适配对照
+
+| 项 | 旧（SpriteRenderer） | 新（UGUI） |
+|---|---|---|
+| 射线载体 | `BoxCollider` | 无（`GraphicRaycaster` 走 `raycastTarget`） |
+| 排序 | `SortingGroup.sortingOrder` | 卡牌根节点嵌套 Canvas（`overrideSorting`）+ `sortingOrder` 数值：基础 = 手牌索引，置顶 = 索引 + 1000（Hover/Drag/Choosing 进入时 `ElevateSorting`，Idle/Disabled 恢复时 `RestoreSorting`）。不再使用 sibling 操作（快速划过无挤占） |
+| 跟手 | `Camera.ScreenToWorldPoint` | `RectTransformUtility.ScreenPointToLocalPointInRectangle`（Overlay Canvas 下直接屏幕坐标） |
+| 移动/旋转 | transform position / eulerAngles | anchoredPosition / 绕 Z 轴 localRotation |
+| 置灰 | `_sr.color = gray` | CanvasGroup（仅 alpha 置灰；`blocksRaycasts` **必须保持 true**——防穿透由 raycastTarget 承担，见 §4.3） |
+
+### 4.2 状态视觉方法（语义不变）
+
+| 方法 | 行为 |
+|---|---|
+| `SetIdle` | KillAll → 缩放回 1 + 移回原始 anchoredPosition + 旋转回原始角度 + 排序回基础值 |
+| `SetHover` | KillAll → 放大 1.25 + 上移（UI 平面）+ 置顶 + 操作锁；根 Image 以负 `raycastPadding` 向下扩展命中区域（Awake 按卡面尺寸/上移量/放大倍数计算），使 Hover 后的命中区仍覆盖原卡面，防 Exit/Hover 振荡 |
+| `ClearHover` | 释放操作锁 |
+| `SetDrag` | KillAll → 放大 1.1 + 旋转归零 + 置顶 + 操作锁 |
+| `ClearDrag` | KillAll + 释放操作锁 |
+| `SetChoosing` | KillAll → 放大 1.3 + 置顶 + 操作锁（BezierArrows 已删除，箭头视觉留给目标选择专项） |
+| `ClearChoosing` | 释放操作锁 |
+| `SetDisabled` | KillAll → 同 Idle + CanvasGroup 置灰 |
+| `ClearDisabled` | 取消置灰 |
+| `FollowMouse` | RectTransformUtility 跟手：鼠标换算到父节点局部空间并减去锚点参考点偏移（与 CardRoot 位置/锚点解耦） |
+
+### 4.3 防穿透机制（保留现有实现）
+
+现有实现为 `CardView.IsOperating` 静态全局锁 + `CardViewController.Update()` 中关闭非操作卡的射线载体：
+
+```csharp
+_col.enabled = _view.IsThisOperating || !CardView.IsOperating;
+```
+
+UGUI 化后载体从 `BoxCollider` 换为 `raycastTarget`，逻辑不变：操作一张卡时其余卡的 Image 不接收射线。
+
+### 4.4 池化接口（不变）
+
+`Initialize(model)` / `Reset()` 签名与流程不变；`CardViewPool` 代码零改动，prefab 由用户在 Editor 替换为新 UGUI 版。
+
+---
+
+## 5. CardViewFSM 与 States（零改动）
+
+`CardViewFSM.cs` + 5 个 State 文件**不做任何修改**——仍只依赖 `CardViewController` 的标志位（`IsPointerOver` / `IsDragging` / `IsSelected` / `IsDisabled` / `SelectionMode`）与 `SetXxx()` 方法签名。
+
+---
+
+## 6. HandView 最小适配与测试器
+
+### 6.1 HandView
+
+保留 Spline 布局结构，`AddCard` / `RemoveCard` 接口不变：
+
+- `SetOrderInLayer(i)` 调用点不变（CardViewController 保留该方法签名，内部改为 `SetSiblingIndex`）。
+- `MoveToHandPosition` 语义改为 **anchoredPosition + 绕 Z 轴旋转**；HandView 新增 `[SerializeField] Canvas _canvas`，坐标变换（设计空间 → Canvas 空间）：`spline.EvaluatePosition` → **设计原点映射到画布中心 + handAnchor，设计单位 × (画布高 / designUnitsPerScreenHeight) → Canvas 单位** → 传给卡牌。样条容器在场景中的位置不参与映射；变换与分辨率解耦（CanvasScaler 下参考单位不变）。
+- **已解决**：世界空间 Spline 与 UI 坐标矛盾（Overlay 下世界坐标≈屏幕像素，样条设计单位直接透传导致卡牌落点错位）；现由上述显式坐标变换处理，剩余手牌排布细节（间距、弧高等）由序列化字段 `designUnitsPerScreenHeight` / `handAnchor` 调优。
+
+### 6.2 CardViewTester
+
+- 新增可选 `[SerializeField] CardDataSo _defaultCardData`，DrawCard 时若配置则对抽出的卡调 `ApplyCardData`，便于调试不同卡面。
+
+---
+
+## 7. 数据流
+
+```
+1. 抽牌: CardViewTester.DrawCard → Instantiate(prefab) → CardViewPool/HandView.AddCard
+2. 绑定: Initialize(model) → CardView.ApplyCardData(model.Data)
+3. 交互: IPointer* 事件 → 组①标志位 → CardViewFSM 谓词 → State.OnEnter → Controller.SetXxx()
+        → CardView 动画原语 / 特效 / 操作锁
+4. 出牌(预留): TargetSelector.OnConfirmed → Controller.NotifyUsed → PlayUseAnimation
+        → onComplete 发布 CardUseAnimationFinished（CardPlayer 骨架后续接入）
+```
+
+**错误处理**：CardView Awake 时校验关键引用（`_frame` / `_artImage` / `_nameText` / `_canvasGroup`），缺失则 `Debug.LogError` 明确指出缺失字段名；`ApplyCardData(null)` 直接跳过。
+
+---
+
+## 8. 场景布置方法（Editor 操作清单）
+
+由用户在 Unity Editor 手动完成（不改 .unity / .prefab 文件）：
+
+1. **挂组件**：CardUIScene 中 Card 根 GameObject 添加 `CardView`（新 UGUI 版）与 `CardViewController` 两个组件；Card 根添加 `CanvasGroup` 组件（**Blocks Raycasts 必须勾选**，否则整棵卡牌子树不参与射线，指针事件不触发）；Card 根添加 **Canvas** 组件（渲染排序载体，配置：**Override Sorting 勾选**、Sorting Order 任意——运行时由代码按手牌索引管理）；Card 根**必须同时添加 GraphicRaycaster**（默认配置即可）。原因：UGUI 的 Graphic 注册到最近的 active Canvas（`Graphic.CacheCanvas` 用 `GetComponentsInParent<Canvas>` 选第一个），而 `GraphicRaycaster.Raycast` 只查询自己 Canvas 的注册表（`GraphicRegistry.GetRaycastableGraphicsForCanvas(canvas)`）——嵌套 Canvas 没有自己的 GraphicRaycaster 时，整棵卡牌子树收不到任何指针事件。**不要**添加 CanvasScaler（对非根 Canvas 无效，源码对 `!isRootCanvas` 直接 return）。
+2. **绑定 CardView 字段**：按 §3.1 引用表绑定（CardBack、CardImageMask、CardImage、CardName、CostPanel、Mana_0/1/2、DiscriptionText、TagText、Value_0/1/2、CanvasGroup）。
+3. **绑定 CardViewController 字段**：`_view` → 同物体上的 CardView（若代码自动 GetComponent 则无需绑定）。
+4. **创建 Shader**：`Assets/` 下新建 Shader 文件 `UI-CardFX.shader`（代码提供），创建材质 `CardFX_Rare.mat`（金色呼吸参数）；旧资产 `CardView.prefab` 的处置由用户决定（不在本次代码改动范围）。
+5. **创建 CardDataSo 资产**：`Assets/Data/Card/`（建议路径）下为初始牌组 8 种卡各建一个资产（Create Asset Menu 由代码提供），填 §2.5 映射所需字段。
+6. **HandView**：绑定新增 `_canvas` 字段 → Canvas 对象。
+7. **DrawButton**：onClick 绑定 `CardViewTester.DrawCard`（如未绑定）。
+8. **可选**：将 Card 导出为 prefab 供 CardViewPool 使用。
+
+---
+
+## 9. 验收标准
+
+- [ ] CardUIScene 运行：点击 DrawButton 抽卡，卡牌以 UGUI 渲染出现在手牌
+- [ ] 卡面元素齐全：卡名 / 描述 / 类型文字 / 代价宝石（数量+颜色）/ 花色宝石 / 卡图
+- [ ] 5 状态行为与旧版一致：Hover 放大上移、点击选择、拖拽跟手、右键取消、Disabled 置灰
+- [ ] 防穿透双层机制生效（操作一张卡时其他卡不可交互）
+- [ ] Rare 卡显示金色呼吸边框特效
+- [ ] `CardViewFSM` + 5 States + `CardViewPool` 文件零改动；无编译错误
+- [ ] 手牌经 HandView 最小适配后排列正常（坐标转换正确）
+
+---
+
+## 10. 变更日志
+
+| 日期 | 变更 |
+|------|------|
+| 2026-08-18 | 初稿：UGUI 重构设计规格（数据层对齐 GDD、CardView 视觉层、CardViewController 适配、HandView 最小适配） |
+| 2026-08-18 | 修正 §8：嵌套 Canvas 必须挂 GraphicRaycaster（Graphic 注册到最近 Canvas，根 raycaster 不穿透，无 raycaster 则整棵子树收不到指针事件） |
+| 2026-08-19 | §4.2 FollowMouse：改为父节点空间换算（画布空间坐标直接赋 anchoredPosition 在 CardRoot 移动/改锚点后产生恒定跟手偏移） |

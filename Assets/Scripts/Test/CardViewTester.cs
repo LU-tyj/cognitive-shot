@@ -1,3 +1,4 @@
+using Data.Card;
 using Gameplay.Card;
 using UI;
 using UnityEngine;
@@ -5,7 +6,7 @@ using UnityEngine;
 namespace Test
 {
     /// <summary>
-    /// CardView 测试器。挂到场景 GameObject 上，配置 CardView Prefab 和 HandView 引用。
+    /// CardView 测试器。挂到场景 GameObject 上，配置 Card Prefab 和 HandView 引用。
     /// DrawCard() 绑定到 Button onClick 上。
     /// </summary>
     public class CardViewTester : MonoBehaviour
@@ -13,6 +14,7 @@ namespace Test
         [SerializeField] private GameObject _cardPrefab;
         [SerializeField] private HandView _handView;
         [SerializeField] private Transform   _cardRoot;    // 实例化父节点，为空则挂在 root
+        [SerializeField] private CardDataSo _defaultCardData;  // 可选：抽出卡牌应用的面数据
 
         public void DrawCard()
         {
@@ -36,6 +38,12 @@ namespace Test
                 Debug.LogError("[CardViewTester] Prefab 上未找到 CardView 组件");
                 Destroy(go);
                 return;
+            }
+
+            if (_defaultCardData != null)
+            {
+                var view = go.GetComponent<CardView>();
+                view?.ApplyCardData(_defaultCardData);
             }
 
             _handView.AddCard(cardViewController);

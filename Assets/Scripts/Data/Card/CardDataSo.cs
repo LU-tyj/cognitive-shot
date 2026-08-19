@@ -1,19 +1,47 @@
 using Gameplay.Card;
 using Gameplay.Target;
 using UnityEngine;
+using System;
 
 namespace Data.Card
 {
+    public enum CardRarity
+    {
+        Common,
+        Uncommon,
+        Rare,
+        None,
+    }
+    
+    [Flags]
+    public enum CardSuit
+    {
+        Silver = 1,
+        Blue = 2,
+        Red = 4,
+        Green = 8,
+    }
+    
+    public enum CardType
+    {
+        Attack,
+        Skill,
+        Power,
+    }
+    
+    [CreateAssetMenu(menuName = "Data/Card/CardData", fileName = "CardData")]
     public class CardDataSo : ScriptableObject
     {
-        [SerializeField] private string _cardId;          // 模板 ID（ScriptableObject 资产级）
+        [SerializeField] private string _cardId; // 模板 ID（ScriptableObject 资产级）
         [SerializeField] private string _cardName;
         [SerializeField] private string _cardDescription;
         [SerializeField] private Sprite _cardIcon;
-        [SerializeField] private Sprite _cardCover;
         [SerializeField] private Sprite _cardBack;
         [SerializeField] private int _baseCost;
-        [SerializeField] private int _baseDamage;
+        [SerializeField] private CardType _type = CardType.Attack;
+        [SerializeField] private CardSuit _suits;
+        [SerializeField] private CardRarity _rarity = CardRarity.None;
+        [SerializeField] private CardCostSpec _cost = new();
         [SerializeField] private TargetType _targetType = TargetType.None;
         [SerializeField] private SelectionMode _selectionMode = SelectionMode.None;
         [SerializeField] private int _targetCount = 1;
@@ -22,9 +50,12 @@ namespace Data.Card
         public string CardName => _cardName;
         public string CardDescription => _cardDescription;
         public Sprite CardIcon => _cardIcon;
-        public Sprite CardCover => _cardCover;
         public Sprite CardBack => _cardBack;
         public int BaseCost => _baseCost;
+        public CardType Type => _type;
+        public CardSuit Suits => _suits;
+        public CardRarity Rarity => _rarity;
+        public CardCostSpec Cost => _cost;
         public TargetType TargetType => _targetType;
         public SelectionMode SelectionMode => _selectionMode;
         public int TargetCount => _targetCount;

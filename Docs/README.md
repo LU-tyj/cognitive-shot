@@ -121,6 +121,7 @@ Docs/
 - `infrastructure/object-pool-system.md` — ObjectPool 泛型对象池架构
 - `card/card-view-architecture.md` — CardView MVC+FSM 架构设计
 - `card/card-play-targeting-design.md` — 卡牌打出与目标选择详细设计
+- `card/card-ugui-view-design.md` — 卡牌视图 UGUI 重构设计规格（v3.0，替代 card-view-architecture.md 的渲染层描述）
 - `battlefield/battlefield-architecture.md` — BattleField 架构：NodeModel/NodeView/BattleFieldModel/BattleFieldView 四类两层设计
 
 > **关于 `csharp-naming-conventions.md` 与 `Assets/Scripts/README.md` 的关系**：

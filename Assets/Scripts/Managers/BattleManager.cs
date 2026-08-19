@@ -120,16 +120,4 @@ namespace Managers
         #endregion
 
     }
-
-    // 临时脚手架：确保 Play 模式自动创建 BattleManager。
-    // 正式 BattleScene 预放置 BattleManager 后删除本类。
-    public static class BattleManagerBootstrap
-    {
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void EnsureBattleManagerExists()
-        {
-            if (Object.FindFirstObjectByType<BattleManager>() == null)
-                new GameObject("BattleManager").AddComponent<BattleManager>();
-        }
-    }
 }
