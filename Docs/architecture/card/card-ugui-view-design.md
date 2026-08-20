@@ -74,7 +74,7 @@ CardView (MB, Card 根, UGUI 版)       ← 显示原语：元素引用 + 数据
 | `CardSuit` | `Silver` / `Blue` / `Red` / `Green`，`[Flags]` | 花色（GDD §2.4.7）；银=万能（Rare 专属+子弹），一张牌可多花色 |
 | `CardRarity` | `Common` / `Uncommon` / `Rare` | 稀有度（GDD §4.5）：边框 铜 / 银 / 金 |
 
-注意：**无学派（Scout/Bombard/Obscure）标签字段**——学派倾向由花色表达，不存每张卡上。
+注意：**无学派字段**——学派（Scout/Bombard/Obscure）为已移除的设计构思（GDD v2.11，§4.2），颜色倾向由花色（CardSuit）表达，不存每张卡上。
 
 ### 2.2 CardCostSpec（`[Serializable]` 纯 C#）
 

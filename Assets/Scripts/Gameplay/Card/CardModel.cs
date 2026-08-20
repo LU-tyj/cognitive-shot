@@ -25,6 +25,9 @@ namespace Gameplay.Card
 
         public List<CardSuit?> CostGemOrder => _data.Cost.GetGemOrder();
 
+        // CardManager 是唯一写入者；区域集合是唯一事实源，CurrentZone 只是查询便利
+        public CardZone CurrentZone { get; internal set; }
+
         public int OwnerPlayerId { get; set; }
 
         public CardModel(CardDataSo data)

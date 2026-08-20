@@ -1,52 +1,58 @@
-using Data.Card;
-using Gameplay.Card;
-using UI;
+using Managers;
 using UnityEngine;
 
 namespace Test
 {
     /// <summary>
-    /// CardView 测试器。挂到场景 GameObject 上，配置 Card Prefab 和 HandView 引用。
-    /// DrawCard() 绑定到 Button onClick 上。
+    /// CardManager debug 入口。按钮 onClick 绑定各方法，卡牌视图由 HandView 事件化 diff 自动创建。
     /// </summary>
     public class CardViewTester : MonoBehaviour
     {
-        [SerializeField] private GameObject _cardPrefab;
-        [SerializeField] private HandView _handView;
-        [SerializeField] private Transform   _cardRoot;    // 实例化父节点，为空则挂在 root
-        [SerializeField] private CardDataSo _defaultCardData;  // 可选：抽出卡牌应用的面数据
-
         public void DrawCard()
         {
-            if (_cardPrefab == null)
-            {
-                Debug.LogError("[CardViewTester] Card Prefab 未配置");
-                return;
-            }
-            if (_handView == null)
-            {
-                Debug.LogError("[CardViewTester] HandView 未配置");
-                return;
-            }
+            CardManager.Instance?.DrawCard();
+        }
 
-            Transform parent = _cardRoot != null ? _cardRoot : transform;
-            GameObject go = Instantiate(_cardPrefab, parent);
+        public void GainBullet()
+        {
+            CardManager.Instance?.GainBullet();
+        }
 
-            CardViewController cardViewController = go.GetComponent<CardViewController>();
-            if (cardViewController == null)
+        public void ConsumeFirstCard()
+        {
+            var manager = CardManager.Instance;
+            if (manager == null || manager.HandCount == 0)
             {
-                Debug.LogError("[CardViewTester] Prefab 上未找到 CardView 组件");
-                Destroy(go);
+                Debug.LogWarning("[CardViewTester] 手牌为空，无法消耗");
                 return;
             }
 
-            if (_defaultCardData != null)
+            manager.ConsumeCards(new[] { manager.HandModels[0].CardId });
+        }
+
+        public void PlayFirstCard()
+        {
+            var manager = CardManager.Instance;
+            if (manager == null || manager.HandCount == 0)
             {
-                cardViewController.Initialize(_defaultCardData.ToModel());
+                Debug.LogWarning("[CardViewTester] 手牌为空，无法打出");
+                return;
             }
 
-            _handView.AddCard(cardViewController);
-            Debug.Log($"[CardViewTester] 抽了一张卡，当前手牌数: {_handView.CardCount}");
+            manager.PlayCard(manager.HandModels[0].CardId);
+        }
+
+        public void RetrieveFirstDiscardCard()
+        {
+            var battleManager = BattleManager.Instance;
+            var manager = CardManager.Instance;
+            if (battleManager == null || manager == null || manager.DiscardCount == 0)
+            {
+                Debug.LogWarning("[CardViewTester] 弃牌堆为空或 BattleManager 不存在，无法取回");
+                return;
+            }
+
+            battleManager.TryRetrieveCard(manager.DiscardModels[0].CardId);
         }
     }
 }

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84499977c041482fb682a68fbc7f1398, type: 3}
+  m_Name: TestCard
+  m_EditorClassIdentifier: Assembly-CSharp::Data.Card.CardDataSo
+  _cardId: c1
+  _cardName: Test
+  _cardDescription: This is discription.
+  _cardIcon: {fileID: 21300000, guid: 6777982b4d7adf04887cd8a88fce5729, type: 3}
+  _cardBack: {fileID: -306235182, guid: 54526c3284d494fbaa833ac0db32031e, type: 3}
+  _baseCost: 0
+  _type: 0
+  _suits: 4
+  _rarity: 0
+  _cost:
+    _discardCount: 1
+    _requiredSuits: 04000000
+    _hpCost: 0
+  _targetType: 3
+  _selectionMode: 2
+  _targetCount: 1

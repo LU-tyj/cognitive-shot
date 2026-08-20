@@ -31,9 +31,9 @@ related:
 
 **本次实现（MVP）：**
 
-1. CardManager（Run 级单例）：区域管理、生命周期、抽牌/消耗/打出/取回/子弹全部底层操作
+1. CardManager（Run 级场景单例）：区域管理、生命周期、抽牌/消耗/打出/取回/子弹全部底层操作
 2. DeckManager（纯 C#）：洗牌、抽牌、Peek，可注入随机种子
-3. EmberManager（战斗级）：余烬计数 + 取回编排（余烬环 UI 不做）
+3. EmberManager（纯 C#，BattleManager 持有）：余烬计数 + 取回编排（余烬环 UI 不做）
 4. HandView 事件化改造（保留 Spline 布局与 CardViewPool，零改动）
 5. DiscardZoneView / PlayedZoneView / DeckView（只读计数展示）
 6. CardManagerConfig（ScriptableObject）+ DrawCardAction 补全
@@ -44,7 +44,7 @@ related:
 - CardPlayer 出牌编排（代价检查、选牌支付交互、目标选择）
 - 余烬环 UI 与弃牌堆平铺取回 UI
 - 弃牌触发效果引擎（仅留事件钩子）
-- CardDatabase（卡池目录，见 §12）
+- CardDatabase（卡池目录，见 §11）
 - 存档系统
 
 ### 1.3 设计决策记录
@@ -59,7 +59,9 @@ related:
 | 6 | 回洗时机在 **InitBattle（战斗开始）** 而非 BattleEnded | 自愈：战斗异常中断未走到 BattleEnded 时，下一场开始仍能归位；单一入口 |
 | 7 | 进 Hand 还是溢出的判断在 CardManager 内部**单一入口 `AddToHand`** 同步完成，不用事件路由 | EventBus 无响应通道；对外事件必须是终态；避免 Deck→Hand→Discard 双事件中间态 |
 | 8 | 余烬 +1 走**事件响应**（EmberManager 订阅 CardDiscardedEvent），弃牌区不直接调用 | Run 级 CardManager 不得反向依赖战斗级 EmberManager；独立系统标准耦合；多消费者免费 |
-| 9 | 不设 Bootstrap | 用户决定：CardManager / EmberManager 由场景预放置接线 |
+| 9 | 不设 Bootstrap | 用户决定：CardManager 由场景预放置接线（EmberManager 改纯 C# 后无场景接线） |
+| 10 | CardManager 用 `SceneSingleton<CardManager>`（场景级单例），弃 `Singleton` 的 DontDestroyOnLoad | Multi-Scene：CardManager 置于 **Run 持久场景**，Run 期间该场景不卸载——实例随场景存活即覆盖整个 Run 生命周期，无需跨场景根迁移 |
+| 11 | EmberManager 为纯 C# 类，由 BattleManager 持有（创建 / 清零 / Dispose） | 与 TurnManager / ActionQueue 先例一致；战斗级生命周期随 BM（战斗场景卸载即销毁）；少一个场景预放置对象与 serialized 引用；TryRetrieve 经 BM 门面暴露 |
 
 ---
 
@@ -113,9 +115,11 @@ public struct EmberChangedEvent   : IEvent { public int Ember; }        // Ember
 
 ## 4. 组件职责
 
-### 4.1 CardManager（Run 级单例）
+### 4.1 CardManager（Run 级场景单例）
 
-`Assets/Scripts/Managers/CardManager.cs`，继承 `Singleton<CardManager>`（DontDestroyOnLoad），场景预放置（无 Bootstrap）。
+`Assets/Scripts/Managers/CardManager.cs`，继承 `SceneSingleton<CardManager>`（`Singleton.cs` 已有基类：无 DontDestroyOnLoad、实例随所在场景销毁、场景内重复实例自动销毁），预放置于 **Run 持久场景**（无 Bootstrap）。
+
+**Multi-Scene 约定**：一个 Run 中 CardManager 所在持久场景全程不卸载；战斗场景（BattleManager / BattleFieldController / HandView 等）按场 additive 加载/卸载。跨场景通信一律走静态 EventBus 与 `CardManager.Instance`，不依赖跨场景 serialized 引用；持久场景须先于战斗场景加载。
 
 **持有**：`CardManagerConfig`（serialized）、`DeckManager`（纯 C#）、4 区域 `List<CardModel>`、`_transientCardIds`、`_drawFailedCount`、`System.Random _rng`（种子来自 Config）。
 
@@ -151,21 +155,23 @@ public struct EmberChangedEvent   : IEvent { public int Ember; }        // Ember
 
 RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可固定种子复现）。
 
-### 4.3 EmberManager（战斗级 SceneSingleton）
+### 4.3 EmberManager（纯 C#，BattleManager 持有）
 
-`Assets/Scripts/Managers/EmberManager.cs`，场景预放置，serialized 引用 CardManager。
+`Assets/Scripts/Gameplay/Battle/EmberManager.cs`，非 MonoBehaviour。
 
+- **创建**：`BattleManager.Awake`（与 TurnManager 同刻创建）；`BattleManager.OnDestroy` → `EmberManager.Dispose()`（退订全部事件，防战斗场景卸载后幽灵订阅）
+- **清零**：`BattleManager.OnCoresDeployed()` 直接调 `Reset()`（在发布 `CoresDeployedEvent` 之前；BM 重置自己持有的战斗级数据属组合根职责，无需订阅事件）
 - 订阅 `CardDiscardedEvent` → 余烬 +1 → `EmberChangedEvent`
-- 订阅 `CoresDeployedEvent` → 余烬清零（与 InitBattle 同刻：所有战斗级状态统一在战斗开始复位）
 - 订阅 `TurnPhaseEvent` 跟踪 `_isPlayerTurn`（取回时机限制：仅己方回合）
-- `TryRetrieve(cardId)`：校验余烬 ≥4 + 己方回合 + 手牌未满 → `CardManager.RetrieveCard` 成功则 −4 → `EmberChangedEvent`；失败无副作用
+- `TryRetrieve(cardId)`：校验余烬 ≥4 + 己方回合 + 手牌未满 → `CardManager.Instance.RetrieveCard` 成功则 −4 → `EmberChangedEvent`；失败无副作用
+- 经 `BattleManager` 门面暴露：`TryRetrieveCard(cardId)`、`Ember` 属性（符合 BM = 系统间交互方法提供者的定位；余烬环 UI 未来经此消费）
 - 余烬环 UI 后续专项，本次不做
 
 ### 4.4 HandView（改造，保留类名）
 
 `Assets/Scripts/Gameplay/Hand/HandView.cs`。
 
-- 持有：CardManager 引用（serialized）+ `CardViewPool`（Awake 构造；现有纯 C# 类**零改动**）
+- 持有：`CardViewPool`（Awake 构造；现有纯 C# 类**零改动**）；CardManager 经 `CardManager.Instance` 静态访问（跨场景无 serialized 引用）
 - 订阅 `CardZoneChangedEvent`（From/To 含 Hand）→ 拉 `HandModels` 快照 → 按 CardId diff 现有视图列表 → 新增 `pool.Get + Initialize`、移除 `Reset + Release` → `UpdateCardPositions()`（现有 Spline 布局逻辑原样保留）
 - 公开 `AddCard` / `RemoveCard` 删除（改私有 diff 内部使用），外部不再直接喂卡
 - 模型列表顺序 = 手牌显示顺序
@@ -203,11 +209,11 @@ RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可�
 
 | 流程 | 事件链 |
 |---|---|
-| 战斗开始 | `CoresDeployedEvent` → `InitBattle`（清场回洗→洗牌→抽 5）→ 5×`CardZoneChangedEvent` → HandView diff ×5；EmberManager 清零 |
+| 战斗开始 | `BM.OnCoresDeployed` 先同步 `EmberManager.Reset()` → 发布 `CoresDeployedEvent` → `InitBattle`（清场回洗→洗牌→抽 5）→ 5×`CardZoneChangedEvent` → HandView diff ×5 |
 | 每回合开始 | `TurnPhaseEvent(PlayerTurn)` → `DrawCard` + `GainBullet` → 手牌 +2 |
 | 消耗 | `ConsumeCards([ids])` → N×（`CardZoneChangedEvent` + `CardDiscardedEvent(Consumed)`）→ Ember +N、视图刷新、HandView Release 回池 |
 | 打出 | `PlayCard(id)` → Hand→Played → PlayedZoneView +1、HandView 移除 |
-| 取回 | `EmberManager.TryRetrieve` → 校验 → `RetrieveCard` → Discard→Hand、余烬 −4 |
+| 取回 | `BattleManager.TryRetrieveCard` → EmberManager 校验 → `CardManager.RetrieveCard` → Discard→Hand、余烬 −4 |
 | 回合结束 | `PlayerTurnEndRequestedEvent` → CardManager **无操作**（子弹积攒） |
 | 战斗结束 | `BattleEndedEvent` → CardManager 无操作（回洗移到下一场 InitBattle） |
 | 牌库耗尽 | 抽牌时牌库空 → `DrawFailedEvent`（计数 1,2,3…递增，加速终结 §5.7 未来接入） |
@@ -227,6 +233,7 @@ RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可�
 | 同帧多事件 | HandView 多次全量 diff，手牌 ≤10 无性能问题 |
 | 瞬态卡（子弹）去向 | 手牌/弃牌堆/已打出区均可能；战斗回洗时一律移除，永不进牌库 |
 | Config 缺失 | Awake LogError 明确提示（fail loud），操作直接拒绝 |
+| CardManager.Instance 为 null | 仅可能因持久场景未加载/已卸载；约定持久场景先于战斗场景加载、Run 结束前不卸载 |
 
 ---
 
@@ -234,8 +241,8 @@ RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可�
 
 | 操作 | 文件 |
 |---|---|
-| 新增 | `Managers/CardManager.cs`、`Managers/EmberManager.cs`、`Gameplay/Card/DeckManager.cs`、`Gameplay/Card/CardZone.cs`（含 `DiscardReason`）、`Data/Card/CardManagerConfig.cs`、`Gameplay/Hand/DiscardZoneView.cs`、`Gameplay/Hand/PlayedZoneView.cs`、`Gameplay/Hand/DeckView.cs` |
-| 修改 | `Gameplay/Card/CardModel.cs`（+`CurrentZone`）、`Gameplay/Hand/HandView.cs`（事件化改造）、`Test/CardViewTester.cs`（改调 CardManager）、`Utils/EventBus/Events.cs`（+4 事件）、`Gameplay/Battle/ActionQueue/GameAction.cs`（DrawCardAction 补全）、`Managers/BattleManager.cs`（`EndPlayerTurn` 中"子弹清零"接入点注释作废） |
+| 新增 | `Managers/CardManager.cs`、`Gameplay/Battle/EmberManager.cs`（纯 C#）、`Gameplay/Card/DeckManager.cs`、`Gameplay/Card/CardZone.cs`（含 `DiscardReason`）、`Data/Card/CardManagerConfig.cs`、`Gameplay/Hand/DiscardZoneView.cs`、`Gameplay/Hand/PlayedZoneView.cs`、`Gameplay/Hand/DeckView.cs` |
+| 修改 | `Gameplay/Card/CardModel.cs`（+`CurrentZone`）、`Gameplay/Hand/HandView.cs`（事件化改造）、`Test/CardViewTester.cs`（改调 CardManager）、`Utils/EventBus/Events.cs`（+4 事件）、`Gameplay/Battle/ActionQueue/GameAction.cs`（DrawCardAction 补全）、`Managers/BattleManager.cs`（Awake 创建 EmberManager、OnDestroy Dispose、OnCoresDeployed 同步清零、TryRetrieveCard/Ember 门面；`EndPlayerTurn` 子弹清零接入点注释作废） |
 | 零改动 | `CardView` / `CardViewController` / `CardViewFSM` + 5 States / `CardViewPool` |
 
 ---
@@ -243,11 +250,11 @@ RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可�
 ## 8. Editor 接线清单（用户手动完成，不改 .unity / .prefab）
 
 1. 创建 `CardManagerConfig` 资产（`Assets/Data/Card/`）：8 种卡 ×15 张、`BulletCard` 资产（银色花色、零代价）、参数确认
-2. 场景创建 GameObject 挂 `CardManager` + 绑 Config
-3. 场景创建 GameObject 挂 `EmberManager` + 绑 CardManager 引用
-4. `HandView`：绑 CardManager 引用 + 对象池 prefab / 父节点 / 初始容量
-5. UI：`DeckView` / `DiscardZoneView` / `PlayedZoneView` 挂到对应 TMP 计数文本，绑 CardManager 引用
-6. `CardViewTester` 按钮改绑新 debug 入口
+2. **Run 持久场景**创建 GameObject 挂 `CardManager` + 绑 Config（该场景 Run 期间不卸载，先于战斗场景加载）
+3. `HandView`：对象池 prefab / 父节点 / 初始容量（CardManager 经 Instance 访问，无需绑定）
+4. UI：`DeckView` / `DiscardZoneView` / `PlayedZoneView` 挂到对应 TMP 计数文本
+5. `CardViewTester` 按钮改绑新 debug 入口
+6. EmberManager 为纯 C# 随 BattleManager 创建，无场景接线
 
 ---
 
@@ -257,11 +264,12 @@ RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可�
 - [ ] 每回合抽 1 张 + 1 发子弹进手牌；子弹跨回合积攒、回合结束不清除
 - [ ] 手牌满 10 抽牌/得子弹 → 弃牌堆计数 +1、余烬 +1
 - [ ] 消耗/打出 → 视图 diff 正确、对象池回收无泄漏、已打出区计数正确
-- [ ] 取回：余烬 ≥4 成功且 −4；不足/手牌满失败无副作用
+- [ ] 取回（经 `BattleManager.TryRetrieveCard`）：余烬 ≥4 成功且 −4；不足/手牌满失败无副作用
 - [ ] 牌库抽空 → DrawFailed 日志、计数递增
 - [ ] 下一场 InitBattle 后牌库完整（上场散区回洗）、瞬态子弹移除
 - [ ] `CardView`/`CardViewController`/`CardViewFSM`+States/`CardViewPool` 零改动，无编译错误
 - [ ] DeckManager 固定种子洗牌结果可复现
+- [ ] 卸载并重新加载战斗场景：CardManager 数据保留（牌库不重建）、余烬归零、EmberManager 随 BM 销毁退订（无事件泄漏）
 
 ---
 
@@ -283,7 +291,7 @@ RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可�
 - **CardPlayer**：出牌编排（代价检查 `CostSpec` 可支付判定 + 选牌支付交互 + 目标选择确认）→ 调 `CardManager.PlayCard`
 - **CardDatabase**（卡池目录）：全部 CardDataSo 模板注册表 + 权重随机（稀有度 75/20/5）+ 去重（"3 张互不相同"比较模板 ID）。与 CardManager 的桥梁就是 `AddCardToDeck`：数据库掷模板 → 玩家选择 → CardManager 实例化。模板 ID（种类）与实例 ID（GUID）是两个 ID 空间
 - **弃牌触发效果引擎**：订阅 `CardDiscardedEvent`，仅响应 Consumed/Overflow
-- **余烬环 UI / 弃牌堆平铺取回 UI**：挂在 DiscardZoneView 扩展，消费 `EmberChangedEvent`
+- **余烬环 UI / 弃牌堆平铺取回 UI**：挂在 DiscardZoneView 扩展，消费 `EmberChangedEvent`，经 `BattleManager.TryRetrieveCard` 发起取回
 - **加速终结**：BattleManager 侧消费 `DrawFailedEvent`，按计数摧毁空节点（GameAction 入队）
 - **存档系统**：序列化目标 = CardManager 牌库单一集合 + Run 层状态
 
@@ -295,3 +303,4 @@ RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可�
 |------|------|
 | 2026-08-19 | 初稿：方案 A 集中式架构、区域模型（Deck/Hand/Discard/Played）、子弹即卡牌、事件契约、组件职责、战斗边界回洗 |
 | 2026-08-19 | GDD 同步 [v2.10 修订]：01/02/05/07 章（子弹即卡牌、卡牌区域、永不回洗、取回拒绝、余烬仅计弃置）；turn-system-architecture.md §3.1/§8 修订；Docs/README.md 索引登记本文档 |
+| 2026-08-19 | Multi-Scene 适配：CardManager 改 `SceneSingleton<CardManager>`（Run 持久场景承载，弃 DontDestroyOnLoad）；EmberManager 改纯 C# 由 BattleManager 持有（门面暴露 TryRetrieveCard/Ember，OnCoresDeployed 同步清零，OnDestroy 退订）；跨场景访问统一 `CardManager.Instance`，视图删 serialized 引用 |

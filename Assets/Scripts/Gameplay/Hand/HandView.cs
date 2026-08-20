@@ -1,43 +1,116 @@
 using System.Collections.Generic;
+using Gameplay.Card;
+using Managers;
 using UnityEngine;
 using UnityEngine.Splines;
-using Gameplay.Card;
+using Utils.EventBus;
 
 namespace UI
 {
+    /// <summary>
+    /// 手牌视图：订阅 CardZoneChangedEvent（From/To 含 Hand）→ 拉 CardManager 手牌快照 →
+    /// 按 CardId 全量 diff → 池化增删 → Spline 重排。模型列表顺序 = 手牌显示顺序。
+    /// </summary>
     public class HandView : MonoBehaviour
     {
         [SerializeField] private SplineContainer splineContainer;
         [SerializeField] private Canvas canvas;
+        [SerializeField] private CardViewController cardPrefab;
+        [SerializeField] private Transform cardParent;
+        [SerializeField] private int initialCapacity = 10;
         [SerializeField] private float cardSpacing     = 0.1f;
         [SerializeField] private float cardMoveDuration = 0.2f;  // 改名：duration 不是 speed
         [SerializeField] private float designUnitsPerScreenHeight = 10f; // 设计空间屏高（旧正交相机 orthoSize=5 时屏高=10 单位）
         [SerializeField] private Vector2 handAnchor = Vector2.zero;      // 手牌锚点偏移（Canvas 单位，相对屏幕中心）
 
         private readonly List<CardViewController> cards = new();
+        private EventBinding<CardZoneChangedEvent> onZoneChanged;
+
+        private CardViewPool pool;
 
         public int CardCount => cards.Count;
 
         private void Awake()
         {
+            onZoneChanged = new EventBinding<CardZoneChangedEvent>(OnZoneChanged);
+
             // 兜底查找：优先父级 Canvas，其次场景中任意 Canvas
             if (canvas == null)
                 canvas = GetComponentInParent<Canvas>();
             if (canvas == null)
                 canvas = FindFirstObjectByType<Canvas>();
+
+            if (cardPrefab == null)
+            {
+                Debug.LogError("[HandView] Card Prefab 未配置：事件化同步无法创建卡牌视图", this);
+                return;
+            }
+
+            Transform parent = cardParent != null ? cardParent : transform;
+            pool = new CardViewPool(cardPrefab, initialCapacity, parent);
         }
 
-        // ── 公开接口 ─────────────────────────────────────────
-
-        public void AddCard(CardViewController cardViewController)
+        private void Start()
         {
-            cards.Add(cardViewController);
-            UpdateCardPositions();
+            // 兜底：战斗场景重载时手牌可能已有牌（事件已错过），主动拉取一次快照
+            SyncHand();
         }
 
-        public void RemoveCard(CardViewController cardViewController)
+        private void OnEnable()
         {
-            cards.Remove(cardViewController);
+            EventBus<CardZoneChangedEvent>.Subscribe(onZoneChanged);
+        }
+
+        private void OnDisable()
+        {
+            EventBus<CardZoneChangedEvent>.Unsubscribe(onZoneChanged);
+        }
+
+        // ── 事件同步 ─────────────────────────────────────────
+
+        private void OnZoneChanged(CardZoneChangedEvent e)
+        {
+            if (e.FromZone != CardZone.Hand && e.ToZone != CardZone.Hand) return;
+            SyncHand();
+        }
+
+        private void SyncHand()
+        {
+            var manager = CardManager.Instance;
+            if (manager == null || pool == null) return;
+
+            // 1. 移除视图中已不在手牌快照的卡
+            var modelIds = new HashSet<string>();
+            foreach (var model in manager.HandModels)
+                modelIds.Add(model.CardId);
+
+            for (int i = cards.Count - 1; i >= 0; i--)
+            {
+                if (modelIds.Contains(cards[i].CardId)) continue;
+                pool.Release(cards[i]);
+                cards.RemoveAt(i);
+            }
+
+            // 2. 按快照顺序重建显示顺序，缺失的从池中取
+            var existing = new Dictionary<string, CardViewController>();
+            foreach (var card in cards)
+                existing[card.CardId] = card;
+
+            cards.Clear();
+            foreach (var model in manager.HandModels)
+            {
+                CardViewController view;
+                if (existing.TryGetValue(model.CardId, out view))
+                {
+                    cards.Add(view);
+                }
+                else
+                {
+                    view = pool.Get(model);
+                    if (view != null)
+                        cards.Add(view);
+                }
+            }
 
             UpdateCardPositions();
         }

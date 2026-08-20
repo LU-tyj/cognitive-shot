@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+
+namespace Gameplay.Card
+{
+    /// <summary>
+    /// 有序牌库：index 0 = 堆底，末尾 = 堆顶。RNG 由 CardManager 注入。
+    /// </summary>
+    public class DeckManager
+    {
+        private readonly List<CardModel> _cards = new();
+
+        public int Count => _cards.Count;
+
+        public void Shuffle(Random rng)
+        {
+            for (int i = _cards.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (_cards[i], _cards[j]) = (_cards[j], _cards[i]);
+            }
+        }
+
+        public CardModel DrawTop()
+        {
+            if (_cards.Count == 0) return null;
+            var card = _cards[^1];
+            _cards.RemoveAt(_cards.Count - 1);
+            return card;
+        }
+
+        public void AddToBottom(CardModel model)
+        {
+            _cards.Insert(0, model);
+        }
+
+        public CardModel Remove(string cardId)
+        {
+            for (int i = 0; i < _cards.Count; i++)
+            {
+                if (_cards[i].CardId != cardId) continue;
+                var card = _cards[i];
+                _cards.RemoveAt(i);
+                return card;
+            }
+
+            return null;
+        }
+
+        public List<CardModel> PeekTop(int n)
+        {
+            int count = Math.Min(n, _cards.Count);
+            var result = new List<CardModel>(count);
+            for (int i = _cards.Count - count; i < _cards.Count; i++)
+                result.Add(_cards[i]);
+            return result;
+        }
+
+        public void Clear()
+        {
+            _cards.Clear();
+        }
+    }
+}

@@ -1,0 +1,368 @@
+using System;
+using System.Collections.Generic;
+using Data.Card;
+using Gameplay.Battle.Turn;
+using Gameplay.Card;
+using UnityEngine;
+using Utils.EventBus;
+
+namespace Managers
+{
+    /// <summary>
+    /// Run 级卡牌区域管理。预放置于 Run 持久场景（Run 期间不卸载），跨场景经 Instance 访问。
+    /// 事件均为事后通知（终态事实）；区域不变量（手牌上限、溢出）在本类同步强制执行。
+    /// </summary>
+    public class CardManager : SceneSingleton<CardManager>
+    {
+        [SerializeField] private CardManagerConfig _config;
+
+        private EventBinding<CoresDeployedEvent> _onCoresDeployed;
+        private EventBinding<TurnPhaseEvent> _onTurnPhase;
+
+        private readonly List<CardModel> _hand = new();
+        private readonly List<CardModel> _discard = new();
+        private readonly List<CardModel> _played = new();
+        private readonly HashSet<string> _transientCardIds = new();
+
+        private DeckManager _deck;
+        private System.Random _rng;
+        private int _drawFailedCount;
+
+        #region 查询
+
+        public IReadOnlyList<CardModel> HandModels => _hand;
+        public IReadOnlyList<CardModel> DiscardModels => _discard;
+        public IReadOnlyList<CardModel> PlayedModels => _played;
+
+        public int DeckCount => _deck?.Count ?? 0;
+        public int HandCount => _hand.Count;
+        public int DiscardCount => _discard.Count;
+        public int PlayedCount => _played.Count;
+        public int MaxHandSize => _config != null ? _config.MaxHandSize : 0;
+
+        #endregion
+
+        #region Unity 生命周期
+
+        protected override void Awake()
+        {
+            base.Awake();
+
+            _onCoresDeployed = new EventBinding<CoresDeployedEvent>(OnCoresDeployed);
+            _onTurnPhase = new EventBinding<TurnPhaseEvent>(OnTurnPhase);
+
+            if (_config == null)
+            {
+                Debug.LogError("[CardManager] 未配置 CardManagerConfig，所有卡牌操作将被拒绝", this);
+                return;
+            }
+
+            _deck = new DeckManager();
+            _rng = _config.RngSeed == 0 ? new System.Random() : new System.Random(_config.RngSeed);
+
+            // Run 开始：初始牌库来自 Config.InitialDeck（决策 #5：内存牌库 = 玩家 Run 拥有全部牌）。
+            // 不发事件——Awake 阶段视图尚未订阅，视图 OnEnable/Start 会主动拉快照兜底。
+            int loaded = 0;
+            foreach (var entry in _config.InitialDeck)
+            {
+                if (entry.Card == null || entry.Count <= 0) continue;
+                for (int i = 0; i < entry.Count; i++)
+                {
+                    var card = entry.Card.ToModel();
+                    card.CurrentZone = CardZone.Deck;
+                    _deck.AddToBottom(card);
+                    loaded++;
+                }
+            }
+
+            Debug.Log($"[CardManager] 初始牌库已加载 {loaded} 张卡");
+
+            EventBus<CoresDeployedEvent>.Subscribe(_onCoresDeployed);
+            EventBus<TurnPhaseEvent>.Subscribe(_onTurnPhase);
+        }
+
+        protected override void OnDestroy()
+        {
+            EventBus<CoresDeployedEvent>.Unsubscribe(_onCoresDeployed);
+            EventBus<TurnPhaseEvent>.Unsubscribe(_onTurnPhase);
+            base.OnDestroy();
+        }
+
+        #endregion
+
+        #region 事件响应
+
+        private void OnCoresDeployed(CoresDeployedEvent _)
+        {
+            InitBattle();
+        }
+
+        private void OnTurnPhase(TurnPhaseEvent e)
+        {
+            if (e.Phase != TurnPhase.PlayerTurn) return;
+            DrawCard();
+            GainBullet();
+        }
+
+        #endregion
+
+        #region 公开操作
+
+        /// <summary>
+        /// 战斗开始清场：Hand/Discard/Played 非瞬态卡回洗进牌库（牌库内已有的保留——牌库内容跨战斗持久），
+        /// 瞬态卡直接移除；洗牌后抽初始手牌。
+        /// </summary>
+        public void InitBattle()
+        {
+            if (!EnsureReady()) return;
+
+            var returning = new List<CardModel>();
+            var removed = new List<CardModel>();
+            CollectCards(_hand, returning, removed);
+            CollectCards(_discard, returning, removed);
+            CollectCards(_played, returning, removed);
+
+            _hand.Clear();
+            _discard.Clear();
+            _played.Clear();
+            _transientCardIds.Clear();
+            _drawFailedCount = 0;
+
+            // 瞬态卡（子弹）移除：发 → None 事件驱动视图清理；不发 CardDiscardedEvent，不计余烬
+            foreach (var card in removed)
+            {
+                CardZone from = card.CurrentZone;
+                card.CurrentZone = CardZone.None;
+                PublishZoneChanged(card.CardId, from, CardZone.None);
+            }
+
+            foreach (var card in returning)
+            {
+                CardZone from = card.CurrentZone;
+                card.CurrentZone = CardZone.Deck;
+                _deck.AddToBottom(card);
+                PublishZoneChanged(card.CardId, from, CardZone.Deck);
+            }
+
+            _deck.Shuffle(_rng);
+
+            for (int i = 0; i < _config.InitialHandSize; i++)
+                DrawCard();
+        }
+
+        /// <summary>
+        /// 抽牌：牌库空则发布 DrawFailedEvent（不转移）；手牌满溢出进弃牌堆。
+        /// </summary>
+        public bool DrawCard()
+        {
+            if (!EnsureReady()) return false;
+
+            var card = _deck.DrawTop();
+            if (card == null)
+            {
+                _drawFailedCount++;
+                EventBus<DrawFailedEvent>.Publish(new DrawFailedEvent { FailedCount = _drawFailedCount });
+                Debug.Log($"[CardManager] 牌库为空，抽牌失败（第 {_drawFailedCount} 次）");
+                return false;
+            }
+
+            AddToHand(card, CardZone.Deck);
+            return true;
+        }
+
+        /// <summary>
+        /// 获得子弹：新建子弹 CardModel（瞬态，永不进牌库）→ 入手牌。
+        /// </summary>
+        public void GainBullet()
+        {
+            if (!EnsureReady()) return;
+
+            if (_config.BulletCard == null)
+            {
+                Debug.LogError("[CardManager] Config 未配置 BulletCard，无法获得子弹", this);
+                return;
+            }
+
+            var bullet = _config.BulletCard.ToModel();
+            _transientCardIds.Add(bullet.CardId);
+            AddToHand(bullet, CardZone.None);
+        }
+
+        /// <summary>
+        /// 打出：卡在 Deck/Hand/Discard 之一 → Played；已在 Played 或不存在则拒绝。
+        /// </summary>
+        public bool PlayCard(string cardId)
+        {
+            if (!EnsureReady()) return false;
+
+            CardModel card = null;
+            CardZone from = CardZone.None;
+
+            if (TryRemoveFrom(_hand, cardId, out card)) from = CardZone.Hand;
+            else if (TryRemoveFrom(_discard, cardId, out card)) from = CardZone.Discard;
+            else if (_deck != null)
+            {
+                card = _deck.Remove(cardId);
+                if (card != null) from = CardZone.Deck;
+            }
+
+            if (card == null) return false;
+
+            _played.Add(card);
+            card.CurrentZone = CardZone.Played;
+            PublishZoneChanged(card.CardId, from, CardZone.Played);
+            return true;
+        }
+
+        /// <summary>
+        /// 消耗：原子校验（全部在手牌、无重复 id），任一不合法整体拒绝，不部分执行。
+        /// </summary>
+        public bool ConsumeCards(IReadOnlyList<string> cardIds)
+        {
+            if (!EnsureReady()) return false;
+            if (cardIds == null || cardIds.Count == 0) return false;
+
+            var toConsume = new List<CardModel>(cardIds.Count);
+            var seen = new HashSet<string>();
+            foreach (var id in cardIds)
+            {
+                if (!seen.Add(id)) return false;
+                var card = FindInHand(id);
+                if (card == null) return false;
+                toConsume.Add(card);
+            }
+
+            foreach (var card in toConsume)
+            {
+                _hand.Remove(card);
+                _discard.Add(card);
+                card.CurrentZone = CardZone.Discard;
+                PublishZoneChanged(card.CardId, CardZone.Hand, CardZone.Discard);
+                EventBus<CardDiscardedEvent>.Publish(
+                    new CardDiscardedEvent { CardId = card.CardId, Reason = DiscardReason.Consumed });
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 取回：卡在弃牌堆 + 手牌未满 → Discard→Hand；否则拒绝（手牌满不溢出）。
+        /// </summary>
+        public bool RetrieveCard(string cardId)
+        {
+            if (!EnsureReady()) return false;
+
+            var card = FindInDiscard(cardId);
+            if (card == null) return false;
+            if (_hand.Count >= _config.MaxHandSize) return false;
+
+            _discard.Remove(card);
+            _hand.Add(card);
+            card.CurrentZone = CardZone.Hand;
+            PublishZoneChanged(card.CardId, CardZone.Discard, CardZone.Hand);
+            return true;
+        }
+
+        /// <summary>
+        /// Run 奖励入口（战后 3 选 1 等）：模板 → 实例 → 牌库堆底。
+        /// </summary>
+        public void AddCardToDeck(CardDataSo data)
+        {
+            if (!EnsureReady()) return;
+            if (data == null)
+            {
+                Debug.LogError("[CardManager] AddCardToDeck 收到 null 模板", this);
+                return;
+            }
+
+            var card = data.ToModel();
+            card.CurrentZone = CardZone.Deck;
+            _deck.AddToBottom(card);
+            PublishZoneChanged(card.CardId, CardZone.None, CardZone.Deck);
+        }
+
+        #endregion
+
+        #region 私有核心
+
+        private bool EnsureReady()
+        {
+            if (_config == null)
+            {
+                Debug.LogError("[CardManager] CardManagerConfig 未配置，操作被拒绝", this);
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 所有入牌路径的单一入口：手牌未满进 Hand；满则进 Discard 并附加发布溢出弃置事件。
+        /// </summary>
+        private void AddToHand(CardModel card, CardZone fromZone)
+        {
+            if (_hand.Count < _config.MaxHandSize)
+            {
+                _hand.Add(card);
+                card.CurrentZone = CardZone.Hand;
+                PublishZoneChanged(card.CardId, fromZone, CardZone.Hand);
+            }
+            else
+            {
+                _discard.Add(card);
+                card.CurrentZone = CardZone.Discard;
+                PublishZoneChanged(card.CardId, fromZone, CardZone.Discard);
+                EventBus<CardDiscardedEvent>.Publish(
+                    new CardDiscardedEvent { CardId = card.CardId, Reason = DiscardReason.Overflow });
+                Debug.Log($"[CardManager] 手牌已满，{card.CardName} 溢出进弃牌堆");
+            }
+        }
+
+        private static void PublishZoneChanged(string cardId, CardZone from, CardZone to)
+        {
+            EventBus<CardZoneChangedEvent>.Publish(
+                new CardZoneChangedEvent { CardId = cardId, FromZone = from, ToZone = to });
+        }
+
+        private void CollectCards(List<CardModel> zone, List<CardModel> returning, List<CardModel> removed)
+        {
+            foreach (var card in zone)
+            {
+                if (_transientCardIds.Contains(card.CardId))
+                    removed.Add(card);
+                else
+                    returning.Add(card);
+            }
+        }
+
+        private CardModel FindInHand(string cardId)
+        {
+            foreach (var card in _hand)
+                if (card.CardId == cardId) return card;
+            return null;
+        }
+
+        private CardModel FindInDiscard(string cardId)
+        {
+            foreach (var card in _discard)
+                if (card.CardId == cardId) return card;
+            return null;
+        }
+
+        private static bool TryRemoveFrom(List<CardModel> zone, string cardId, out CardModel card)
+        {
+            for (int i = 0; i < zone.Count; i++)
+            {
+                if (zone[i].CardId != cardId) continue;
+                card = zone[i];
+                zone.RemoveAt(i);
+                return true;
+            }
+
+            card = null;
+            return false;
+        }
+
+        #endregion
+    }
+}

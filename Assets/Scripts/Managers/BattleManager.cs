@@ -1,6 +1,7 @@
-using Gameplay.BattleField;
+using Gameplay.Battle;
 using Gameplay.Battle.ActionQueue;
 using Gameplay.Battle.Turn;
+using Gameplay.BattleField;
 using UnityEngine;
 using Utils.EventBus;
 
@@ -12,7 +13,11 @@ namespace Managers
         public ActionQueue ActionQueue { get; private set; }
         public BattleFieldModel BattlefieldModel { get; private set; }
 
+        // 余烬经 BM 门面暴露（系统间交互方法提供者）；余烬环 UI 未来经此消费
+        public int Ember => _emberManager != null ? _emberManager.Ember : 0;
+
         private TurnManager _turnManager;
+        private EmberManager _emberManager;
         private bool _coresDeployed;
 
         public bool IsBattleOver =>
@@ -26,6 +31,13 @@ namespace Managers
             base.Awake();
             ActionQueue = new ActionQueue();
             _turnManager = new TurnManager(this);
+            _emberManager = new EmberManager();
+        }
+
+        protected override void OnDestroy()
+        {
+            _emberManager?.Dispose();
+            base.OnDestroy();
         }
 
         private void Start()
@@ -59,8 +71,17 @@ namespace Managers
         public void OnCoresDeployed()
         {
             _coresDeployed = true;
+            _emberManager?.Reset(); // 发布事件前同步清零：BM 重置自己持有的战斗级数据属组合根职责
             EventBus<CoresDeployedEvent>.Publish(new CoresDeployedEvent());
             Debug.Log("[BattleManager] 核心部署完成");
+        }
+
+        /// <summary>
+        /// 余烬取回：EmberManager 校验（余烬 ≥4 + 己方回合）→ CardManager 区域转移，失败无副作用。
+        /// </summary>
+        public bool TryRetrieveCard(string cardId)
+        {
+            return _emberManager != null && _emberManager.TryRetrieve(cardId);
         }
 
         public void RevealEnemyIntent()
@@ -71,15 +92,13 @@ namespace Managers
 
         public void StartPlayerTurn()
         {
-            // 接入点：抽牌 + 手牌上限 / 牌库耗尽检查（CardManager 未实现）
             EventBus<TurnPhaseEvent>.Publish(new TurnPhaseEvent { Phase = TurnPhase.PlayerTurn });
-            Debug.Log("[BattleManager] PlayerTurn: 抽牌 + 子弹（CardManager 未实现，占位）");
+            Debug.Log("[BattleManager] PlayerTurn: 抽牌 + 子弹（CardManager 订阅事件处理）");
         }
 
         public void EndPlayerTurn()
         {
             BattlefieldModel?.ClearEphemeralAreas();
-            // 接入点：子弹未使用不累积，回合结束清零（CardManager 未实现）
             EventBus<PlayerTurnEndRequestedEvent>.Publish(new PlayerTurnEndRequestedEvent());
             Debug.Log("[BattleManager] 玩家回合结束");
         }

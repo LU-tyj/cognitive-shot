@@ -93,8 +93,14 @@ namespace Gameplay.Battle.ActionQueue
 
     public class DrawCardAction : GameAction
     {
-        // CardManager 未实现，方法体保持为空
-        public override bool Validate() { return false; }
-        public override void Execute() { }
+        public override bool Validate()
+        {
+            return Managers.CardManager.Instance != null && Managers.CardManager.Instance.DeckCount > 0;
+        }
+
+        public override void Execute()
+        {
+            Managers.CardManager.Instance?.DrawCard();
+        }
     }
 }

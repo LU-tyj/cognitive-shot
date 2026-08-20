@@ -1,3 +1,5 @@
+using Gameplay.Card;
+
 namespace Utils.EventBus
 {
     public interface IEvent { }
@@ -25,5 +27,28 @@ namespace Utils.EventBus
     public struct BattleEndedEvent : IEvent
     {
         public bool PlayerWin;
+    }
+
+    public struct CardZoneChangedEvent : IEvent
+    {
+        public string CardId;
+        public CardZone FromZone;
+        public CardZone ToZone;
+    }
+
+    public struct CardDiscardedEvent : IEvent
+    {
+        public string CardId;
+        public DiscardReason Reason;
+    }
+
+    public struct DrawFailedEvent : IEvent
+    {
+        public int FailedCount;
+    }
+
+    public struct EmberChangedEvent : IEvent
+    {
+        public int Ember;
     }
 }

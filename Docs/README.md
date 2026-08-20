@@ -16,6 +16,7 @@ Docs/
 │   ├── csharp-naming-conventions.md    # 【命名规范】跨模块通用
 │   ├── <module-name>/                  # 按模块分子目录（kebab-case）
 │   │   └── <module>-<type>.md          # 模块架构/设计文档
+├── design-tables/              # 内容设计工作台：卡牌/怪物/遗物等 Excel 设计表
 ├── ui-mockups/                # HTML UI 演示/原型文件
 ├── plan/                      # Claude Code 执行时产生的任务计划与临时文件
 │   └── archive/               # 已完成/过期计划的归档
@@ -36,6 +37,7 @@ Docs/
 - **跨模块规范**：如 `csharp-naming-conventions.md`，位于 architecture 根目录
 - **计划/过程文件**：`plan/YYYY-MM-DD-<任务简述>.md`，如 `plan/2026-07-11-refactor-inventory.md`
 - **UI 演示文件**：`ui-mockups/<界面名>.html`
+- **设计表格**：`design-tables/*.xlsx` — 卡牌/怪物/遗物等内容设计工作台，GDD 源文件为权威，表格定稿内容回写 GDD
 - **所有 Markdown 文档头部统一加 frontmatter**：
   ```yaml
   ---
@@ -130,6 +132,9 @@ Docs/
 > - `Docs/architecture/csharp-naming-conventions.md` 是**详细规范**——收录完整的九类命名与代码组织规则、反例/正例对照、团队待定项
 > - `Assets/Scripts/README.md` 是其**速查表**——仅保留最高频的大小写对照表、成员排列顺序、常见反例正例
 > - 所有新增规则应写入详细规范文档；速查表仅同步摘要，**不要在速查表中直接添加长内容**以避免两处不一致
+
+### design-tables/
+- `game-design-tables.xlsx` — 内容设计工作台：`卡牌`（已含 v2.7 初始牌组 8 种卡）/ `怪物` / `遗物` / `说明` 四个 sheet，带下拉校验
 
 ### ui-mockups/
 - `battlefield-ui-demo.html` — 5×5 棋盘 + 三色叠层 UI 演示
