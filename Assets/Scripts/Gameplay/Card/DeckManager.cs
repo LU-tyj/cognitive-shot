@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Gameplay.Card
 {
     /// <summary>
-    /// 有序牌库：index 0 = 堆底，末尾 = 堆顶。RNG 由 CardManager 注入。
+    /// 有序牌库：index 0 = 堆底，末尾 = 堆顶。随机源由 CardManager 以 nextInt 委托注入。
     /// </summary>
     public class DeckManager
     {
@@ -12,11 +12,12 @@ namespace Gameplay.Card
 
         public int Count => _cards.Count;
 
-        public void Shuffle(Random rng)
+        /// <summary>Fisher-Yates 洗牌。nextInt(maxExclusive) 返回 [0, maxExclusive) 的伪随机整数。</summary>
+        public void Shuffle(Func<int, int> nextInt)
         {
             for (int i = _cards.Count - 1; i > 0; i--)
             {
-                int j = rng.Next(i + 1);
+                int j = nextInt(i + 1);
                 (_cards[i], _cards[j]) = (_cards[j], _cards[i]);
             }
         }

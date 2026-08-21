@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Data.Card;
 using Gameplay.Battle.Turn;
@@ -25,7 +24,6 @@ namespace Managers
         private readonly HashSet<string> _transientCardIds = new();
 
         private DeckManager _deck;
-        private System.Random _rng;
         private int _drawFailedCount;
 
         #region 查询
@@ -58,7 +56,16 @@ namespace Managers
             }
 
             _deck = new DeckManager();
-            _rng = _config.RngSeed == 0 ? new System.Random() : new System.Random(_config.RngSeed);
+
+            if (RandomManager.Instance == null)
+            {
+                Debug.LogError("[CardManager] 场景中未找到 RandomManager，洗牌等随机操作将不可用", this);
+            }
+            else if (_config.RngSeed != 0 && !RandomManager.Instance.HasSeed)
+            {
+                // 调试种子：Config 非 0 且 Run 尚未设种子时注入；0 = 不设种子，RandomManager 降级纯随机
+                RandomManager.Instance.SetSeed(_config.RngSeed.ToString());
+            }
 
             // Run 开始：初始牌库来自 Config.InitialDeck（决策 #5：内存牌库 = 玩家 Run 拥有全部牌）。
             // 不发事件——Awake 阶段视图尚未订阅，视图 OnEnable/Start 会主动拉快照兜底。
@@ -144,7 +151,7 @@ namespace Managers
                 PublishZoneChanged(card.CardId, from, CardZone.Deck);
             }
 
-            _deck.Shuffle(_rng);
+            _deck.Shuffle(max => RandomManager.Instance.GetNextInt(RngSystem.CardShuffle, 0, max));
 
             for (int i = 0; i < _config.InitialHandSize; i++)
                 DrawCard();
@@ -283,7 +290,7 @@ namespace Managers
 
         #endregion
 
-        #region 私有核心
+        #region 私有辅助方法
 
         private bool EnsureReady()
         {

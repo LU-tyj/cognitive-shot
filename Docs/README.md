@@ -121,6 +121,7 @@ Docs/
 - `csharp-naming-conventions.md` — C# 命名与代码组织规范（详细版）
 - `infrastructure/event-bus-system.md` — EventBus 事件总线架构
 - `infrastructure/object-pool-system.md` — ObjectPool 泛型对象池架构
+- `infrastructure/random-manager-system.md` — RandomManager 随机数管理架构：种子 + 子系统计数、SL 重放、存档协议
 - `card/card-view-architecture.md` — CardView MVC+FSM 架构设计
 - `card/card-play-targeting-design.md` — 卡牌打出与目标选择详细设计
 - `card/card-ugui-view-design.md` — 卡牌视图 UGUI 重构设计规格（v3.0，替代 card-view-architecture.md 的渲染层描述）

@@ -13,7 +13,6 @@ namespace Managers
         public ActionQueue ActionQueue { get; private set; }
         public BattleFieldModel BattlefieldModel { get; private set; }
 
-        // 余烬经 BM 门面暴露（系统间交互方法提供者）；余烬环 UI 未来经此消费
         public int Ember => _emberManager != null ? _emberManager.Ember : 0;
 
         private TurnManager _turnManager;

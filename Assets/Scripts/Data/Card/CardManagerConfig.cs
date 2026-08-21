@@ -21,7 +21,7 @@ namespace Data.Card
         [SerializeField] private CardDataSo _bulletCard;
         [SerializeField] private int _initialHandSize = 5;
         [SerializeField] private int _maxHandSize = 10;
-        [SerializeField] private int _rngSeed = 0; // 0 = 随机
+        [SerializeField] private int _rngSeed = 0; // 0 = 不设种子（RandomManager 降级纯随机）；非 0 = 调试种子，CardManager.Awake 注入 RandomManager.SetSeed
 
         public IReadOnlyList<CardCountEntry> InitialDeck => _initialDeck;
         public CardDataSo BulletCard => _bulletCard;

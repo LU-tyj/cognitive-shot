@@ -1,13 +1,14 @@
 ---
 title: "CardManager 卡牌生命周期与区域管理架构设计"
 status: reviewing
-last_updated: 2026-08-19
+last_updated: 2026-08-20
 last_published: null
 related:
   - card-view-architecture.md
   - card-ugui-view-design.md
   - card-play-targeting-design.md
   - ../turn/turn-system-architecture.md
+  - ../infrastructure/random-manager-system.md
   - ../../gdd/systems/04-card-system.md
   - ../../gdd/core/02-core-rules.md
 ---
@@ -32,7 +33,7 @@ related:
 **本次实现（MVP）：**
 
 1. CardManager（Run 级场景单例）：区域管理、生命周期、抽牌/消耗/打出/取回/子弹全部底层操作
-2. DeckManager（纯 C#）：洗牌、抽牌、Peek，可注入随机种子
+2. DeckManager（纯 C#）：洗牌、抽牌、Peek，随机源以委托注入（经 RandomManager）
 3. EmberManager（纯 C#，BattleManager 持有）：余烬计数 + 取回编排（余烬环 UI 不做）
 4. HandView 事件化改造（保留 Spline 布局与 CardViewPool，零改动）
 5. DiscardZoneView / PlayedZoneView / DeckView（只读计数展示）
@@ -62,6 +63,7 @@ related:
 | 9 | 不设 Bootstrap | 用户决定：CardManager 由场景预放置接线（EmberManager 改纯 C# 后无场景接线） |
 | 10 | CardManager 用 `SceneSingleton<CardManager>`（场景级单例），弃 `Singleton` 的 DontDestroyOnLoad | Multi-Scene：CardManager 置于 **Run 持久场景**，Run 期间该场景不卸载——实例随场景存活即覆盖整个 Run 生命周期，无需跨场景根迁移 |
 | 11 | EmberManager 为纯 C# 类，由 BattleManager 持有（创建 / 清零 / Dispose） | 与 TurnManager / ActionQueue 先例一致；战斗级生命周期随 BM（战斗场景卸载即销毁）；少一个场景预放置对象与 serialized 引用；TryRetrieve 经 BM 门面暴露 |
+| 12 | 随机统一走 RandomManager（种子 + 子系统计数，SL 重放模型），CardManager 不再持有 `System.Random` | 与杀戮尖塔同款"有限随机性"：同种子 + 同操作序列 ⇒ 同结果；DeckManager 以 `nextInt` 委托注入保持纯 C# 零依赖；`RngSystem.CardShuffle` 洗牌、`CardDraw` 预留；详见 random-manager-system.md |
 
 ---
 
@@ -121,13 +123,13 @@ public struct EmberChangedEvent   : IEvent { public int Ember; }        // Ember
 
 **Multi-Scene 约定**：一个 Run 中 CardManager 所在持久场景全程不卸载；战斗场景（BattleManager / BattleFieldController / HandView 等）按场 additive 加载/卸载。跨场景通信一律走静态 EventBus 与 `CardManager.Instance`，不依赖跨场景 serialized 引用；持久场景须先于战斗场景加载。
 
-**持有**：`CardManagerConfig`（serialized）、`DeckManager`（纯 C#）、4 区域 `List<CardModel>`、`_transientCardIds`、`_drawFailedCount`、`System.Random _rng`（种子来自 Config）。
+**持有**：`CardManagerConfig`（serialized）、`DeckManager`（纯 C#）、4 区域 `List<CardModel>`、`_transientCardIds`、`_drawFailedCount`。随机经 `RandomManager.Instance`（不持有 RNG；Config `RngSeed` 非 0 时 Awake 注入调试种子）。
 
 **公开操作**：
 
 | 方法 | 行为 | 发布事件 |
 |---|---|---|
-| `InitBattle()` | 清场回洗（非瞬态卡 → Deck，瞬态卡移除）→ `Shuffle` → 抽初始 5 张 | 每次移动 ×`CardZoneChangedEvent` |
+| `InitBattle()` | 清场回洗（非瞬态卡 → Deck，瞬态卡移除）→ `Shuffle`（RandomManager `CardShuffle`）→ 抽初始 5 张 | 每次移动 ×`CardZoneChangedEvent` |
 | `DrawCard()` | 牌库空 → `DrawFailedEvent(FailedCount++)`；否则取顶牌 → `AddToHand` | `CardZoneChangedEvent` / `DrawFailedEvent` |
 | `GainBullet()` | 新建子弹 CardModel（Config.BulletCard，标记瞬态）→ `AddToHand` | 同上 |
 | `PlayCard(cardId)` | 卡在 Deck/Hand/Discard 任一 → Played；否则拒绝（返回 bool） | `CardZoneChangedEvent` |
@@ -147,13 +149,13 @@ public struct EmberChangedEvent   : IEvent { public int Ember; }        // Ember
 
 `Assets/Scripts/Gameplay/Card/DeckManager.cs`。有序 `List<CardModel>`：index 0 = 堆底、末尾 = 堆顶。
 
-- `Shuffle(Random rng)`：Fisher-Yates
+- `Shuffle(Func<int,int> nextInt)`：Fisher-Yates，[0, i+1) 由注入委托提供
 - `DrawTop()`：取末尾（堆顶），空返回 null
 - `AddToBottom(model)`：插 index 0（堆底；奖励卡落位，语义无关紧要但保持确定性）
 - `PeekTop(n)`：看堆顶 n 张（未来侦察类效果预留）
 - `Count`
 
-RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可固定种子复现）。
+随机源由 CardManager 以 `nextInt` 委托注入：`max => RandomManager.Instance.GetNextInt(RngSystem.CardShuffle, 0, max)`。种子与计数统一由 RandomManager 管理，支持 SL 重放（详见 random-manager-system.md）。
 
 ### 4.3 EmberManager（纯 C#，BattleManager 持有）
 
@@ -196,7 +198,7 @@ RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可�
 | `BulletCard`：CardDataSo | 用户创建（银色花色、零代价） |
 | `InitialHandSize` | 5 |
 | `MaxHandSize` | 10 |
-| `RngSeed` | 0 = 随机 |
+| `RngSeed` | 0 = 不设种子（RandomManager 降级纯随机）；非 0 = 调试种子，Awake 注入 `SetSeed` |
 
 ### 4.7 CardViewTester（改造）与 DrawCardAction（补全）
 
@@ -268,7 +270,7 @@ RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可�
 - [ ] 牌库抽空 → DrawFailed 日志、计数递增
 - [ ] 下一场 InitBattle 后牌库完整（上场散区回洗）、瞬态子弹移除
 - [ ] `CardView`/`CardViewController`/`CardViewFSM`+States/`CardViewPool` 零改动，无编译错误
-- [ ] DeckManager 固定种子洗牌结果可复现
+- [ ] 固定种子洗牌结果可复现（RandomManager 设置 `RngSeed` 后同操作序列牌序一致）
 - [ ] 卸载并重新加载战斗场景：CardManager 数据保留（牌库不重建）、余烬归零、EmberManager 随 BM 销毁退订（无事件泄漏）
 
 ---
@@ -304,3 +306,4 @@ RNG 由 CardManager 注入（`System.Random`，种子来自 Config，测试可�
 | 2026-08-19 | 初稿：方案 A 集中式架构、区域模型（Deck/Hand/Discard/Played）、子弹即卡牌、事件契约、组件职责、战斗边界回洗 |
 | 2026-08-19 | GDD 同步 [v2.10 修订]：01/02/05/07 章（子弹即卡牌、卡牌区域、永不回洗、取回拒绝、余烬仅计弃置）；turn-system-architecture.md §3.1/§8 修订；Docs/README.md 索引登记本文档 |
 | 2026-08-19 | Multi-Scene 适配：CardManager 改 `SceneSingleton<CardManager>`（Run 持久场景承载，弃 DontDestroyOnLoad）；EmberManager 改纯 C# 由 BattleManager 持有（门面暴露 TryRetrieveCard/Ember，OnCoresDeployed 同步清零，OnDestroy 退订）；跨场景访问统一 `CardManager.Instance`，视图删 serialized 引用 |
+| 2026-08-20 | 随机接入 RandomManager（决策 #12）：CardManager 移除内部 `System.Random`，洗牌转调 `RngSystem.CardShuffle`；DeckManager.Shuffle 改注入 `nextInt` 委托；Config `RngSeed` 语义改为调试种子 |
