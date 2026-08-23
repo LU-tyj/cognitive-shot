@@ -62,9 +62,6 @@ namespace Gameplay.BattleField.Node
 
         #region ITarget 接口实现
         int ITarget.EntityId => NodeId;
-        int ITarget.OwnerPlayerId => -1;
-        bool ITarget.IsImmune => IsDestroyed;
-        bool ITarget.IsStealth => IsDestroyed;
         #endregion
         
         #region Node 状态改变方法

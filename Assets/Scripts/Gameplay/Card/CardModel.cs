@@ -1,15 +1,14 @@
-using System;
 using System.Collections.Generic;
 using Data.Card;
 using Gameplay.Target;
 
 namespace Gameplay.Card
 {
-    public class CardModel
+    public class CardModel : ITarget
     {
         private readonly CardDataSo _data;
 
-        public string CardId { get; }
+        public int CardId { get; internal set; }
 
         public CardDataSo Data             => _data;
         public string CardName             => _data.CardName;
@@ -33,7 +32,12 @@ namespace Gameplay.Card
         public CardModel(CardDataSo data)
         {
             _data = data;
-            CardId = Guid.NewGuid().ToString("N")[..8];
         }
+
+        #region ITarget / ITargetSource
+        public int EntityId => CardId;
+
+        public ITargetSource AsTargetSource() => new CardTargetSource(this);
+        #endregion
     }
 }

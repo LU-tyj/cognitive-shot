@@ -31,14 +31,14 @@ namespace Utils.EventBus
 
     public struct CardZoneChangedEvent : IEvent
     {
-        public string CardId;
+        public int CardId;
         public CardZone FromZone;
         public CardZone ToZone;
     }
 
     public struct CardDiscardedEvent : IEvent
     {
-        public string CardId;
+        public int CardId;
         public DiscardReason Reason;
     }
 

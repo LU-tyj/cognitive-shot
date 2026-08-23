@@ -21,9 +21,10 @@ namespace Managers
         private readonly List<CardModel> _hand = new();
         private readonly List<CardModel> _discard = new();
         private readonly List<CardModel> _played = new();
-        private readonly HashSet<string> _transientCardIds = new();
+        private readonly HashSet<int> _transientCardIds = new();
 
         private DeckManager _deck;
+        private int _nextCardId = 100;
         private int _drawFailedCount;
 
         #region 查询
@@ -75,7 +76,7 @@ namespace Managers
                 if (entry.Card == null || entry.Count <= 0) continue;
                 for (int i = 0; i < entry.Count; i++)
                 {
-                    var card = entry.Card.ToModel();
+                    var card = CreateCard(entry.Card);
                     card.CurrentZone = CardZone.Deck;
                     _deck.AddToBottom(card);
                     loaded++;
@@ -190,7 +191,7 @@ namespace Managers
                 return;
             }
 
-            var bullet = _config.BulletCard.ToModel();
+            var bullet = CreateCard(_config.BulletCard);
             _transientCardIds.Add(bullet.CardId);
             AddToHand(bullet, CardZone.None);
         }
@@ -198,7 +199,7 @@ namespace Managers
         /// <summary>
         /// 打出：卡在 Deck/Hand/Discard 之一 → Played；已在 Played 或不存在则拒绝。
         /// </summary>
-        public bool PlayCard(string cardId)
+        public bool PlayCard(int cardId)
         {
             if (!EnsureReady()) return false;
 
@@ -224,13 +225,13 @@ namespace Managers
         /// <summary>
         /// 消耗：原子校验（全部在手牌、无重复 id），任一不合法整体拒绝，不部分执行。
         /// </summary>
-        public bool ConsumeCards(IReadOnlyList<string> cardIds)
+        public bool ConsumeCards(IReadOnlyList<int> cardIds)
         {
             if (!EnsureReady()) return false;
             if (cardIds == null || cardIds.Count == 0) return false;
 
             var toConsume = new List<CardModel>(cardIds.Count);
-            var seen = new HashSet<string>();
+            var seen = new HashSet<int>();
             foreach (var id in cardIds)
             {
                 if (!seen.Add(id)) return false;
@@ -255,7 +256,7 @@ namespace Managers
         /// <summary>
         /// 取回：卡在弃牌堆 + 手牌未满 → Discard→Hand；否则拒绝（手牌满不溢出）。
         /// </summary>
-        public bool RetrieveCard(string cardId)
+        public bool RetrieveCard(int cardId)
         {
             if (!EnsureReady()) return false;
 
@@ -282,7 +283,7 @@ namespace Managers
                 return;
             }
 
-            var card = data.ToModel();
+            var card = CreateCard(data);
             card.CurrentZone = CardZone.Deck;
             _deck.AddToBottom(card);
             PublishZoneChanged(card.CardId, CardZone.None, CardZone.Deck);
@@ -325,10 +326,17 @@ namespace Managers
             }
         }
 
-        private static void PublishZoneChanged(string cardId, CardZone from, CardZone to)
+        private static void PublishZoneChanged(int cardId, CardZone from, CardZone to)
         {
             EventBus<CardZoneChangedEvent>.Publish(
                 new CardZoneChangedEvent { CardId = cardId, FromZone = from, ToZone = to });
+        }
+
+        private CardModel CreateCard(CardDataSo data)
+        {
+            var card = data.ToModel();
+            card.CardId = _nextCardId++;
+            return card;
         }
 
         private void CollectCards(List<CardModel> zone, List<CardModel> returning, List<CardModel> removed)
@@ -342,21 +350,21 @@ namespace Managers
             }
         }
 
-        private CardModel FindInHand(string cardId)
+        private CardModel FindInHand(int cardId)
         {
             foreach (var card in _hand)
                 if (card.CardId == cardId) return card;
             return null;
         }
 
-        private CardModel FindInDiscard(string cardId)
+        private CardModel FindInDiscard(int cardId)
         {
             foreach (var card in _discard)
                 if (card.CardId == cardId) return card;
             return null;
         }
 
-        private static bool TryRemoveFrom(List<CardModel> zone, string cardId, out CardModel card)
+        private static bool TryRemoveFrom(List<CardModel> zone, int cardId, out CardModel card)
         {
             for (int i = 0; i < zone.Count; i++)
             {

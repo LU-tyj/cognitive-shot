@@ -37,7 +37,7 @@ namespace Gameplay.Battle
             EventBus<EmberChangedEvent>.Publish(new EmberChangedEvent { Ember = 0 });
         }
 
-        public bool TryRetrieve(string cardId)
+        public bool TryRetrieve(int cardId)
         {
             if (_ember < RetrieveCost) return false;
             if (!_isPlayerTurn) return false;

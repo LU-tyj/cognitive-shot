@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Gameplay.Target;
 
 namespace Gameplay.BattleField
 {
@@ -17,11 +18,13 @@ namespace Gameplay.BattleField
 
     
 
-    public struct CoreInfo
+    public struct CoreInfo : ITarget
     {
         public int OwnerPlayerId;
         public int CoreId;
         public bool IsReal;
+
+        public int EntityId => CoreId;
     }
 
     public class ScanAreaData

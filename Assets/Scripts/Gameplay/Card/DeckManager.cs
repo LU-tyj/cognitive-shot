@@ -35,7 +35,7 @@ namespace Gameplay.Card
             _cards.Insert(0, model);
         }
 
-        public CardModel Remove(string cardId)
+        public CardModel Remove(int cardId)
         {
             for (int i = 0; i < _cards.Count; i++)
             {
