@@ -123,9 +123,13 @@ Docs/
 - `infrastructure/object-pool-system.md` — ObjectPool 泛型对象池架构
 - `infrastructure/random-manager-system.md` — RandomManager 随机数管理架构：种子 + 子系统计数、SL 重放、存档协议
 - `card/card-view-architecture.md` — CardView MVC+FSM 架构设计
-- `card/card-play-targeting-design.md` — 卡牌打出与目标选择详细设计
+- `card/card-play-targeting-design.md` — 卡牌打出与目标选择详细设计（v2.0，已被 target-system-architecture.md v5.0 取代）
 - `card/card-ugui-view-design.md` — 卡牌视图 UGUI 重构设计规格（v3.0，替代 card-view-architecture.md 的渲染层描述）
 - `card/card-manager-architecture.md` — CardManager 卡牌生命周期与区域管理架构设计（status: reviewing）
+- `card/cost-system-architecture.md` — CostSystem 代价系统架构设计：静态规则服务 + PaymentSession 支付状态机，与 TargetSelector 语义无关边界（status: reviewing）
+- `card/card-play-action-step-design.md` — ActionStep 出牌异步步骤编排设计：IActionStep 接口、SelectCostStep/SelectTargetStep、UniTask 桥接（status: draft）
+- `target/target-system-architecture.md` — TargetSystem 目标选择系统架构 v5.0：背景与 Target 分离（Mask 下移）、TargetingReason 显示规则、InteractState 视图交互三态、Core 随机位移（status: reviewing）
+- `infrastructure/input-ui-management-design.md` — InputManager/UIManager 交互与层级管理构思（待定，MVP 不落地，status: draft）
 - `battlefield/battlefield-architecture.md` — BattleField 架构：NodeModel/NodeView/BattleFieldModel/BattleFieldView 四类两层设计
 - `turn/turn-system-architecture.md` — 回合系统架构：TurnFSM 五状态编排、BattleManager 门面、ActionQueue
 

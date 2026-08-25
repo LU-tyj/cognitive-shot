@@ -1,5 +1,7 @@
 # 卡牌打出与目标选择系统规格文档
 
+> **⚠️ 已被取代（2026-08-25）**：本文档 v2.0 的目标选择部分已过时（协议层已按 2026-08-21 计划 v3.0/v4.0 演进），目标选择系统的最新权威规格见 `../target/target-system-architecture.md`（v5.0）；出牌编排见 `card-play-action-step-design.md`。本文档仅保留历史参考价值。
+
 **项目：** Cognitive Shot
 **版本：** v2.0（架构重构）
 **状态：** Draft
