@@ -22,7 +22,7 @@ related:
 
 ## 1. 背景与问题
 
-目标选择系统 v5.0（target-system-architecture.md）的落地暴露出两类跨视图的横切问题：
+目标选择系统（target-system-architecture.md）的落地暴露出两类跨视图的横切问题：
 
 1. **交互开关分散**：当前交互管控散落多处——`CardHandler.IsOperating` 防穿透全局锁（card-view-architecture.md）、选择会话中视图 raycastTarget 接管（v5.0 由 `SetInteractState` 内收拢）、CardView FSM 状态标志。多个系统各自开关，缺乏统一的"当前谁可以接受输入"视图；
 2. **Canvas 层级手工配置**：SelectionMask Canvas 的 SortingOrder 需手工保证"背景与 View 之间"（target-system-architecture.md §3.2）；卡牌 Canvas、战场 Canvas、弹窗层级无统一管理，场景接线易错。
@@ -77,7 +77,7 @@ public class InputManager : SceneSingleton<InputManager>
 
 - 切换来源：`TargetingSessionStarted/Ended`（EventBus）→ Enter/Exit(TargetSelecting)；CardView 动画周期 → CardOperating；Modal 打开/关闭 → Modal（未来）。
 - **模式栈**（构思倾向）：`CardOperating` 与 `TargetSelecting` 可能嵌套，用栈而非单标志（LIFO 恢复）；MVP 若无嵌套场景可退化为单标志。
-- 与 `CardHandler.IsOperating` 锁的关系：构思上 IsOperating 锁语义并入 CardOperating 模式，锁的"跳过规则"（选择会话期间不拦截）由 `CanReceiveInput` 按模式组合判定——**迁移为演进目标，MVP 不动现有锁**。
+- 与操作锁的关系：`CardView.IsOperating` 静态锁已于 2026-08-25 删除（target-system-architecture.md §3.3 D3 决议）——防穿透由 UGUI 自上而下命中 + ElevateSorting + raycastPadding 承担；本构思的 CardOperating 模式不再有"迁移锁"的对象，如需引入只解决未来新场景（模态打断等）。
 
 ### 2.4 MVP 边界
 
@@ -165,7 +165,7 @@ MVP 无文件变更。
 | # | 问题 | 候选方案 |
 |---|------|---------|
 | A | 模式栈 vs 单标志 | 栈（支持嵌套：选择会话中开 Modal）vs 单标志（MVP 无嵌套，简单）；构思倾向栈，落地时按需 |
-| B | IsOperating 锁迁移 | 锁语义并入 CardOperating 模式（§2.3）vs 保留独立锁、InputManager 只做新增场景；构思倾向后者（MVP 零风险），长期前者 |
+| B | IsOperating 锁迁移 | **已解答（2026-08-25）**：锁已删除（D3），无迁移对象；InputManager 若落地只解决新增场景（Modal 打断会话等） |
 | C | UIManager 是否管理卡牌内 SortingOrder | 不管（Canvas 级 vs 元素级分离，§3.2）；若未来出现卡牌跨 Canvas 排序需求再评估 |
 | D | 落地时机 | 两者均为待定：出现 Modal 打断会话 / Canvas 层级冲突时触发，不提前实现 |
 
@@ -176,3 +176,4 @@ MVP 无文件变更。
 | 日期 | 变更 |
 |------|------|
 | 2026-08-25 | v0.1 构思稿：InputManager（全局交互门：Normal/CardOperating/TargetSelecting/Modal 模式 + 全局门×视图态分层 + 事件驱动切换）、UIManager（CanvasLayer 枚举 + 注册表统一 SortingOrder，Mask 层约束天然保证）、MVP 均不落地（InteractState + 既有 Canvas 结构承担）、落地触发条件与待讨论点 |
+| 2026-08-25 | v0.2：IsOperating 锁删除同步（D3 决议）——§2.3 锁关系表述与 §6-B 更新（无迁移对象）；MVP 边界不变 |

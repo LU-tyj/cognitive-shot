@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using Data.Card;
 using UnityEngine;
 
-namespace Data.Card
+namespace Gameplay.Card
 {
     [Serializable]
-    public class CardCostSpec
+    public class CostData
     {
         [SerializeField] private int _discardCount;
         [SerializeField] private List<CardSuit> _requiredSuits = new();

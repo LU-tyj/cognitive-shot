@@ -30,6 +30,10 @@ namespace Gameplay.Card
         [Header("特效")]
         [SerializeField] private float _glowPulseDuration = 1.5f;
         [SerializeField] private float _highlightOutlineWidth = 10f;
+        [SerializeField] private float _selectedOutlineWidth = 16f;
+        [SerializeField] private Color _playableOutlineColor = new(0.35f, 0.75f, 0.35f); // 可打出：绿
+        [SerializeField] private Color _validOutlineColor = new(0.85f, 0.90f, 1.00f);   // 会话合法：淡蓝白
+        [SerializeField] private Color _selectedOutlineColor = new(1.00f, 0.85f, 0.30f); // 会话已选：金
 
         private RectTransform _rect;
         private Material _fxMaterial;
@@ -42,6 +46,11 @@ namespace Gameplay.Card
 
         private static readonly int GlowIntensityId = Shader.PropertyToID("_GlowIntensity");
         private static readonly int OutlineWidthId = Shader.PropertyToID("_OutlineWidth");
+        private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
+
+        private bool _playableOutline;
+        private bool _validOutline;
+        private bool _selectedOutline;
 
         public static bool IsOperating { get; private set; }
         public bool IsThisOperating { get; private set; }
@@ -263,14 +272,53 @@ namespace Gameplay.Card
         }
 
         /// <summary>
-        /// 可打出高亮：描边参数切换。无 CardFX 材质时静默跳过。
+        /// 描边三通道（playable/valid/selected）统一收敛到 ApplyOutline，
+        /// 优先级 selected > valid > playable。通道互斥由会话生命周期保证：
+        /// 会话期间 playable 全关（valid/selected 接管），会话外 valid/selected 关闭。
+        /// 无 CardFX 材质时静默跳过。
         /// </summary>
         public void SetPlayableHighlight(bool on)
+        {
+            _playableOutline = on;
+            ApplyOutline();
+        }
+
+        public void SetValidOutline(bool on)
+        {
+            _validOutline = on;
+            ApplyOutline();
+        }
+
+        public void SetTargetSelected(bool on)
+        {
+            _selectedOutline = on;
+            ApplyOutline();
+        }
+
+        private void ApplyOutline()
         {
             if (_fxMaterial == null)
                 return;
 
-            _fxMaterial.SetFloat(OutlineWidthId, on ? _highlightOutlineWidth : 0f);
+            if (_selectedOutline)
+            {
+                _fxMaterial.SetColor(OutlineColorId, _selectedOutlineColor);
+                _fxMaterial.SetFloat(OutlineWidthId, _selectedOutlineWidth);
+            }
+            else if (_validOutline)
+            {
+                _fxMaterial.SetColor(OutlineColorId, _validOutlineColor);
+                _fxMaterial.SetFloat(OutlineWidthId, _highlightOutlineWidth);
+            }
+            else if (_playableOutline)
+            {
+                _fxMaterial.SetColor(OutlineColorId, _playableOutlineColor);
+                _fxMaterial.SetFloat(OutlineWidthId, _highlightOutlineWidth);
+            }
+            else
+            {
+                _fxMaterial.SetFloat(OutlineWidthId, 0f);
+            }
         }
 
         /// <summary>

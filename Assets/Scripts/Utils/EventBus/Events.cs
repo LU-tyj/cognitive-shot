@@ -51,4 +51,9 @@ namespace Utils.EventBus
     {
         public int Ember;
     }
+
+    public struct TargetCardClickedEvent : IEvent
+    {
+        public int CardId;
+    }
 }

@@ -6,7 +6,7 @@ using Utils.EventBus;
 
 namespace Gameplay.BattleField.Node
 {
-    public class NodeView : MonoBehaviour, ITargetView,
+    public class NodeView : MonoBehaviour,
         IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {
         [Header("3-Layer Images")]
@@ -51,12 +51,10 @@ namespace Gameplay.BattleField.Node
 
         private void OnEnable()
         {
-            TargetSelector.Instance?.RegisterView(Model.NodeId, this);
         }
 
         private void OnDisable()
         {
-            TargetSelector.Instance?.UnregisterView(Model.NodeId);
         }
         #endregion
 

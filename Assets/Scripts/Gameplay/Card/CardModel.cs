@@ -16,7 +16,7 @@ namespace Gameplay.Card
         public CardType Type               => _data.Type;
         public CardSuit Suits              => _data.Suits;
         public CardRarity Rarity           => _data.Rarity;
-        public CardCostSpec Cost           => _data.Cost;
+        public CostData Cost               => _data.Cost;
         public TargetType TargetType       => _data.TargetType;
         public SelectionMode SelectionMode => _data.SelectionMode;
         public int TargetCount             => _data.TargetCount;
@@ -37,7 +37,7 @@ namespace Gameplay.Card
         #region ITarget / ITargetSource
         public int EntityId => CardId;
 
-        public ITargetSource AsTargetSource() => new CardTargetSource(this);
+        //public ITargetSource AsTargetSource() => new CardTargetSource(this);
         #endregion
     }
 }

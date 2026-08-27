@@ -41,7 +41,7 @@ namespace Data.Card
         [SerializeField] private CardType _type = CardType.Attack;
         [SerializeField] private CardSuit _suits;
         [SerializeField] private CardRarity _rarity = CardRarity.None;
-        [SerializeField] private CardCostSpec _cost = new();
+        [SerializeField] private CostData _cost = new();
         [SerializeField] private TargetType _targetType = TargetType.None;
         [SerializeField] private SelectionMode _selectionMode = SelectionMode.None;
         [SerializeField] private int _targetCount = 1;
@@ -55,7 +55,7 @@ namespace Data.Card
         public CardType Type => _type;
         public CardSuit Suits => _suits;
         public CardRarity Rarity => _rarity;
-        public CardCostSpec Cost => _cost;
+        public CostData Cost => _cost;
         public TargetType TargetType => _targetType;
         public SelectionMode SelectionMode => _selectionMode;
         public int TargetCount => _targetCount;

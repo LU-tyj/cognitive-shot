@@ -77,7 +77,7 @@ Random 卡牌（盲击/探风）**不经过步骤链**——无玩家输入等�
 
 ## 3. 与 TargetSelector 的桥接
 
-TargetSelector 入口已 async 化（target-system-architecture.md §5.3，v5.1）——步骤直接 await，无需回调桥接：
+TargetSelector 入口已 async 化（target-system-architecture.md §5.3）——步骤直接 await，无需回调桥接：
 
 ```csharp
 public sealed class SelectTargetStep : IActionStep<TargetResult>
@@ -120,7 +120,7 @@ public sealed class SelectTargetStep : IActionStep<TargetResult>
 - 取消经 `Cancel()` → 内部 `TrySetCanceled`，await 方收到 `OperationCanceledException`（默认抛出），由链执行器统一捕获（§4）；
 - TCS 完成发生在 Finish 顺序约定之后（Ended 广播先于完成），步骤拿到结果时视图已清理完毕——多步连续选择无残留。
 
-`SelectCostStep` 同理（reason = `TargetingReason.Cost`、`HasCost = true`），构造时传入 `CardCostSpec + ExcludeEntityId`，内部经 `CostSystem.BuildTargetRequest` 生成 ITargetSource 并组装 `TargetingSessionRequest`（cost-system-architecture.md §4）。
+`SelectCostStep` 同理（reason = `TargetingReason.Cost`、`HasCost = true`），构造时传入 `CardCostSpec + ExcludeEntityId`，内部经 `CostSystem.BuildTargetRequest` 生成 ITargetSource 并组装 `TargetingSessionRequest`（cost-system-architecture.md §4）。BuildTargetRequest 同时注入 `PaymentSuitFilter`（ITargetFilter）——会话内每次选择变化后动态重判候选（target-system-architecture.md §3.7）。
 
 ---
 
@@ -331,3 +331,4 @@ MVP 边界：**只有等待玩家输入的交互环节步骤化**（SelectCost /
 |------|------|
 | 2026-08-25 | v0.1 构思稿：IActionStep 三方法接口（用户草图）、ActionContext、UniTaskCompletionSource 桥接 TargetSelector、链执行模型（内联 try/finally + 按构建顺序消费结果 + 统一取消补偿）、SelectCostStep/SelectTargetStep 规格、按卡牌模板组装步骤（D22 延续）、与 ActionQueue 的边界区分、TargetingRequest 废弃 |
 | 2026-08-25 | v0.2：TargetSelector 入口 async 化同步（§3 移除 TCS 桥接，直接 await BeginTargetingAsync）；出牌意图改直调（CardViewController 直调 CardPlayer，EnterTargetMode/ExitTargetMode 移除；DragState 拖出 = 无需目标卡入口：拖出→选代价→释放）；取消表与既有系统关系表更新；CardView（纯渲染）/CardViewController（持 FSM）职责区分；Q1/Q4 决议同步——ActionContext.StepResults（§2.1）、SelectTargetStep 携带 HasCost 组装 TargetingSessionRequest（§3）、HandleStepResult 写 StepResults / Reserve(TargetIds)（§4.2）、子弹零代价链（§5.1）；§9 待讨论 F 更新 + H（多步异类选择经 AS+GA 混合解决，已解答） |
+| 2026-08-25 | v0.3：SelectCostStep 携带 PaymentSuitFilter（动态候选重判，target-system-architecture.md §3.7 联动） |

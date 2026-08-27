@@ -15,6 +15,7 @@ namespace Gameplay.Card.FSM
         private readonly HoverState _hoverState;
         private readonly DragState _dragState;
         private readonly ChoosingState _choosingState;
+        private readonly PlayedState _playedState;
         private readonly DisabledState _disabledState;
 
         public CardViewFSM(CardViewController viewController)
@@ -25,6 +26,7 @@ namespace Gameplay.Card.FSM
             _hoverState    = Create<HoverState>(viewController);
             _dragState     = Create<DragState>(viewController);
             _choosingState = Create<ChoosingState>(viewController);
+            _playedState   = Create<PlayedState>(viewController);
             _disabledState = Create<DisabledState>(viewController);
 
             RegisterTransitions();
@@ -32,17 +34,23 @@ namespace Gameplay.Card.FSM
 
         private void RegisterTransitions()
         {
-            At(_idleState, _hoverState, () => _viewController.IsPointerOver && !_viewController.IsDragging && !_viewController.IsDisabled);
+            // 手势统一：点击任意可打卡 → Choosing（SelectionMode 分流交给打出后的 CardPlayer）；
+            // 拖拽任意可打卡 → Drag。IsPlayable 为会话外可打出轴（§3.6），IsDisabled 为会话暗化轴。
+            At(_idleState, _hoverState, () => _viewController.IsPointerOver && !_viewController.IsDragging && !_viewController.IsDisabled && !_viewController.IsPlayed);
 
-            // Hover → Choosing: 仅 Targeted 模式的卡牌点击时进入交互式目标选择
-            At(_hoverState, _choosingState, () => _viewController.IsSelected && _viewController.SelectionMode == SelectionMode.Targeted);
+            At(_hoverState, _choosingState, () => _viewController.IsSelected && _viewController.IsPlayable && !_viewController.IsDisabled);
 
-            // Hover → Drag: None / Random / All 模式走现有拖拽路径
-            At(_hoverState, _dragState, () => _viewController.IsDragging || (_viewController.IsSelected && _viewController.SelectionMode != SelectionMode.Targeted));
+            At(_hoverState, _dragState, () => _viewController.IsDragging && _viewController.IsPlayable && !_viewController.IsDisabled);
 
-            At(_hoverState, _idleState, () => !_viewController.IsPointerOver && !_viewController.IsDragging && !_viewController.IsSelected);
-            At(_dragState, _idleState, () => !_viewController.IsDragging && !_viewController.IsSelected);
-            At(_choosingState, _idleState, () => !_viewController.IsSelected);
+            // 会话中 IsPlayable=false：选中卡不被锁死在 Hover（指针离开即回 Idle）
+            At(_hoverState, _idleState, () => !_viewController.IsPointerOver && !_viewController.IsDragging && (!_viewController.IsSelected || !_viewController.IsPlayable));
+
+            // 同源多过渡谓词必须互斥：BaseStateMachine 的 Transitions 为 HashSet，不保证注册顺序
+            At(_dragState, _playedState, () => _viewController.IsPlayed);
+            At(_dragState, _idleState, () => !_viewController.IsDragging && !_viewController.IsPlayed);
+            At(_choosingState, _playedState, () => _viewController.IsPlayed);
+            At(_choosingState, _idleState, () => !_viewController.IsSelected && !_viewController.IsPlayed);
+            At(_playedState, _idleState, () => !_viewController.IsPlayed);
             Any(_disabledState, () => _viewController.IsDisabled);
             At(_disabledState, _idleState, () => !_viewController.IsDisabled);
         }

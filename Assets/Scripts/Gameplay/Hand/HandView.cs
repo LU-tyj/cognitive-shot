@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Gameplay.Card;
-using Gameplay.Hand;
 using Managers;
 using UnityEngine;
 using UnityEngine.Splines;
@@ -81,7 +80,7 @@ namespace UI
             if (manager == null || pool == null) return;
 
             // 1. 移除视图中已不在手牌快照的卡
-            var modelIds = new HashSet<string>();
+            var modelIds = new HashSet<int>();
             foreach (var model in manager.HandModels)
                 modelIds.Add(model.CardId);
 
@@ -93,7 +92,7 @@ namespace UI
             }
 
             // 2. 按快照顺序重建显示顺序，缺失的从池中取
-            var existing = new Dictionary<string, CardViewController>();
+            var existing = new Dictionary<int, CardViewController>();
             foreach (var card in cards)
                 existing[card.CardId] = card;
 

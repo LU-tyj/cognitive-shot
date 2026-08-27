@@ -29,6 +29,14 @@ namespace Gameplay.Card
             return true;
         }
 
+        /// <summary>出牌意图（CardViewController.PlayedState.OnEnter 直调）。</summary>
+        public void OnPlayRequested(int cardId)
+        {
+            // TODO: 1. 查 CardModel → CostSystem.CanPlay 校验
+            //       2. None 模式直接执行；否则 BeginTargeting(Cost) 支付会话 → 效果目标会话
+            //       3. 会话成功 → ExecuteCard；失败 → 对应 CardViewController.NotifyCancelled()
+        }
+
         private void OnEnterTargetMode(/* EnterTargetMode e */)
         {
             // TODO: 1. 通过 CardId 查 CardModel → model.AsTargetSource()

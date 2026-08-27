@@ -5,20 +5,22 @@ using UnityEngine.UI;
 
 using Gameplay.Card.FSM;
 using Gameplay.Target;
+using Utils.EventBus;
 
 namespace Gameplay.Card
 {
     /// <summary>
     /// 卡牌交互控制层（UGUI 版）。挂载在 Card 根上。
-    /// 职责：输入事实记录者（IPointer* 写组①标志位）+ FSM owner + 状态视觉调用者。
+    /// 职责：输入事实记录者（IPointer* 写组①标志位）+ FSM owner + 状态视觉调用者 + ITargetView（会话视图契约）。
     /// </summary>
-    public class CardViewController : MonoBehaviour,
+    public class CardViewController : MonoBehaviour, ITargetView,
         IPointerEnterHandler, IPointerExitHandler,
         IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
     {
         [SerializeField] private int _baseSortingOrder = 0;
         [SerializeField] private float _hoverLift = 40f;
         [SerializeField] private CardView _view;
+        [SerializeField] private CardPlayer _cardPlayer;
 
         private RectTransform _rect;
         private Canvas _canvas;
@@ -26,6 +28,8 @@ namespace Gameplay.Card
         private bool _lastRaycastTarget = true;
         private CardViewFSM _fsm;
         private CardModel _model;
+        private InteractState _interactState = InteractState.Normal;
+        private TargetingSessionContext _sessionContext;
 
         private const int ElevatedSortingOffset = 1000;
         private const float HoverScale = 1.25f;
@@ -37,12 +41,16 @@ namespace Gameplay.Card
         public bool IsDragging { get; set; }
         public bool IsSelected { get; set; }
         public bool IsDisabled { get; set; }
+        public bool IsPlayable { get; private set; }
+        public bool IsPlayed { get; private set; }
 
-        public string CardId { get; private set; }
-        public SelectionMode SelectionMode { get; set; }
+        public int CardId { get; private set; }
 
         public Vector2 OriginalPosition { get; set; }
         public float OriginalRotation { get; set; }
+
+        /// <summary>当前 Choosing 卡（PlayZoneMask 点击提交/取消的访问点）。</summary>
+        public static CardViewController CurrentChoosingCard { get; private set; }
 
         #region Unity生命周期
 
@@ -57,6 +65,8 @@ namespace Gameplay.Card
 
             if (_view == null)
                 _view = GetComponent<CardView>();
+            if (_cardPlayer == null)
+                _cardPlayer = FindFirstObjectByType<CardPlayer>();
 
             SetupSortCanvas();
             SetupHoverHitZone();
@@ -101,36 +111,25 @@ namespace Gameplay.Card
             _fsm.Start();
         }
 
-        private void OnEnable()
-        {
-            if (TargetSelector.Instance != null)
-            {
-                TargetSelector.Instance.OnConfirmed += OnTargetConfirmed;
-                TargetSelector.Instance.OnCancelled += OnTargetCancelled;
-            }
-        }
-
-        private void OnDisable()
-        {
-            if (TargetSelector.Instance != null)
-            {
-                TargetSelector.Instance.OnConfirmed -= OnTargetConfirmed;
-                TargetSelector.Instance.OnCancelled -= OnTargetCancelled;
-            }
-        }
-
         private void Update()
         {
-            // 防穿透：操作锁开启时，非操作卡的 raycastTarget 关闭（载体从 BoxCollider 换为 raycastTarget）
-            bool target = _view.IsThisOperating || !CardView.IsOperating;
-            if (target != _lastRaycastTarget)
+            // 防穿透（操作锁关闭非操作卡射线）仅会话外生效：会话中 Dimmed 须保持
+            // raycastTarget 吞点击、Highlighted 须可点选（D3），翻转会在悬停他卡时误关合法目标
+            if (_interactState == InteractState.Normal && !IsPlayed)
             {
-                _lastRaycastTarget = target;
-                foreach (var graphic in _graphics)
-                    graphic.raycastTarget = target;
+                bool target = _view.IsThisOperating || !CardView.IsOperating;
+                if (target != _lastRaycastTarget)
+                    ApplyRaycastTargets(target);
             }
 
             _fsm.Update();
+        }
+
+        private void ApplyRaycastTargets(bool on)
+        {
+            _lastRaycastTarget = on;
+            foreach (var graphic in _graphics)
+                graphic.raycastTarget = on;
         }
 
         private void FixedUpdate()
@@ -146,12 +145,15 @@ namespace Gameplay.Card
         {
             _model = model;
             CardId = model.CardId;
-            SelectionMode = model.SelectionMode;
 
             IsDisabled = false;
             IsDragging = false;
             IsPointerOver = false;
             IsSelected = false;
+            IsPlayable = true;
+            IsPlayed = false;
+            _interactState = InteractState.Normal;
+            _sessionContext = null;
 
             if (_view != null)
                 _view.ApplyCardData(model.Data);
@@ -164,13 +166,22 @@ namespace Gameplay.Card
             _view.KillAll();
             _view.SetGray(false);
             _view.PlayRarityGlow(false);
+            _view.SetPlayableHighlight(false);
+            _view.SetValidOutline(false);
+            _view.SetTargetSelected(false);
             if (_view.IsThisOperating)
                 _view.SetOperating(false);
+            if (CurrentChoosingCard == this)
+                CurrentChoosingCard = null;
 
             IsDisabled = false;
             IsDragging = false;
             IsPointerOver = false;
             IsSelected = false;
+            IsPlayable = true;
+            IsPlayed = false;
+            _interactState = InteractState.Normal;
+            _sessionContext = null;
 
             _model = null;
         }
@@ -215,6 +226,7 @@ namespace Gameplay.Card
 
         public void OnPointerEnter(PointerEventData eventData)
         {
+            // 不设隔断守卫：IsPointerOver 保持新鲜，取消/Dimmed 退出后 Hover 无缝恢复
             IsPointerOver = true;
         }
 
@@ -225,6 +237,11 @@ namespace Gameplay.Card
 
         public void OnBeginDrag(PointerEventData eventData)
         {
+            // 输入隔断：Dimmed（IsDisabled）/ Played 冻结；会话中、不可打不进入拖拽
+            if (IsDisabled || IsPlayed)
+                return;
+            if (_interactState != InteractState.Normal || !IsPlayable)
+                return;
             IsDragging = true;
         }
 
@@ -236,14 +253,44 @@ namespace Gameplay.Card
         public void OnEndDrag(PointerEventData eventData)
         {
             IsDragging = false;
+            if (IsDisabled || IsPlayed)
+                return;
+            if (_interactState != InteractState.Normal || !IsPlayable)
+                return;
+            if (PlayZoneMask.Instance != null && PlayZoneMask.Instance.ContainsScreenPoint(eventData.position))
+                Play();
         }
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (eventData.button == PointerEventData.InputButton.Left)
+            // 输入隔断：Dimmed（IsDisabled）吞点击、Played 冻结
+            if (IsDisabled || IsPlayed)
+                return;
+
+            bool left = eventData.button == PointerEventData.InputButton.Left;
+
+            if (_interactState != InteractState.Normal)
+            {
+                // 会话中（Highlighted）：点击 = 选中切换，经事件上报（合法性由视图交互态保证）
+                if (!left)
+                    return; // 右键吞掉：会话取消走 Mask/背景点击
                 IsSelected = !IsSelected;
-            else if (eventData.button == PointerEventData.InputButton.Right)
-                IsSelected = false;
+                _view?.SetTargetSelected(IsSelected);
+                EventBus<TargetCardClickedEvent>.Publish(new TargetCardClickedEvent { CardId = CardId });
+                return;
+            }
+
+            if (!IsPlayable)
+            {
+                if (!left)
+                    IsSelected = false; // 右键始终可取消
+                return;
+            }
+
+            if (left)
+                IsSelected = !IsSelected; // 点选 → Choosing；再点 → 取消
+            else
+                IsSelected = false;       // 右键取消 Choosing
         }
 
         #endregion
@@ -313,14 +360,25 @@ namespace Gameplay.Card
 
         public void SetChoosing()
         {
-            _view.ScaleTo(Vector3.one * 1.3f, 0.15f);
+            CurrentChoosingCard = this;
+            _view.ScaleTo(Vector3.one * HoverScale, 0.15f);
             ElevateSorting();
             _view.SetOperating(true);
         }
 
         public void ClearChoosing()
         {
+            if (CurrentChoosingCard == this)
+                CurrentChoosingCard = null;
             _view.SetOperating(false);
+        }
+
+        public void SetPlayed()
+        {
+            // 不持操作锁：等待期间锁会让 Update 防穿透翻转误关其他卡射线（会话卡须可点选）
+            _view.ScaleTo(Vector3.one * HoverScale, 0.15f);
+            _view.MoveTo(OriginalPosition + Vector2.up * _hoverLift, 0.15f);
+            ElevateSorting();
         }
 
         public void SetDisabled()
@@ -339,21 +397,41 @@ namespace Gameplay.Card
 
         public void KillAll() => _view.KillAll();
 
-        private void OnTargetConfirmed(TargetResult _) => NotifyUsed();
-        private void OnTargetCancelled() => NotifyCancelled();
+        #endregion
 
-        private void NotifyUsed()
+        #region 打出与取消（CardPlayer 回调面）
+
+        /// <summary>提交打出（Choosing 点击合法区域 / Drag 松手合法区域）→ FSM 进入 PlayedState。</summary>
+        public void Play()
         {
-            _fsm.ForceSetState(_fsm.IdleState);
-            PlayUseAnimation();
+            IsPlayed = true;
         }
 
-        private void NotifyCancelled()
+        /// <summary>Choosing 取消（Mask 右键 / 卡右键 / 再点卡）→ FSM 回 Idle。</summary>
+        public void CancelChoosing()
         {
-            _fsm.ForceSetState(_fsm.IdleState);
+            IsSelected = false;
         }
 
-        private void PlayUseAnimation()
+        /// <summary>CardPlayer 会话取消时调用：Played → Idle；清 IsSelected 防 Hover→Choosing 重入。</summary>
+        public void NotifyCancelled()
+        {
+            IsPlayed = false;
+            IsSelected = false;
+        }
+
+        public void NotifyPlayRequested()
+        {
+            _cardPlayer?.OnPlayRequested(CardId);
+        }
+
+        public void BindCardPlayer(CardPlayer cardPlayer)
+        {
+            _cardPlayer = cardPlayer;
+        }
+
+        /// <summary>打出成功动画（CardPlayer 成功路径调用，完成后由 CardPlayer 回收）。</summary>
+        public void PlayUseAnimation()
         {
             _view.PlayUseAnimation(() =>
                 Debug.Log($"[CardView] Use animation finished: {name}"));
@@ -362,12 +440,65 @@ namespace Gameplay.Card
 
         #endregion
 
-        #region 静态辅助
+        #region ITargetView（会话视图契约，target-system-architecture.md §3.3）
 
-        public static bool IsPointerInPlayZone()
+        /// <summary>
+        /// 交互态分发（唯一调用方为 HandView）：Dimmed → Disabled 暗化吞点击；
+        /// Highlighted → Valid 描边可点选；Normal → 会话外常态。发起卡（IsPlayed）豁免。
+        /// </summary>
+        public void SetInteractState(InteractState state)
         {
-            var ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
-            return Physics.Raycast(ray, out _, float.MaxValue, LayerMask.GetMask("PlayZone"));
+            if (IsPlayed)
+                return; // 发起卡豁免兜底（§5.6 由 HandView 跳过，此处双保险）
+
+            _interactState = state;
+            switch (state)
+            {
+                case InteractState.Dimmed:
+                    ApplyRaycastTargets(true); // 保持射线以吞点击（点击分支 IsDisabled 守卫吞掉）
+                    EnterDisabled();
+                    ClearSessionSelection();
+                    _view?.SetTargetSelected(false);
+                    _view?.SetValidOutline(false);
+                    break;
+                case InteractState.Highlighted:
+                    ApplyRaycastTargets(true); // 保持射线以点选上报
+                    ExitDisabled();
+                    _view?.SetValidOutline(true);
+                    break;
+                default:
+                    ExitDisabled();
+                    ClearSessionSelection();
+                    _view?.SetValidOutline(false);
+                    _view?.SetTargetSelected(false);
+                    break;
+            }
+        }
+
+        public void SetTargetingContext(TargetingSessionContext context)
+        {
+            _sessionContext = context;
+            if (context == null)
+                _view?.SetTargetSelected(false);
+        }
+
+        /// <summary>IsDisabled=true 的唯一写入入口（Dimmed 经此进入 FSM DisabledState）。</summary>
+        public void EnterDisabled()
+        {
+            if (IsPlayed)
+                return;
+            IsDisabled = true;
+        }
+
+        public void ExitDisabled()
+        {
+            IsDisabled = false;
+        }
+
+        /// <summary>会话结束清理：防 IsSelected 残留 + IsPlayable 恢复后 Hover→Choosing 重入。</summary>
+        public void ClearSessionSelection()
+        {
+            IsSelected = false;
         }
 
         #endregion

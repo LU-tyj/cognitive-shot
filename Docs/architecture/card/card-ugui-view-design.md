@@ -1,17 +1,17 @@
 ---
 title: "卡牌视图 UGUI 重构设计规格"
 status: reviewing
-last_updated: 2026-08-19
+last_updated: 2026-08-27
 last_published: null
-related: [card-view-architecture.md, card-play-targeting-design.md, ../../gdd/systems/04-card-system.md, ../../gdd/core/02-core-rules.md]
+related: [card-view-architecture.md, card-play-targeting-design.md, ../target/target-system-architecture.md, ../../gdd/systems/04-card-system.md, ../../gdd/core/02-core-rules.md]
 ---
 
 # 卡牌视图 UGUI 重构设计规格
 
 **项目：** Cognitive Shot
-**版本：** v3.0（UGUI 重构）
+**版本：** v3.1（出牌手势统一 + 会话视图契约）
 **状态：** Reviewing
-**最后更新：** 2026-08-18
+**最后更新：** 2026-08-27
 
 ---
 
@@ -29,7 +29,7 @@ related: [card-view-architecture.md, card-play-targeting-design.md, ../../gdd/sy
 4. **卡面特效** — 混合方案：自定义 UGUI Shader（呼吸光晕/描边/流光）+ DOTween（transform 与材质参数动画）
 5. **HandView 最小适配** — 保留 Spline 布局结构，仅适配新接口；坐标转换遗留问题标注为已知问题
 
-不在本次范围：出牌流程（CardPlayer 骨架）、目标选择视觉（BezierArrows 已删除，ChoosingState 仅保留放大微浮）、手牌布局专项（分辨率适配）。
+v3.1 起纳入：出牌手势（§4.5/§5/§6）与会话视图契约（§4.6）。仍不在范围：CardPlayer 结算链路、HandView 的 Playable/InteractState 接线（TargetSystem 落地时进行）、手牌布局专项（分辨率适配）。
 
 ### 1.2 组件架构
 
@@ -41,17 +41,17 @@ CardModel (纯C#)                       ← 运行时本体（暴露 Type/Suits/
                  │
                  │ CardViewPool.Get(model) → Initialize(model)
                  ▼
-CardViewController (MB, Card 根)       ← 输入标志位 + FSM owner + 状态视觉调用
-  ├─ 标志位: IsPointerOver / IsDragging / IsSelected / IsDisabled
-  └─ CardViewFSM (纯C#，零改动)       ← Idle/Hover/Drag/Choosing/Disabled
+CardViewController (MB, Card 根)       ← 输入标志位 + FSM owner + 状态视觉调用 + ITargetView
+  ├─ 标志位: IsPointerOver / IsDragging / IsSelected / IsDisabled / IsPlayable / IsPlayed
+  └─ CardViewFSM (纯C#)               ← Idle/Hover/Drag/Choosing/Played/Disabled
         │ State.OnEnter → Controller.SetXxx()
         ▼
 CardView (MB, Card 根, UGUI 版)       ← 显示原语：元素引用 + 数据绑定 + 动画 + 特效
 ```
 
 - `CardView` 沿用原类名与职责边界（显示原语：动画执行 + 颜色/置灰控制 + 全局操作锁），仅渲染载体从 SpriteRenderer 换成 UGUI 元素。
-- `CardViewController` 沿用原职责（输入事实记录者 + FSM owner + 状态视觉调用者），仅适配 UGUI 坐标/排序/射线机制。
-- `CardViewFSM` + 5 个 State、`CardViewPool` **零逻辑改动**。
+- `CardViewController` 沿用原职责（输入事实记录者 + FSM owner + 状态视觉调用者），适配 UGUI 坐标/排序/射线机制；v3.1 起实现 `ITargetView`（目标选择会话视图契约，§4.6）。
+- `CardViewPool` **零逻辑改动**。
 
 ### 1.3 方案选型记录
 
@@ -76,7 +76,7 @@ CardView (MB, Card 根, UGUI 版)       ← 显示原语：元素引用 + 数据
 
 注意：**无学派字段**——学派（Scout/Bombard/Obscure）为已移除的设计构思（GDD v2.11，§4.2），颜色倾向由花色（CardSuit）表达，不存每张卡上。
 
-### 2.2 CardCostSpec（`[Serializable]` 纯 C#）
+### 2.2 CostData（`[Serializable]` 纯 C#，自 CardCostSpec 更名）
 
 代价表达式，嵌入 CardDataSo：
 
@@ -100,7 +100,7 @@ CardView (MB, Card 根, UGUI 版)       ← 显示原语：元素引用 + 数据
 | 新增 | `CardType Type` | 类型徽章文字来源 |
 | 新增 | `CardSuit Suits` | 自身花色（ValuePanel 宝石） |
 | 新增 | `CardRarity Rarity` | 边框着色/材质参数 |
-| 新增 | `CardCostSpec Cost` | 代价表达式（CostPanel 宝石） |
+| 新增 | `CostData Cost` | 代价表达式（CostPanel 宝石） |
 | 保留 | CardId / CardName / CardDescription / CardIcon / CardBack / BaseCost / TargetType / SelectionMode / TargetCount | 不变 |
 | 删除 | `BaseDamage` | GDD 无攻击力概念，伤害由效果层决定 |
 | 删除 | `CardCover` | 与 CardIcon 职责重叠 |
@@ -164,11 +164,16 @@ CardView (MB, Card 根, UGUI 版)       ← 显示原语：元素引用 + 数据
   SetGray(bool)                         CanvasGroup alpha 置灰
   SetOperating(bool)                    全局操作锁（静态 IsOperating 保留）
 
-特效:
+特效（描边三通道统一收敛到 ApplyOutline，优先级 selected > valid > playable）:
   PlayRarityGlow(bool on)               Rare 金色呼吸：DOFloat 驱动 _GlowIntensity 0↔1 循环
-  SetPlayableHighlight(bool on)         可打出高亮：描边参数切换（Shader）
+  SetPlayableHighlight(bool on)         可打出描边（会话外，绿，宽 10）——写 _playableOutline 标志
+  SetValidOutline(bool on)              会话合法候选描边（淡蓝白，宽 10）——写 _validOutline 标志
+  SetTargetSelected(bool on)            会话已选中描边（金，宽 16）——写 _selectedOutline 标志
   PlayUseAnimation(Action onComplete)   出牌动画：放大 + DOFade 淡出，回调发布 CardUseAnimationFinished
 ```
+
+- 三通道颜色/宽度为序列化字段（`_playableOutlineColor` / `_validOutlineColor` / `_selectedOutlineColor` / `_selectedOutlineWidth`），默认值见代码。
+- 通道互斥由会话生命周期保证：**会话期间 playable 全关**（valid/selected 接管），**会话外 valid/selected 关闭**（playable 恢复）。同一材质参数 `_OutlineWidth`/`_OutlineColor` 由 `ApplyOutline()` 唯一写入。
 
 ### 3.3 特效实现（混合方案）
 
@@ -216,66 +221,149 @@ CardView (MB, Card 根, UGUI 版)       ← 显示原语：元素引用 + 数据
 | `ClearHover` | 释放操作锁 |
 | `SetDrag` | KillAll → 放大 1.1 + 旋转归零 + 置顶 + 操作锁 |
 | `ClearDrag` | KillAll + 释放操作锁 |
-| `SetChoosing` | KillAll → 放大 1.3 + 置顶 + 操作锁（BezierArrows 已删除，箭头视觉留给目标选择专项） |
-| `ClearChoosing` | 释放操作锁 |
+| `SetChoosing` | KillAll → 放大 1.25 + 置顶 + 操作锁；设 `CurrentChoosingCard = this`（PlayZoneMask 点击提交/取消的访问点） |
+| `ClearChoosing` | 释放操作锁；清除 `CurrentChoosingCard`（仅当指向自己） |
+| `SetPlayed` | KillAll → 放大 1.25 + 上移 + 置顶（视觉同 Hover）；**不持操作锁**（见 §4.3） |
 | `SetDisabled` | KillAll → 同 Idle + CanvasGroup 置灰 |
 | `ClearDisabled` | 取消置灰 |
 | `FollowMouse` | RectTransformUtility 跟手：鼠标换算到父节点局部空间并减去锚点参考点偏移（与 CardRoot 位置/锚点解耦） |
 
-### 4.3 防穿透机制（保留现有实现）
+### 4.3 防穿透机制（仅会话外生效）
 
-现有实现为 `CardView.IsOperating` 静态全局锁 + `CardViewController.Update()` 中关闭非操作卡的射线载体：
+`CardView.IsOperating` 静态全局锁 + `CardViewController.Update()` 中关闭非操作卡的射线载体：
 
 ```csharp
-_col.enabled = _view.IsThisOperating || !CardView.IsOperating;
+if (_interactState == InteractState.Normal && !IsPlayed)
+{
+    bool target = _view.IsThisOperating || !CardView.IsOperating;
+    if (target != _lastRaycastTarget)
+        ApplyRaycastTargets(target);
+}
 ```
 
-UGUI 化后载体从 `BoxCollider` 换为 `raycastTarget`，逻辑不变：操作一张卡时其余卡的 Image 不接收射线。
+- **会话外**（Normal 且非 Played）：逻辑与旧版一致——操作一张卡时其余卡的 Image 不接收射线，防 Hover 振荡与穿透。
+- **会话中 / Played 卡**：翻转**关闭**（D3 决议）——Dimmed 必须保持 raycastTarget 吞点击（点击分支被 IsDisabled 守卫吞掉）、Highlighted 必须可点选上报；翻转会在悬停他卡时误关合法目标。`SetInteractState(Dimmed/Highlighted)` 内强制 `ApplyRaycastTargets(true)` 恢复射线。
+- PlayedState 因此**不持操作锁**：否则等待期间锁会让其他卡射线被误关，支付选择会话无法进行。
 
-### 4.4 池化接口（不变）
+### 4.4 池化接口
 
-`Initialize(model)` / `Reset()` 签名与流程不变；`CardViewPool` 代码零改动，prefab 由用户在 Editor 替换为新 UGUI 版。
+`Initialize(model)` / `Reset()` 签名与流程不变；新增标志复位：`IsPlayable = true`（默认可打，由 HandView 逐牌重算）、`IsPlayed = false`、`_interactState = Normal`、`_sessionContext = null`、三描边通道关闭、`CurrentChoosingCard` 清除。`CardViewPool` 代码零改动，prefab 由用户在 Editor 替换为新 UGUI 版。
+
+### 4.5 打出流程与取消（CardPlayer 回调面）
+
+| 方法 | 行为 |
+|---|---|
+| `Play()` | `IsPlayed = true` → FSM 进入 PlayedState（Choosing 点击合法区域 / Drag 松手合法区域两路径调用） |
+| `CancelChoosing()` | `IsSelected = false` → Choosing 回 Idle（Mask 右键调用） |
+| `NotifyCancelled()` | **CardPlayer 会话取消时调用**：`IsPlayed = false`（Played → Idle）+ `IsSelected = false`（防 IsPlayable 恢复后 Hover→Choosing 重入） |
+| `NotifyPlayRequested()` | `_cardPlayer?.OnPlayRequested(CardId)`（PlayedState.OnEnter 直调） |
+| `BindCardPlayer(CardPlayer)` | CardPlayer 引用注入点（`[SerializeField]` + Awake `FindFirstObjectByType` 兜底） |
+| `PlayUseAnimation()` | 打出成功动画（CardPlayer 成功路径调用，完成后由 CardPlayer 回收） |
+
+### 4.6 会话视图契约（ITargetView + Playable 轴）
+
+`CardViewController` 实现 `ITargetView`（规格见 target-system-architecture.md §3.3/§5.2）：
+
+| 方法 | 行为 |
+|---|---|
+| `SetInteractState(InteractState)` | 交互态分发（唯一调用方 HandView）：**Dimmed** → 强制恢复射线 + `EnterDisabled()`（→ FSM DisabledState，灰化吞点击）+ 清选中视觉；**Highlighted** → 强制恢复射线 + `ExitDisabled()` + Valid 描边；**Normal** → `ExitDisabled()` + `ClearSessionSelection()` + 清 valid/selected 描边。**IsPlayed 卡直接 return**（发起卡豁免兜底，§5.6） |
+| `SetTargetingContext(context)` | 存上下文引用；**null = 退出会话** → 清选中视觉 |
+| `EnterDisabled()/ExitDisabled()` | `IsDisabled=true` 的唯一写入入口（Dimmed 经此进入 DisabledState，不直接写标志位）；EnterDisabled 对 IsPlayed 卡豁免 |
+| `ClearSessionSelection()` | `IsSelected = false`——会话结束清理，防 IsSelected 残留导致 Hover→Choosing 重入 |
+| `SetPlayable(bool)` | Playable 轴（唯一调用方 HandView，target doc §3.6）：写 IsPlayable + `SetPlayableHighlight`（会话外绿色描边）；会话期间 HandView 统一关闭 |
+
+**写入者约定**：`IsDisabled` 只经 `EnterDisabled/ExitDisabled` 写；`IsPlayed` 只经 `Play/NotifyCancelled` 写；`IsPlayable` 只经 `SetPlayable` 写；`IsSelected` 只经点击事件与 `ClearSessionSelection/NotifyCancelled` 写——外部系统不直接赋值标志位。
+
+### 4.7 输入分支
+
+- **隔断守卫**：`OnPointerClick` / `OnBeginDrag` 入口 `if (IsDisabled || IsPlayed) return;`——Dimmed 吞点击、Played 冻结。`OnPointerEnter/Exit` 不设防（IsPointerOver 保持新鲜，取消/Dimmed 退出后 Hover 无缝恢复）。
+- **会话中**（`_interactState != Normal`，即 Highlighted）：左键 = 选中切换（翻转 IsSelected + `SetTargetSelected(IsSelected)` + `EventBus<TargetCardClickedEvent>.Publish`，合法性由视图交互态保证）；右键吞掉（会话取消走 Mask/背景点击）。
+- **会话外**：不可打（`!IsPlayable`）→ 左键忽略（右键仍可清 IsSelected）；可打 → 左键翻转 IsSelected（→ Choosing；再点取消），右键清 IsSelected（取消 Choosing）。
+- **拖拽**：`OnBeginDrag` 仅 Normal + IsPlayable 时写 IsDragging；`OnEndDrag` 置 IsDragging=false 后，Normal + IsPlayable 且 `PlayZoneMask.ContainsScreenPoint(eventData.position)` → `Play()`，否则归位。
 
 ---
 
-## 5. CardViewFSM 与 States（零改动）
+## 5. CardViewFSM 与 States
 
-`CardViewFSM.cs` + 5 个 State 文件**不做任何修改**——仍只依赖 `CardViewController` 的标志位（`IsPointerOver` / `IsDragging` / `IsSelected` / `IsDisabled` / `SelectionMode`）与 `SetXxx()` 方法签名。
+v3.1 起 6 个状态：Idle / Hover / Drag / Choosing / **Played** / Disabled。手势统一：**点击任意可打卡 → Choosing，拖拽任意可打卡 → Drag**——`SelectionMode` 不再门控 FSM，Targeted/非 Targeted 的分流完全交给打出后的 CardPlayer（按会话类型处理）。
+
+| 过渡 | 谓词 |
+|---|---|
+| Idle → Hover | `IsPointerOver && !IsDragging && !IsDisabled && !IsPlayed` |
+| Hover → Choosing | `IsSelected && IsPlayable && !IsDisabled` |
+| Hover → Drag | `IsDragging && IsPlayable && !IsDisabled` |
+| Hover → Idle | `!IsPointerOver && !IsDragging && (!IsSelected \|\| !IsPlayable)`（会话中 IsPlayable=false，选中卡不被锁死在 Hover） |
+| Drag → Played | `IsPlayed` |
+| Drag → Idle | `!IsDragging && !IsPlayed`（松手在合法区域外） |
+| Choosing → Played | `IsPlayed` |
+| Choosing → Idle | `!IsSelected && !IsPlayed`（右键 / 再点取消） |
+| Played → Idle | `!IsPlayed`（CardPlayer.NotifyCancelled） |
+| Any → Disabled | `IsDisabled`（Dimmed 会话暗化） |
+| Disabled → Idle | `!IsDisabled` |
+
+- **谓词互斥约定**：`BaseStateMachine` 的 Transitions 为 `HashSet`（无序）——同源多过渡**不能依赖注册顺序**，谓词必须互斥（Drag/Choosing 的 →Played 与 →Idle 均含互补项 `IsPlayed`）。
+- 旧 `Hover→Drag` 的 `(IsSelected && SelectionMode != Targeted)` 点击进 Drag 分支**已移除**（点击进入 Drag 后无拖拽事件会卡死跟手）。
+
+**PlayedState**（新）：打出后等待态，仅从 Choosing/Drag 进入。OnEnter → `SetPlayed()`（视觉同 Hover：1.25 + 上移 + 置顶，不持操作锁）+ `NotifyPlayRequested()`；取消回 Idle（`!IsPlayed`），成功由 CardViewPool 回收。
+
+**ChoosingState**：OnEnter → `SetChoosing()` + `PlayZoneMask.Activate()`；OnExit → `ClearChoosing()` + `PlayZoneMask.Deactivate()`。不再直调 TargetSelector.ShowArrow/HideArrow（箭头已移除）。
 
 ---
 
-## 6. HandView 最小适配与测试器
+## 6. 合法区域 PlayZoneMask
 
-### 6.1 HandView
+`Assets/Scripts/Gameplay/Card/PlayZoneMask.cs`——打出合法区域判定组件（与战场无关，纯屏幕区域）。
+
+| 项 | 规格 |
+|---|---|
+| 结构 | 场景 GameObject 挂 `Image`（透明色）+ `PlayZoneMask` 组件；RectTransform 锚定**顶部对齐、覆盖上方 75%**（底部 25% 留白 = 手牌区，锚点由用户 Editor 调整） |
+| 层级 | 战场视图之上、手牌卡之下（点击手牌卡先命中卡，点空白处才命中 Mask） |
+| 激活时机 | `raycastTarget` 仅 Choosing 期间开启（ChoosingState OnEnter/OnExit 驱动）；无卡 Choosing 时完全不拦截点击 |
+| Choosing 提交 | Mask `OnPointerClick`：左键 → `CurrentChoosingCard.Play()`；右键 → `CancelChoosing()` |
+| Drag 判定 | 卡自身 `OnEndDrag` → `ContainsScreenPoint(eventData.position)`（`RectTransformUtility.RectangleContainsScreenPoint`，**与 raycastTarget 开关无关**）→ 在内 `Play()`，在外归位（松手回手牌区 = 取消） |
+| 访问形态 | 场景级单体 + 静态访问器 `Instance`（与 TargetSelector 同模式）：ChoosingState 为纯 C# 状态类不持场景引用；每卡 OnEndDrag 均需判定，序列化绑定每卡 prefab 成本高 |
+
+---
+
+## 7. HandView 最小适配与测试器
+
+### 7.1 HandView
 
 保留 Spline 布局结构，`AddCard` / `RemoveCard` 接口不变：
 
 - `SetOrderInLayer(i)` 调用点不变（CardViewController 保留该方法签名，内部改为 `SetSiblingIndex`）。
 - `MoveToHandPosition` 语义改为 **anchoredPosition + 绕 Z 轴旋转**；HandView 新增 `[SerializeField] Canvas _canvas`，坐标变换（设计空间 → Canvas 空间）：`spline.EvaluatePosition` → **设计原点映射到画布中心 + handAnchor，设计单位 × (画布高 / designUnitsPerScreenHeight) → Canvas 单位** → 传给卡牌。样条容器在场景中的位置不参与映射；变换与分辨率解耦（CanvasScaler 下参考单位不变）。
 - **已解决**：世界空间 Spline 与 UI 坐标矛盾（Overlay 下世界坐标≈屏幕像素，样条设计单位直接透传导致卡牌落点错位）；现由上述显式坐标变换处理，剩余手牌排布细节（间距、弧高等）由序列化字段 `designUnitsPerScreenHeight` / `handAnchor` 调优。
+- **后续（TargetSystem 落地时）**：SyncHand 末尾逐牌 `CostSystem.CanPlay → SetPlayable`；EnterTargetMode 全部 `SetPlayable(false)`、ExitTargetMode 逐牌重算恢复；会话上下文分发（手牌卡唯一写入者，发起卡豁免）——见 target-system-architecture.md §5.6。
 
-### 6.2 CardViewTester
+### 7.2 CardViewTester
 
 - 新增可选 `[SerializeField] CardDataSo _defaultCardData`，DrawCard 时若配置则对抽出的卡调 `ApplyCardData`，便于调试不同卡面。
 
 ---
 
-## 7. 数据流
+## 8. 数据流
 
 ```
 1. 抽牌: CardViewTester.DrawCard → Instantiate(prefab) → CardViewPool/HandView.AddCard
 2. 绑定: Initialize(model) → CardView.ApplyCardData(model.Data)
 3. 交互: IPointer* 事件 → 组①标志位 → CardViewFSM 谓词 → State.OnEnter → Controller.SetXxx()
         → CardView 动画原语 / 特效 / 操作锁
-4. 出牌(预留): TargetSelector.OnConfirmed → Controller.NotifyUsed → PlayUseAnimation
-        → onComplete 发布 CardUseAnimationFinished（CardPlayer 骨架后续接入）
+4. 出牌（手势统一）:
+   点击可打卡 → Choosing（激活 PlayZoneMask）→ 点击合法区域 → Play()
+   拖拽可打卡 → Drag → 松手合法区域（ContainsScreenPoint）→ Play()
+   → PlayedState.OnEnter → SetPlayed（视觉同 Hover）+ NotifyPlayRequested
+   → CardPlayer.OnPlayRequested(cardId)（骨架：代价支付会话 → 效果目标会话）
+5. 取消: Choosing 右键/再点卡/Mask 右键 → IsSelected=false → Idle
+        会话取消 → CardPlayer 调 NotifyCancelled() → IsPlayed=false → Played → Idle
+6. 成功: CardPlayer 结算 → PlayUseAnimation → CardUseAnimationFinished → CardViewPool.Release
 ```
 
 **错误处理**：CardView Awake 时校验关键引用（`_frame` / `_artImage` / `_nameText` / `_canvasGroup`），缺失则 `Debug.LogError` 明确指出缺失字段名；`ApplyCardData(null)` 直接跳过。
 
 ---
 
-## 8. 场景布置方法（Editor 操作清单）
+## 9. 场景布置方法（Editor 操作清单）
 
 由用户在 Unity Editor 手动完成（不改 .unity / .prefab 文件）：
 
@@ -286,26 +374,32 @@ UGUI 化后载体从 `BoxCollider` 换为 `raycastTarget`，逻辑不变：操�
 5. **创建 CardDataSo 资产**：`Assets/Data/Card/`（建议路径）下为初始牌组 8 种卡各建一个资产（Create Asset Menu 由代码提供），填 §2.5 映射所需字段。
 6. **HandView**：绑定新增 `_canvas` 字段 → Canvas 对象。
 7. **DrawButton**：onClick 绑定 `CardViewTester.DrawCard`（如未绑定）。
-8. **可选**：将 Card 导出为 prefab 供 CardViewPool 使用。
+8. **创建 PlayZoneMask**（§6）：根 Canvas 下新建 GameObject「PlayZoneMask」→ 挂 `Image`（Color 任意，建议透明或极低 alpha）+ `PlayZoneMask` 组件；RectTransform 锚定顶部对齐、覆盖上方 75%（Anchor: Min(0, 0.25) Max(1, 1) 即 bottom 留 25% = 手牌区）；**层级顺序**：战场视图之上、手牌卡之下（根 Canvas 子物体列表中位于手牌卡之前/上）。Image 的 raycastTarget 初始勾选状态任意（Awake 自动 Deactivate）。
+9. **可选**：将 Card 导出为 prefab 供 CardViewPool 使用。
 
 ---
 
-## 9. 验收标准
+## 10. 验收标准
 
 - [ ] CardUIScene 运行：点击 DrawButton 抽卡，卡牌以 UGUI 渲染出现在手牌
 - [ ] 卡面元素齐全：卡名 / 描述 / 类型文字 / 代价宝石（数量+颜色）/ 花色宝石 / 卡图
-- [ ] 5 状态行为与旧版一致：Hover 放大上移、点击选择、拖拽跟手、右键取消、Disabled 置灰
-- [ ] 防穿透双层机制生效（操作一张卡时其他卡不可交互）
+- [ ] Hover 放大上移、拖拽跟手、Disabled 置灰与旧版一致
+- [ ] 防穿透机制会话外生效（操作一张卡时其他卡不可交互）
 - [ ] Rare 卡显示金色呼吸边框特效
-- [ ] `CardViewFSM` + 5 States + `CardViewPool` 文件零改动；无编译错误
+- [ ] `CardViewPool` 文件零改动；无新增编译错误
 - [ ] 手牌经 HandView 最小适配后排列正常（坐标转换正确）
+- [ ] **出牌手势（v3.1）**：点击可打卡 → Choosing 抬起（1.25x）；点击合法区域 → PlayedState（主体保持 Hover 视觉）；拖拽 → Drag → 松手合法区域 → Played；松手回手牌区 → 归位
+- [ ] **取消路径**：Choosing 右键 / 再点卡 / Mask 右键 → 回 Idle；会话取消 → Played → Idle
+- [ ] **Mask 生命周期**：仅 Choosing 期间拦截点击；无 Choosing 时背景点击正常穿透
+- [ ] **Playable/InteractState 轴**（HandView 接线后验收）：会话外 playable 绿描边；会话中 Dimmed 灰化吞点击、Highlighted 可点选且点击变色上报 `TargetCardClickedEvent`
 
 ---
 
-## 10. 变更日志
+## 11. 变更日志
 
 | 日期 | 变更 |
 |------|------|
 | 2026-08-18 | 初稿：UGUI 重构设计规格（数据层对齐 GDD、CardView 视觉层、CardViewController 适配、HandView 最小适配） |
 | 2026-08-18 | 修正 §8：嵌套 Canvas 必须挂 GraphicRaycaster（Graphic 注册到最近 Canvas，根 raycaster 不穿透，无 raycaster 则整棵子树收不到指针事件） |
 | 2026-08-19 | §4.2 FollowMouse：改为父节点空间换算（画布空间坐标直接赋 anchoredPosition 在 CardRoot 移动/改锚点后产生恒定跟手偏移） |
+| 2026-08-27 | v3.1 出牌手势统一 + 会话视图契约：新增 PlayedState（打出后等待态，仅 Choosing/Drag 进入，OnEnter 直调 CardPlayer.OnPlayRequested）；点击任意可打卡 → Choosing（SelectionMode 门移除，分流交给 CardPlayer）；Drag/Choosing 提交打出；Choosing 缩放降为 1.25；无箭头（移除 ShowArrow 直调）；新增 PlayZoneMask（上 3/4 屏幕合法区域，Choosing 点击提交 / Drag 松手判定）；CardViewController 实现 ITargetView（SetInteractState/SetTargetingContext/EnterDisabled/ExitDisabled/ClearSessionSelection）+ Playable 轴（SetPlayable）+ 输入隔断守卫（IsDisabled/IsPlayed）+ 会话内外点击分支；CardView 描边三通道（playable 绿/valid 淡蓝白/selected 金，ApplyOutline 统一收敛）；防穿透翻转仅会话外生效（D3）；删除 TargetSelector 事件订阅与 IsPointerInPlayZone |
