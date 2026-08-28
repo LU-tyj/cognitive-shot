@@ -10,6 +10,7 @@ namespace Gameplay.BattleField
         [SerializeField] private int _localPlayerId;
 
         public BattleFieldModel Model { get; private set; }
+        public int LocalPlayerId => _localPlayerId;
 
         private void Awake()
         {

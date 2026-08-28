@@ -1,7 +1,7 @@
 ---
 title: TargetSystem 目标选择系统架构设计
 status: reviewing
-last_updated: 2026-08-27
+last_updated: 2026-08-28
 last_published: null
 related:
   - ../card/card-play-targeting-design.md
@@ -51,14 +51,14 @@ related:
 
 | 部分 | 状态 |
 |------|------|
-| 协议层（ITarget 纯身份 / ITargetSource / TargetConstraint(RequiredSuits) / TargetType / AreaShape / HighlightState / TargetResult / InteractState / TargetingReason / ITargetView(SetInteractState+SetTargetingContext)） | ✅ 已落地 |
-| ITargetFilter | ✅ 已落地（随 CostFilter 实现） |
-| TargetingSessionContext | ✅ 已落地 |
-| ITargetSource.Filters / CardTargetSource | ❌ 未实现（CardModel.AsTargetSource 引用未建类，当前编译错误） |
-| TargetSelector | ⚠️ 仍为旧实现：实体/视图注册表 + SetHighlight 驱动，引用已删除的 `TargetingFilter`/`TargetEqualityComparer`（待按 §5.3 重写） |
-| TargetResolver / Adapter / SelectionMask / CoreView / PaymentSession / ScreenPointGridMapper | ❌ 未实现 |
+| 协议层（ITarget 纯身份 / ITargetSource / TargetType / AreaShape / HighlightState / TargetResult / InteractState / TargetingReason / ITargetView(SetInteractState+SetTargetingContext) / TargetingSessionContext / TargetingSessionRequest / ITargetingViewAdapter） | ✅ 已落地 |
+| ITargetFilter + ITargetSource.Filters / CostFilter | ✅ 已落地（排除出牌卡由 CostFilter 构造注入；TargetConstraint 已删除） |
+| TargetResolver | ✅ 已落地：候选宇宙枚举 + filter 链 + ExpandSelection + ResolveTargets（纯 C#，§3.7） |
+| TargetSelector | ✅ 已落地：BeginTargetingAsync 唯一入口 + 组管理 + 重解析 + 显示方案纯函数 + Finish 顺序（§5.3） |
+| SelectionMask / ScreenPointGridMapper / BattleFieldTargetingAdapter / HandTargetingAdapter | ✅ 已落地（全屏吞点击取消；战场悬停 Update 轮询，§3.5） |
+| PaymentSession / ActionSteps（IActionStep / ActionContext / SelectCostStep / SelectTargetStep）/ CardPlayer 步骤链 | ✅ 已落地（§6.3） |
 | CostSystem | ✅ 已落地：CanPlay / CanCompletePayment + CostData + CostFilter（规格见 cost-system-architecture.md） |
-| CardPlayer | ⚠️ TODO 骨架（OnPlayRequested 入口已建，订阅与 BeginTargeting 调用均为注释） |
+| CoreView / 核心会话（SelfCore / AnyCore） | ⏸ 暂缓：核心位移未实施，BattleFieldTargetingAdapter 仅注册 AnyNode；AnyCore 目标数据暂不可用 |
 | CardViewFSM + PlayedState | ✅ 已落地：6 状态；手势统一（点击任意可打出卡进 Choosing，分流交给 CardPlayer）；IsPlayable 门；PlayedState.OnEnter 直调 CardPlayer.OnPlayRequested |
 | ChoosingState | ✅ 已落地：无 ShowArrow 直调；OnEnter/OnExit 驱动 PlayZoneMask；提交打出经 PlayedState |
 | PlayZoneMask | ✅ 已落地：合法打出区域（覆盖屏幕上方 3/4）；Choosing 期间开启射线（左键提交/右键取消）；拖拽松手 containment 判定（§6） |
@@ -167,7 +167,7 @@ public interface ITargetView
 > **所有核心位移效果均为随机移动：随机移动到相邻的、未被摧毁的格子上。**
 
 - 影响：**烟雾一步化**——原两步（选己方真实核心 → 选相邻节点）变为一步：`SelfCore` 箭头模式选中己方真实核心 → 结算时随机移动到相邻非摧毁节点。多步选择仅剩瞄准（探查 → 攻击）。
-- `TargetConstraint.AdjacentToEntityId` **移除**（随机位移后无消费方，协议层字段删除；定点移动未来再引入）。
+- `TargetConstraint` **已删除**（无独立消费方：花色约束归 CostSystem / CostFilter，排除出牌卡由 `CostFilter` 构造时注入 `excludeEntityId`；定点移动未来再引入）。
 - 随机流：**新增 `RngSystem.CoreMove`**，效果结算时经 RandomManager 采样（per-subsystem 流）。
 
 ### 3.5 战场悬停：BattleFieldView Update 轮询
@@ -214,7 +214,7 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
 ```
 【编排层 L5】 CardPlayer（出牌流程编排：ActionStep 步骤链（详见 card-play-action-step-design.md）
              · 代价流程：CostSystem 静态判定 + CostFilter（详见 cost-system-architecture.md）
-             · 提交边界：CardManager.ConsumeCards（支付牌）→ CardManager.PlayCard（出牌卡）→ 效果结算
+             · 提交边界：Payment.Commit（ConsumeCards 支付牌）→ 打出动画 → CardManager.PlayCard（出牌卡）→ 效果结算
              │ ③BeginTargetingAsync(TargetingSessionRequest{Source,Reason,HasCost,ArrowOrigin}) → UniTask<TargetResult>   方法调用（会话唯一入口）
              ▼
 【指挥层 L3】 TargetSelector（场景无关 · 与 SelectionMask + Arrow 打包为复用预制体 TargetingService）
@@ -260,7 +260,7 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
 
 | 层 | 组件 | 职责 |
 |----|------|------|
-| 编排 L5 | CardPlayer | 出牌流程编排：组装 ActionStep 步骤链、消费步骤结果（Reserve/ValidatePayment/StepResults 累积）、提交边界（PaymentSession.Commit → CardManager.PlayCard → 效果结算）；不实现代价规则、不判断目标合法性 |
+| 编排 L5 | CardPlayer | 出牌流程编排：组装 ActionStep 步骤链、消费步骤结果（Reserve/Validate/StepResults 累积）、提交边界（Payment.Commit → 打出动画 → CardManager.PlayCard → 效果结算）；不实现代价规则、不判断目标合法性 |
 | 指挥 L3 | TargetSelector | 目标选择会话的发起者与管理者：唯一入口 BeginTargetingAsync、会话状态机（Begin → 点满自动确认 / Cancel / Finish）、显示方案判定（ShouldShowArrow / ShouldEnableMask）、广播 SessionStarted/Ended、开闭 Mask 与箭头、右键取消轮询、选择变化后重解析 ValidIds 并经 adapter 通知（§3.7）；会话上下文为唯一数据源；不计算合法性、不含渲染代码 |
 | 指挥 L3 | SelectionMask | 背景暗化层（位于背景与 View 之间）；空白区域点击 = 取消会话 |
 | 指挥 L3 | Arrow | 箭头渲染：Effect 单目标会话时从发动物指向鼠标 |
@@ -283,11 +283,11 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
 
 ### 5.1 协议层
 
-- 已落地：`ITarget`（仅 `EntityId`）、`ITargetSource`、`TargetType`（AnyNode / SelfCore / AnyCore / CardInHand）、`AreaShape`（None / Grid2x2）、`TargetResult`、`ITargetView`（SetInteractState / SetTargetingContext）、`TargetConstraint`（`RequiredSuits` + `ExcludeEntityId`；`AdjacentToEntityId` 已移除）
+- 已落地：`ITarget`（仅 `EntityId`）、`ITargetSource`、`TargetType`（AnyNode / SelfCore / AnyCore / CardInHand）、`AreaShape`（None / Grid2x2）、`TargetResult`、`ITargetView`（SetInteractState / SetTargetingContext）、`TargetingSessionRequest`（Source / Reason / HasCost / ArrowOrigin）、`ITargetingViewAdapter`（OnValidSetChanged）；`TargetConstraint` 已删除（无独立消费方，排除职责归 `CostFilter`）
 - `ITargetFilter` + `ITargetSource.Filters`（候选合法性过滤，§3.7）
 
 ```csharp
-/// <summary>目标约束过滤器（纯函数）。由数据装配方构造（支付会话 = CostSystem.BuildTargetRequest；
+/// <summary>目标约束过滤器（纯函数）。由数据装配方构造（支付会话 = SelectCostStep 内嵌 HandCostTargetSource；
 /// 卡牌 = CardTargetSource）。TargetResolver 对候选逐一调用；
 /// selectedIds = 会话已选集合（动态约束重判用，静态过滤器可忽略）。</summary>
 public interface ITargetFilter
@@ -329,9 +329,6 @@ public sealed class TargetingSessionContext
 ```csharp
 public class TargetSelector : SceneSingleton<TargetSelector>   // Managers.SceneSingleton
 {
-    public bool IsSelecting { get; }
-    public TargetingSessionContext Context { get; }
-
     // 场景引用仅剩这两项，与 TargetSelector 打包为跨场景复用预制体（TargetingService）
     [SerializeField] private SelectionMask _selectionMask;   // Mask Canvas 位于背景与 View 之间
     [SerializeField] private Arrow _arrow;
@@ -339,8 +336,9 @@ public class TargetSelector : SceneSingleton<TargetSelector>   // Managers.Scene
     // 适配器注册表（运行时，非 Inspector 接线）——仅会话适配定位（无放行查询通道）
     private readonly Dictionary<TargetType, ITargetingViewAdapter> _adapters = new();
     private ITargetingViewAdapter _activeAdapter;
-    private readonly List<ITarget> _selectedTargets = new();
+    private TargetingSessionContext _context;             // 当前会话（null = 无会话）
     private UniTaskCompletionSource<TargetResult> _tcs;   // 当前会话完成源
+    private readonly List<List<int>> _groups = new();     // 已选组（一次点选展开为一组；组数达 RequiredCount → Finish）
 
     public void RegisterAdapter(TargetType type, ITargetingViewAdapter adapter);
     public void UnregisterAdapter(TargetType type);
@@ -413,7 +411,7 @@ public interface ITargetingViewAdapter
 }
 ```
 
-**BattleFieldTargetingAdapter**（MonoBehaviour，并列挂于战场场景，持 BattleFieldView 单向引用；OnEnable 注册 `AnyNode/SelfCore/AnyCore` + 订阅 2 个 Targeting 事件）：
+**BattleFieldTargetingAdapter**（MonoBehaviour，并列挂于战场场景，持 BattleFieldView 单向引用；OnEnable 注册 `AnyNode`（SelfCore/AnyCore 待 CoreView 落地后接入）+ 订阅 2 个 Targeting 事件）：
 
 | 会话职责 | 细节 |
 |---------|------|
@@ -481,13 +479,13 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 ```
 → CostSystem.CanPlay 校验 → 不通过 → NotifyCancelled()（卡回手）
 → PlayCardAsync（ActionStep 链，详见 card-play-action-step-design.md）
-    ⓪ 无需会话的卡（无代价且无目标）: 直接执行
+    ⓪ 无需会话的卡（无代价且无目标）: 直接执行；Random 卡（盲击/探风，零代价）: 不经步骤链——Resolve 候选后经 RngSystem.CardTarget 随机抽取 → 直连提交
     ① SelectCostStep（TargetingReason.Cost；有代价卡，瞄准 = 弃 2 张任意色；无代价卡跳过）:
-        → BeginTargetingAsync(request{Source=BuildTargetRequest, Reason=Cost, HasCost=true})
+        → BeginTargetingAsync(request{Source=HandCostTargetSource（SelectCostStep 内嵌，CostFilter 注入 excludeEntityId）, Reason=Cost, HasCost=true})
         → 显示方案: 无箭头；SelectionMask 开（背景暗化）
         → adapter: 经 HandView 分发——候选卡 Highlighted（Valid 描边）、非候选卡 Dimmed（暗化+Disabled）；发起卡豁免（IsPlayed，保持 Played 等待）
         → 玩家点选（TargetCardClickedEvent → OnTargetClicked）→ 重解析（剩余花色需求下重判候选，§3.7）；再点已选卡 = 取消该卡并重解析
-        → 点满自动确认 → session.Reserve + ValidatePayment
+        → 点满自动确认 → Payment.Reserve + Validate（CardPlayer.HandleStepResult 内）
     ② SelectTargetStep·探查（TargetingReason.Effect, RequiredCount=1）:
         → 显示方案: 箭头开（发起卡原位 → 鼠标）；SelectionMask 开（有代价）
         → adapter: 非摧毁节点 Highlighted、摧毁节点 Dimmed（暗化+吞点击）；BattleFieldView 轮询启动；手牌非发起卡全 Dimmed（§5.6）
@@ -495,8 +493,9 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
         → 点击合法节点 → 立即确认 → Debug 结算探查 A
         → 点击非法 ITargetView → 吞点击（无操作不取消，未来文字/音效挂点）；点击空白区域 → 穿透至 SelectionMask → 取消
     ③ SelectTargetStep·攻击: 同② → Debug 结算攻击 B
-    ④ session.Commit()（支付牌 Hand→Discard + 计余烬）→ CardManager.PlayCard(瞄准)（出牌卡 Hand→Played）
-      → 打出动画 → 效果结算（Debug 级）→ CardViewPool 回收
+    ④ Payment.Commit()（支付牌 ConsumeCards）→ 打出动画 → CardManager.PlayCard(瞄准)（出牌卡 Hand→Played）
+      → 效果结算（Debug 级）→ CardViewPool 回收
+      （动画须在 PlayCard 前：PlayCard 触发 CardZoneChangedEvent → HandView 回收视图）
 ```
 
 ### 6.4 取消
@@ -505,7 +504,7 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 取消入口: SelectionMask 点击 / TargetSelector 右键轮询 / 会话发起方（CardPlayer）
   → Cancel() → 广播 SessionEnded（adapter: 视图 SetInteractState(Normal)、BattleFieldView 停止轮询）
   → _tcs.TrySetCanceled() → await 方收到 OperationCanceledException → PlayCardAsync 中止链
-  → session.Cancel()（Release：代价退回）→ CardViewController.NotifyCancelled()（Played → Idle，卡回手）
+  → Payment.Cancel()（Reserve 仅记录、无副作用）→ CardViewController.NotifyCancelled()（Played → Idle，卡回手）
 
 打出前取消（未进入会话）:
   Choosing: 右键卡 / 右键 PlayZoneMask / 再点卡 → CancelChoosing() → 回 Idle
@@ -531,9 +530,9 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 | `Assets/Scripts/Gameplay/Card/CardViewFSM/CardViewStates/PlayedState.cs` | 打出后等待态：OnEnter 直调 CardPlayer.OnPlayRequested（§6.2）✅ 已落地 |
 | `Assets/Scripts/Gameplay/Target/TargetingSessionRequest.cs` | 会话请求 DTO（Source/Reason/HasCost/ArrowOrigin） |
 | `Assets/Scripts/Gameplay/BattleField/ScreenPointGridMapper.cs` | 网格坐标反算（O(1)，战场轮询用） |
-| `Assets/Scripts/Gameplay/BattleField/BattleFieldTargetingAdapter.cs` | 战场交互态桥接（SetInteractState 分发 + Enter/ExitTargetMode） |
+| `Assets/Scripts/Gameplay/BattleField/BattleFieldTargetingAdapter.cs` | 战场交互态桥接（经 BattleFieldView 分发 Enter/ExitTargetMode；仅注册 AnyNode——SelfCore/AnyCore 待 CoreView 落地） |
 | `Assets/Scripts/Gameplay/Hand/HandTargetingAdapter.cs` | 手牌交互态桥接（SetInteractState 分发 + TargetCardClickedEvent 转发，§5.6） |
-| `Assets/Scripts/Gameplay/BattleField/Core/CoreView.cs` | 核心 UIGO：图标 + InteractState 渲染 + 指针事件 |
+| `Assets/Scripts/Gameplay/BattleField/Core/CoreView.cs` | 核心 UIGO：图标 + InteractState 渲染 + 指针事件（⏸ 暂缓：核心位移未实施） |
 | `Assets/Scripts/Gameplay/Card/CostSystem.cs` | 静态代价判定：CanPlay / CanCompletePayment + `CostData` + `CostFilter`（规格见 cost-system-architecture.md）✅ 已落地 |
 | `Assets/Scripts/Gameplay/Card/ActionSteps/` | IActionStep / ActionContext / SelectCostStep / SelectTargetStep（详见 card-play-action-step-design.md） |
 
@@ -543,21 +542,20 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 |------|------|
 | `TargetSelector.cs` | 重写为指挥中心：SceneSingleton、BeginTargetingAsync（TargetingSessionRequest 入参）、显示方案纯函数、Mask/箭头开关、事件广播、右键轮询、Finish 顺序（完成内部 TCS）、TargetResolver 填充 ValidIds、选择变化后重解析 + adapter OnValidSetChanged 通知（§3.7）；**移除**：实体/视图注册表、SetHighlight 驱动、放行查询转发、合法性计算 |
 | `ITargetView.cs` | ✅ 已落地（SetInteractState + SetTargetingContext），无待办 |
-| `ITargetSource.cs` | 新增 `Filters`（`IReadOnlyList<ITargetFilter>`，默认空，§5.1） |
+| `ITargetSource.cs` | `Filters`（`IReadOnlyList<ITargetFilter>`，默认空，§5.1）；`Constraint` 已移除（TargetConstraint 删除） |
 | `TargetType.cs` | ✅ 已落地（HighlightState 保留为视图内部词汇）；**TargetingMode 枚举不引入**（代码中不存在） |
-| `TargetConstraint.cs` | ✅ 已落地（RequiredSuits + ExcludeEntityId，AdjacentToEntityId 已移除），无待办 |
 | `NodeView.cs` | SetInteractState 渲染（暗化/高亮 + 交互开关：Dimmed 吞点击 / Highlighted 上报）；OnPointerClick 加会话守卫（会话期间仅上报选择、不发布 NodeClickedEvent）；移除 OnPointerEnter/Exit 的 TargetSelector 上报与 RegisterView |
 | `CoreInfo`（所在文件） | 实现 ITarget（EntityId = CoreId，纯身份） |
-| `BattleFieldView.cs` | 整体 InteractState + Update 轮询判定节点（§3.5）+ 扫视区域预览（FocusedId → GetArea → ShowGroupOutline）+ CoreView 创建/移动/销毁生命周期 + 暴露 NodeViews/CoreViews |
+| `BattleFieldView.cs` | Enter/ExitTargetMode（全 NodeView 分发 InteractState + 外框光效 `_frameGlowImage`）+ Update 轮询判定节点（§3.5）+ 扫视区域预览（FocusedId → GetArea → ShowGroupOutline）+ 暴露 NodeViews（CoreView 生命周期暂缓） |
 | `HandView.cs` | SyncHand 末尾逐牌 CanPlay → SetPlayable；EnterTargetMode 全部 SetPlayable(false)、ExitTargetMode 逐牌重算恢复；OnValidSetChanged 上下文分发（手牌卡唯一写入者，发起卡豁免（跳过 IsPlayed））；暴露 CardViewController 列表给 HandTargetingAdapter |
 | `CardViewController.cs` | ✅ 已落地：ITargetView 实现（SetInteractState/SetTargetingContext/EnterDisabled/ExitDisabled/ClearSessionSelection）；IsPlayable 轴（SetPlayable 仅 HandView 写，§3.6）；IsPlayed + Play/CancelChoosing/NotifyCancelled（PlayedState 打出后等待）；点击分支（Highlighted 经 TargetCardClickedEvent 上报 / Dimmed 吞掉 / 会话外翻转 IsSelected，不可交互时不翻转）；输入隔断守卫（IsDisabled/IsPlayed）；防穿透翻转仅会话外生效（§3.3）；TargetSelector 事件订阅已删除；持 CardPlayer 引用（BindCardPlayer 注入点 + 序列化字段/FindFirstObjectByType 兜底），PlayedState.OnEnter 直调 OnPlayRequested |
 | `CardView.cs` | ✅ 已落地：描边三通道（playable 绿 / valid / selected 金 16 宽，ApplyOutline 优先级收敛，§3.3/§3.6）；操作锁（`IsOperating`/`IsThisOperating`/`SetOperating`）**保留**——仅由 CardViewController.Update 在会话外用于防穿透翻转（§3.3） |
 | `CardViewFSM.cs` | ✅ 已落地：6 状态（+PlayedState）；Hover→Choosing/Hover→Drag 加 IsPlayable 门；手势统一（点击任意可打卡进 Choosing，分流交给 CardPlayer）；Drag/Choosing→Played 与 →Idle 谓词互斥（HashSet 无序）；Played→Idle 取消回位 |
-| `CardViewPool.cs` | ⚠️ 待办：Get 时向 CardViewController 注入 CardPlayer 引用（现为序列化字段 + FindFirstObjectByType 兜底 + BindCardPlayer 注入点） |
+| `CardViewPool.cs` | ✅ 已落地：SetCardPlayer + Get 时向 CardViewController 注入 CardPlayer 引用 |
 | `ChoosingState.cs` | ✅ 已落地：移除 TargetSelector 直调；OnEnter/OnExit 驱动 PlayZoneMask（合法区域提交打出）；OnPlayRequested 改由 PlayedState.OnEnter 发出 |
 | `DragState.cs` | ✅ 已落地：拖拽跟手不变；松手合法区域判定在 OnEndDrag（Mask containment），提交打出经 PlayedState（不再从 DragState 直调 OnPlayRequested；OnPlayCancelled 已废除） |
-| `CardPlayer.cs` | ⚠️ TODO 骨架：OnPlayRequested(cardId) 入口已建（PlayedState.OnEnter 直调）；PlayCard 改 ActionStep 链（详见 card-play-action-step-design.md）；CostSystem/PaymentSession 接入；取消统一走 NotifyCancelled |
-| `Events.cs` | TargetingSessionStarted{Context}/SessionEnded（待 TargetSelector 落地）；TargetCardClickedEvent{CardId} ✅ 已落地（§5.4）；EnterTargetMode/ExitTargetMode 不引入（出牌意图改直调，§6） |
+| `CardPlayer.cs` | ✅ 已落地：OnPlayRequested（CanPlay 校验 → Random 卡直连 RngSystem.CardTarget / 其余走 ActionStep 链）；PlayCardAsync（try/finally 对称 OnExit；catch OperationCanceledException → Payment.Cancel + NotifyCancelled）；提交边界 Payment.Commit → 动画 → PlayCard |
+| `Events.cs` | TargetingSessionStarted{Context}/SessionEnded ✅ 已落地；TargetCardClickedEvent{CardId} ✅ 已落地（§5.4）；EnterTargetMode/ExitTargetMode 不引入（出牌意图改直调，§6） |
 | `CardManager.cs` | `ConsumeCards`（原子 Hand→Discard + CardDiscardedEvent）与 `PlayCard`（Hand→Played），按 card-manager-architecture.md |
 | `BoardGeometry.cs` | 新增 `GetArea(anchorId, AreaShape)`（2×2 边缘收缩） |
 | `RandomManager`（相关） | `CardTarget` 与 `CoreMove` 随机流（核心随机位移） |
@@ -568,6 +566,7 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 |------|------|
 | `BackgroundClickHandler.cs` | ✅ 已删除；职责由 SelectionMask 承担 |
 | `TargetingFilter.cs` / `TargetEqualityComparer.cs`（旧静态过滤与比较器） | ✅ 已删除；由 TargetResolver / ITargetFilter 取代（TargetSelector 旧实现仍引用二者，重写时一并清除） |
+| `TargetConstraint.cs` | ✅ 已删除；无独立消费方——花色约束归 CostSystem / CostFilter，排除出牌卡由 `CostFilter` 构造注入 `excludeEntityId` |
 | CardViewController 的 TargetSelector 事件订阅（OnTargetConfirmed/OnTargetCancelled）与 NotifyUsed 回调 | ✅ 已删除；取消统一由 CardPlayer 直调 NotifyCancelled（§6.4） |
 | ~~SelectionMask 放行重写 / IsScreenPointOverValidTarget 通道~~ | 不引入（由背景/View 分层设计解决，§3.2） |
 

@@ -1,78 +1,174 @@
-using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using Kalkatos.DottedArrow;
+using Managers;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using Utils.EventBus;
 
 namespace Gameplay.Target
 {
-    public class TargetSelector : MonoBehaviour
+    /// <summary>目标选择会话指挥中心。唯一入口 BeginTargetingAsync；合法性经 TargetResolver，
+    /// 渲染与输入经视图适配器。选择变化后重解析 ValidIds 并通知活动适配器。</summary>
+    public class TargetSelector : SceneSingleton<TargetSelector>
     {
-        public static TargetSelector Instance { get; private set; }
-
-        public event Action<TargetResult> OnConfirmed;
-        public event Action OnCancelled;
-
         [SerializeField] private Arrow _arrow;
+        [SerializeField] private SelectionMask _selectionMask;
 
-        private readonly Dictionary<int, ITarget> _allTargets = new();
-        private readonly Dictionary<int, ITargetView> _views = new();
+        private readonly Dictionary<TargetType, ITargetingViewAdapter> _adapters = new();
+        private ITargetingViewAdapter _activeAdapter;
+        private TargetingSessionContext _context;
+        private UniTaskCompletionSource<TargetResult> _tcs;
 
-        private ITargetSource _currentSource;
-        private HashSet<ITarget> _validTargets = new(new TargetEqualityComparer());
-        private readonly List<ITarget> _selectedTargets = new(); // 存储一选择的Targets
-        
-        private void Awake()
+        // 已选组（一次点选展开为一组）；SelectedIds 是组的扁平投影供视图读取
+        private readonly List<List<int>> _groups = new();
+
+        private void Update()
         {
-            Instance = this;
+            if (_context == null) return;
+            if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)
+                Cancel();
         }
 
-        public void RegisterTarget(ITarget target)
-        {
-            // TODO: 将 target 加入 _allTargets，key 为 target.EntityId
-            _allTargets[target.EntityId] = target;
-        }
+        public void RegisterAdapter(TargetType type, ITargetingViewAdapter adapter)
+            => _adapters[type] = adapter;
 
-        public void UnregisterTarget(int entityId)
-        {
-            // TODO: 从 _allTargets 移除 entityId
-            _allTargets.Remove(entityId);
-        }
+        public void UnregisterAdapter(TargetType type)
+            => _adapters.Remove(type);
 
-        public void RegisterView(int entityId, ITargetView view)
+        /// <summary>会话唯一入口。已有会话或无对应适配器时警告并返回已取消任务。</summary>
+        public UniTask<TargetResult> BeginTargetingAsync(TargetingSessionRequest request)
         {
-            _views[entityId] = view;
-        }
-
-        public void UnregisterView(int entityId)
-        {
-            _views.Remove(entityId);
-        }
-
-        public void BeginTargeting(ITargetSource source)
-        {
-            // TODO: 1. _isSelecting 守卫（已有会话则 return）
-            //       2. 调 TargetingFilter.GetValidTargets 得到 _validTargets
-            //       3. 遍历 _validTargets，查 _views 调 SetHighlight(Valid)
-            if (_currentSource != null) return;
-            _currentSource = source;
-            _selectedTargets.Clear();
-
-            _validTargets = TargetingFilter.GetValidTargets(source, _allTargets.Values);
-            foreach (var target in _validTargets)
+            if (_context != null)
             {
-                if (_views.TryGetValue(target.EntityId, out var view))
-                {
-                    view.SetHighlight(HighlightState.Valid);
-                }
+                Debug.LogWarning("[TargetSelector] 已有选择会话进行中，拒绝新会话");
+                return UniTask.FromCanceled<TargetResult>();
+            }
+            if (!_adapters.TryGetValue(request.Source.TargetType, out var adapter))
+            {
+                Debug.LogWarning($"[TargetSelector] 未注册 {request.Source.TargetType} 的视图适配器，拒绝会话");
+                return UniTask.FromCanceled<TargetResult>();
+            }
+
+            _context = new TargetingSessionContext(request.Reason, request.Source);
+            _activeAdapter = adapter;
+            _tcs = new UniTaskCompletionSource<TargetResult>();
+
+            foreach (var id in TargetResolver.Resolve(request.Source, _context.SelectedIds))
+                _context.ValidIds.Add(id);
+
+            EventBus<TargetingSessionStarted>.Publish(new TargetingSessionStarted { Context = _context });
+
+            if (ShouldEnableMask(request.Reason, request.HasCost))
+                ShowMask();
+            if (ShouldShowArrow(request.Reason, request.Source))
+                ShowArrow(request.ArrowOrigin);
+
+            return _tcs.Task;
+        }
+
+        /// <summary>输入汇聚（悬停不经此通道）。视图交互态即合法性：非 Highlighted 不会上报。</summary>
+        public void OnTargetClicked(int entityId)
+        {
+            if (_context == null) return;
+            if (!_context.ValidIds.Contains(entityId)) return;
+
+            if (_context.SelectedIds.Contains(entityId))
+            {
+                RemoveGroup(entityId);
+            }
+            else
+            {
+                var expanded = TargetResolver.ExpandSelection(_context.Source, entityId, _context.ValidIds);
+                if (expanded == null) return;
+                if (_context.Source.RequiredCount == 1)
+                    ClearGroups();
+                _groups.Add(expanded);
+                _context.SelectedIds.AddRange(expanded);
+            }
+
+            Revalidate();
+
+            if (_groups.Count >= _context.Source.RequiredCount)
+                Finish();
+        }
+
+        public void Cancel()
+        {
+            if (_context == null) return;
+            Finish(true);
+        }
+
+        // 显示方案判定——纯函数
+        public static bool ShouldShowArrow(TargetingReason reason, ITargetSource source)
+            => reason == TargetingReason.Effect && source.RequiredCount == 1;
+
+        public static bool ShouldEnableMask(TargetingReason reason, bool hasCost)
+            => reason == TargetingReason.Cost || hasCost;
+
+        private void Revalidate()
+        {
+            _context.ValidIds.Clear();
+            foreach (var id in TargetResolver.Resolve(_context.Source, _context.SelectedIds))
+                _context.ValidIds.Add(id);
+            _activeAdapter?.OnValidSetChanged(_context);
+        }
+
+        private void RemoveGroup(int entityId)
+        {
+            for (int i = 0; i < _groups.Count; i++)
+            {
+                if (!_groups[i].Contains(entityId)) continue;
+                foreach (var id in _groups[i])
+                    _context.SelectedIds.Remove(id);
+                _groups.RemoveAt(i);
+                return;
             }
         }
 
-        /// <summary>
-        /// 目标选择箭头：由卡牌 ChoosingState 进出场驱动，场景中唯一的 Arrow 实例（Kalkatos.DottedArrow）。
-        /// </summary>
+        private void ClearGroups()
+        {
+            _groups.Clear();
+            _context.SelectedIds.Clear();
+        }
+
+        // 顺序约定：Ended 广播 → 清理 + 关 Mask/箭头 → 完成 TCS（await 方收到结果或取消异常）
+        private void Finish(bool canceled = false)
+        {
+            EventBus<TargetingSessionEnded>.Publish(new TargetingSessionEnded());
+
+            var context = _context;
+            var tcs = _tcs;
+            _context = null;
+            _activeAdapter = null;
+            _tcs = null;
+            _groups.Clear();
+
+            HideArrow();
+            HideMask();
+
+            if (canceled)
+                tcs.TrySetCanceled();
+            else
+                tcs.TrySetResult(new TargetResult(context.Source,
+                    TargetResolver.ResolveTargets(context.Source, context.SelectedIds)));
+        }
+
+        private void ShowMask()
+        {
+            if (_selectionMask != null)
+                _selectionMask.Show();
+        }
+
+        private void HideMask()
+        {
+            if (_selectionMask != null)
+                _selectionMask.Hide();
+        }
+
         public void ShowArrow(Transform origin)
         {
-            if (_arrow != null)
+            if (_arrow != null && origin != null)
                 _arrow.SetupAndActivate(origin);
         }
 
@@ -80,83 +176,6 @@ namespace Gameplay.Target
         {
             if (_arrow != null)
                 _arrow.Deactivate();
-        }
-
-        public void OnTargetHovered(int entityId)
-        {
-            if (_currentSource == null) return;
-            if (!_allTargets.TryGetValue(entityId, out var target)) return;
-            if (!_validTargets.Contains(target)) return;
-            if (IsSelected(entityId)) return;
-
-            if (_views.TryGetValue(entityId, out var currView))
-                currView.SetHighlight(HighlightState.Focused);
-        }
-        
-        public void OnTargetExited(int entityId)
-        {
-            if (_currentSource == null) return;
-
-            if (IsSelected(entityId)) return;
-
-            if (_views.TryGetValue(entityId, out var view))
-                view.SetHighlight(HighlightState.Valid);
-        }
-
-        public void OnTargetClicked(int entityId)
-        {
-            if (_currentSource == null) return;
-            if (!_allTargets.TryGetValue(entityId, out var target)) return;
-            if (!_validTargets.Contains(target)) { Cancel(); return; }
-
-            if (_views.TryGetValue(entityId, out var view) && IsSelected(entityId))
-            {
-                view.SetHighlight(HighlightState.Valid);
-                _selectedTargets.Remove(target);
-                return;
-            }
-
-            _selectedTargets.Add(target);
-            // TODO: 已选中的目标用独立的高亮状态
-
-            if (_selectedTargets.Count >= _currentSource.RequiredCount)
-            {
-                var result = new TargetResult(_currentSource, _selectedTargets);
-                Finish();
-                OnConfirmed?.Invoke(result);
-            }
-        }
-
-        public void Cancel()
-        {
-            // TODO: 1. Finish() + OnCancelled?.Invoke()
-            if (_currentSource == null) return;
-            Finish();
-            OnCancelled?.Invoke();
-        }
-
-        private bool IsSelected(int entityId)
-        {
-            foreach (var t in _selectedTargets)
-                if (t.EntityId == entityId) return true;
-            return false;
-        }
-
-        private void Finish()
-        {
-            // TODO: 1. 遍历 _validTargets → SetHighlight(None)
-            //       2. 清空 _validTargets、_hoveredEntityId、_currentSource
-            foreach (var target in _validTargets)
-            {
-                if (_views.TryGetValue(target.EntityId, out var view))
-                {
-                    view.SetHighlight(HighlightState.None);
-                }
-            }
-
-            _validTargets.Clear();
-            _selectedTargets.Clear();
-            _currentSource = null;
         }
     }
 }

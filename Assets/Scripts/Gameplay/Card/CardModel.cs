@@ -34,10 +34,8 @@ namespace Gameplay.Card
             _data = data;
         }
 
-        #region ITarget / ITargetSource
         public int EntityId => CardId;
 
-        //public ITargetSource AsTargetSource() => new CardTargetSource(this);
-        #endregion
+        public ITargetSource AsTargetSource() => new CardTargetSource(this);
     }
 }

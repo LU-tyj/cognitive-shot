@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Gameplay.Card;
+using Gameplay.Target;
 using Managers;
 using UnityEngine;
 using UnityEngine.Splines;
@@ -113,6 +114,76 @@ namespace UI
             }
 
             UpdateCardPositions();
+            RefreshPlayable();
+        }
+
+        // ── 可打出预显示 ─────────────────────────────────────────
+
+        private void RefreshPlayable()
+        {
+            var manager = CardManager.Instance;
+            if (manager == null) return;
+            foreach (var card in cards)
+                card.SetPlayable(CostSystem.CanPlay(card.Model.Cost, manager.HandModels, 0, card.CardId));
+        }
+
+        // ── 选择会话分发（唯一经 HandTargetingAdapter 调用） ─────────────────────
+
+        /// <summary>会话开始：全手牌关 Playable 轴；Cost 会话按 ValidIds 分发，Effect 会话非发起卡全暗化。发起卡（IsPlayed）豁免。</summary>
+        public void EnterTargetMode(TargetingSessionContext context)
+        {
+            foreach (var card in cards)
+                card.SetPlayable(false);
+
+            foreach (var card in cards)
+            {
+                if (card.IsPlayed) continue;
+                bool valid = context.Reason == TargetingReason.Cost && context.ValidIds.Contains(card.CardId);
+                card.SetTargetingContext(context);
+                card.SetInteractState(valid ? InteractState.Highlighted : InteractState.Dimmed);
+            }
+        }
+
+        public void ExitTargetMode()
+        {
+            foreach (var card in cards)
+            {
+                card.SetInteractState(InteractState.Normal);
+                card.SetTargetingContext(null);
+            }
+            RefreshPlayable();
+        }
+
+        /// <summary>重解析后对交互态变化的卡重设（Cost 会话动态候选集）。</summary>
+        public void OnValidSetChanged(TargetingSessionContext context)
+        {
+            foreach (var card in cards)
+            {
+                if (card.IsPlayed) continue;
+                var state = context.ValidIds.Contains(card.CardId)
+                    ? InteractState.Highlighted : InteractState.Dimmed;
+                if (card.InteractState != state)
+                    card.SetInteractState(state);
+            }
+        }
+
+        public bool TryGetCardView(int cardId, out CardViewController view)
+        {
+            foreach (var card in cards)
+                if (card.CardId == cardId)
+                {
+                    view = card;
+                    return true;
+                }
+            view = null;
+            return false;
+        }
+
+        public void BindCardPlayer(CardPlayer cardPlayer)
+        {
+            pool?.SetCardPlayer(cardPlayer);
+            foreach (var card in cards)
+                card.BindCardPlayer(cardPlayer);
         }
 
         // ── 内部重排 ─────────────────────────────────────────

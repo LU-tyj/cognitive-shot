@@ -11,7 +11,7 @@ namespace Gameplay.Card
 {
     /// <summary>
     /// 卡牌交互控制层（UGUI 版）。挂载在 Card 根上。
-    /// 职责：输入事实记录者（IPointer* 写组①标志位）+ FSM owner + 状态视觉调用者 + ITargetView（会话视图契约）。
+    /// 职责：输入事实记录者（IPointer* 写组①标志位）+ FSM owner + 状态视觉调用者 + ITargetView。
     /// </summary>
     public class CardViewController : MonoBehaviour, ITargetView,
         IPointerEnterHandler, IPointerExitHandler,
@@ -43,8 +43,10 @@ namespace Gameplay.Card
         public bool IsDisabled { get; set; }
         public bool IsPlayable { get; private set; }
         public bool IsPlayed { get; private set; }
+        public InteractState InteractState => _interactState;
 
         public int CardId { get; private set; }
+        public CardModel Model => _model;
 
         public Vector2 OriginalPosition { get; set; }
         public float OriginalRotation { get; set; }
@@ -114,7 +116,7 @@ namespace Gameplay.Card
         private void Update()
         {
             // 防穿透（操作锁关闭非操作卡射线）仅会话外生效：会话中 Dimmed 须保持
-            // raycastTarget 吞点击、Highlighted 须可点选（D3），翻转会在悬停他卡时误关合法目标
+            // raycastTarget 吞点击、Highlighted 须可点选，翻转会在悬停他卡时误关合法目标
             if (_interactState == InteractState.Normal && !IsPlayed)
             {
                 bool target = _view.IsThisOperating || !CardView.IsOperating;
@@ -204,6 +206,13 @@ namespace Gameplay.Card
             OriginalRotation = zAngle;
             _view.MoveTo(anchoredPos, duration);
             _view.RotateTo(zAngle, duration);
+        }
+
+        /// <summary>可打出轴（唯一写入者 HandView）：IsPlayable + 绿色描边。</summary>
+        public void SetPlayable(bool playable)
+        {
+            IsPlayable = playable;
+            _view?.SetPlayableHighlight(playable);
         }
 
         private void ElevateSorting()
@@ -430,17 +439,15 @@ namespace Gameplay.Card
             _cardPlayer = cardPlayer;
         }
 
-        /// <summary>打出成功动画（CardPlayer 成功路径调用，完成后由 CardPlayer 回收）。</summary>
-        public void PlayUseAnimation()
+        /// <summary>打出成功动画。onComplete 由 CardPlayer 传入——动画须在 CardManager.PlayCard（触发手牌视图回收）之前播放。</summary>
+        public void PlayUseAnimation(System.Action onComplete)
         {
-            _view.PlayUseAnimation(() =>
-                Debug.Log($"[CardView] Use animation finished: {name}"));
-            // 后续：动画结束回调 → EventBus.Publish(CardUseAnimationFinished)（CardPlayer 骨架接入）
+            _view.PlayUseAnimation(onComplete);
         }
 
         #endregion
 
-        #region ITargetView（会话视图契约，target-system-architecture.md §3.3）
+        #region ITargetView
 
         /// <summary>
         /// 交互态分发（唯一调用方为 HandView）：Dimmed → Disabled 暗化吞点击；
@@ -449,7 +456,7 @@ namespace Gameplay.Card
         public void SetInteractState(InteractState state)
         {
             if (IsPlayed)
-                return; // 发起卡豁免兜底（§5.6 由 HandView 跳过，此处双保险）
+                return; // 发起卡豁免（HandView 已跳过，此处双保险）
 
             _interactState = state;
             switch (state)

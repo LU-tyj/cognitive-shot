@@ -12,6 +12,7 @@ namespace Managers
     {
         public ActionQueue ActionQueue { get; private set; }
         public BattleFieldModel BattlefieldModel { get; private set; }
+        public int LocalPlayerId { get; private set; }
 
         public int Ember => _emberManager != null ? _emberManager.Ember : 0;
 
@@ -49,6 +50,7 @@ namespace Managers
             }
 
             BattlefieldModel = controller.Model;
+            LocalPlayerId = controller.LocalPlayerId;
             _turnManager.StartBattle();
         }
 
@@ -78,7 +80,7 @@ namespace Managers
         /// <summary>
         /// 余烬取回：EmberManager 校验（余烬 ≥4 + 己方回合）→ CardManager 区域转移，失败无副作用。
         /// </summary>
-        public bool TryRetrieveCard(string cardId)
+        public bool TryRetrieveCard(int cardId)
         {
             return _emberManager != null && _emberManager.TryRetrieve(cardId);
         }

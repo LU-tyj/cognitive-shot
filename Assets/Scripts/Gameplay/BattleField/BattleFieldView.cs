@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Gameplay.BattleField.Node;
+using Gameplay.Target;
 
 namespace Gameplay.BattleField
 {
@@ -13,11 +15,16 @@ namespace Gameplay.BattleField
         [SerializeField] private GameObject _badgePrefab;
         [SerializeField] private GameObject _scanOverlayPrefab;
         [SerializeField] private RectTransform _gridContainer;
+        [SerializeField] private Image _frameGlowImage;
 
         public BattleFieldModel Model { get; private set; }
         public NodeView[] NodeViews { get; private set; }
 
         private int _localPlayerId;
+
+        private TargetingSessionContext _context;
+        private int _focusedNodeId = -1;
+        private readonly List<int> _previewIds = new();
 
         private readonly Dictionary<int, GameObject> _scanGroupToBadge = new();
         private readonly Queue<GameObject> _badgePool = new();
@@ -163,6 +170,93 @@ namespace Gameplay.BattleField
                 RefreshNodeOverlay(nid);
                 NodeViews[nid].RefreshVisuals();
             }
+        }
+        #endregion
+
+        #region 选择会话模式
+        /// <summary>由 BattleFieldTargetingAdapter 在 SessionStarted 时调用。整体高亮（外框光效）+ 按 ValidIds 分发交互态。</summary>
+        public void EnterTargetMode(TargetingSessionContext context)
+        {
+            _context = context;
+
+            foreach (var nodeView in NodeViews)
+            {
+                nodeView.SetTargetingContext(context);
+                nodeView.SetInteractState(InteractState.Dimmed);
+            }
+
+            if (context.Source.TargetType == TargetType.AnyNode)
+                foreach (var id in context.ValidIds)
+                    NodeViews[id].SetInteractState(InteractState.Highlighted);
+
+            if (_frameGlowImage != null)
+                _frameGlowImage.gameObject.SetActive(true);
+        }
+
+        public void ExitTargetMode()
+        {
+            foreach (var nodeView in NodeViews)
+            {
+                nodeView.SetInteractState(InteractState.Normal);
+                nodeView.SetTargetingContext(null);
+            }
+
+            if (_focusedNodeId >= 0)
+            {
+                NodeViews[_focusedNodeId].SetFocused(false);
+                _focusedNodeId = -1;
+            }
+            foreach (var id in _previewIds)
+                NodeViews[id].ShowGroupOutline(false);
+            _previewIds.Clear();
+
+            _context = null;
+
+            if (_frameGlowImage != null)
+                _frameGlowImage.gameObject.SetActive(false);
+        }
+
+        private void Update()
+        {
+            if (_context == null) return;
+            if (_context.Source.TargetType != TargetType.AnyNode) return;
+
+            int nodeId = -1;
+            var mouse = Mouse.current;
+            if (mouse != null && ScreenPointGridMapper.TryMapToCell(
+                    mouse.position.ReadValue(), _gridContainer, _config.GridOrigin,
+                    _config.CellSize, _config.CellSpacing, out int mapped) &&
+                _context.ValidIds.Contains(mapped))
+                nodeId = mapped;
+
+            if (nodeId != _focusedNodeId)
+            {
+                if (_focusedNodeId >= 0) NodeViews[_focusedNodeId].SetFocused(false);
+                _focusedNodeId = nodeId;
+                if (nodeId >= 0) NodeViews[nodeId].SetFocused(true);
+            }
+            _context.FocusedId = nodeId;
+
+            UpdateAreaPreview(nodeId);
+        }
+
+        private void UpdateAreaPreview(int anchorId)
+        {
+            var newIds = anchorId >= 0 && _context.Source.AreaShape == AreaShape.Grid2x2
+                ? BoardGeometry.GetArea(anchorId, AreaShape.Grid2x2)
+                : null;
+
+            foreach (var id in _previewIds)
+                if (newIds == null || System.Array.IndexOf(newIds, id) < 0)
+                    NodeViews[id].ShowGroupOutline(false);
+            if (newIds != null)
+                foreach (var id in newIds)
+                    if (!_previewIds.Contains(id))
+                        NodeViews[id].ShowGroupOutline(true);
+
+            _previewIds.Clear();
+            if (newIds != null)
+                _previewIds.AddRange(newIds);
         }
         #endregion
 

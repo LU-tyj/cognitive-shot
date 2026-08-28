@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Gameplay.Target
 {
     public interface ITargetSource
@@ -6,6 +8,6 @@ namespace Gameplay.Target
         TargetType TargetType { get; }
         int RequiredCount { get; }
         AreaShape AreaShape { get; }
-        TargetConstraint Constraint { get; }
+        IReadOnlyList<ITargetFilter> Filters { get; }
     }
 }

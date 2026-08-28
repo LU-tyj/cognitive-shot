@@ -6,8 +6,7 @@ using Utils.EventBus;
 
 namespace Gameplay.BattleField.Node
 {
-    public class NodeView : MonoBehaviour,
-        IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
+    public class NodeView : MonoBehaviour, ITargetView, IPointerClickHandler
     {
         [Header("3-Layer Images")]
         [SerializeField] private Image _baseImage;
@@ -23,6 +22,7 @@ namespace Gameplay.BattleField.Node
         [SerializeField] private Color _validHighlightColor = Color.green;
         [SerializeField] private Color _focusedHighlightColor = Color.yellow;
         [SerializeField] private Color _groupOutlineColor = Color.yellow;
+        [SerializeField] private Color _dimmedColor = new Color(0.55f, 0.55f, 0.6f);
 
         [Header("Icon Sprites")]
         [SerializeField] private Sprite _coreSprite;
@@ -32,7 +32,9 @@ namespace Gameplay.BattleField.Node
         private int _viewingPlayerId;
         public void SetViewingPlayerId(int id) => _viewingPlayerId = id;
 
-        private HighlightState _currentHighlightState = HighlightState.None;
+        private InteractState _interactState = InteractState.Normal;
+        private TargetingSessionContext _context;
+        private bool _focused;
         private bool _showGroupOutline;
 
         public void SetSize(float size)
@@ -42,50 +44,46 @@ namespace Gameplay.BattleField.Node
             rt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, size);
         }
 
-        #region Unity Lifecycle
         private void Start()
         {
             _overlayImage.gameObject.SetActive(false);
             _coreIconImage.gameObject.SetActive(false);
         }
 
-        private void OnEnable()
-        {
-        }
-
-        private void OnDisable()
-        {
-        }
-        #endregion
-
-        #region IPointer handlers
-        public void OnPointerEnter(PointerEventData e)
-        {
-            TargetSelector.Instance?.OnTargetHovered(Model.NodeId);
-        }
-
-        public void OnPointerExit(PointerEventData e)
-        {
-            TargetSelector.Instance?.OnTargetExited(Model.NodeId);
-        }
-
         public void OnPointerClick(PointerEventData e)
         {
             if (e.button != PointerEventData.InputButton.Left) return;
+            if (_context != null)
+            {
+                // 会话内：仅 Highlighted 上报选择，Dimmed 吞点击
+                if (_interactState == InteractState.Highlighted)
+                    TargetSelector.Instance?.OnTargetClicked(Model.NodeId);
+                return;
+            }
             EventBus<NodeClickedEvent>.Publish(new NodeClickedEvent { NodeId = Model.NodeId });
-            TargetSelector.Instance?.OnTargetClicked(Model.NodeId);
         }
 
-        public void SetInteractable(bool interactable)
+        #region ITargetView
+        public void SetInteractState(InteractState state)
         {
-            GetComponent<Image>().raycastTarget = interactable;
+            _interactState = state;
+            ApplyHighlightColor();
+        }
+
+        public void SetTargetingContext(TargetingSessionContext context)
+        {
+            _context = context;
+            if (context == null)
+                _focused = false;
+            ApplyHighlightColor();
         }
         #endregion
 
-        #region ITargetView — priority-based highlight
-        public void SetHighlight(HighlightState state)
+        /// <summary>悬停视觉（战场侧悬停由 BattleFieldView 轮询驱动，不经指针事件）。</summary>
+        public void SetFocused(bool focused)
         {
-            _currentHighlightState = state;
+            if (_focused == focused) return;
+            _focused = focused;
             ApplyHighlightColor();
         }
 
@@ -97,9 +95,13 @@ namespace Gameplay.BattleField.Node
 
         private void ApplyHighlightColor()
         {
-            if (_currentHighlightState == HighlightState.Focused)
+            if (_interactState == InteractState.Dimmed)
+                _baseImage.color = _dimmedColor;
+            else if (_context != null && _context.SelectedIds.Contains(Model.NodeId))
+                _baseImage.color = _validHighlightColor;
+            else if (_focused)
                 _baseImage.color = _focusedHighlightColor;
-            else if (_currentHighlightState == HighlightState.Valid)
+            else if (_interactState == InteractState.Highlighted)
                 _baseImage.color = _validHighlightColor;
             else if (_showGroupOutline)
                 _baseImage.color = _groupOutlineColor;
@@ -116,9 +118,7 @@ namespace Gameplay.BattleField.Node
             else
                 _baseImage.color = _undetectedColor;
         }
-        #endregion
 
-        #region Overlay image — simple setter, all logic lives in BattleFieldView
         /// <summary>
         /// Set the 3rd-layer overlay image. Pass null sprite to hide.
         /// All overlay priority logic is handled by BattleFieldView.
@@ -134,9 +134,7 @@ namespace Gameplay.BattleField.Node
             _overlayImage.color = color;
             _overlayImage.gameObject.SetActive(true);
         }
-        #endregion
 
-        #region Visual refresh
         public void RefreshVisuals()
         {
             if (Model.IsDestroyed)
@@ -167,6 +165,5 @@ namespace Gameplay.BattleField.Node
 
             ApplyHighlightColor();
         }
-        #endregion
     }
 }

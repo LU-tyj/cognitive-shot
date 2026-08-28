@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Gameplay.BattleField.Node;
+using Gameplay.Target;
 
 namespace Gameplay.BattleField
 {
@@ -12,6 +13,23 @@ namespace Gameplay.BattleField
 
         public static int RowColToId(int row, int col) => row * GridCols + col;
         public static (int row, int col) IdToRowCol(int nodeId) => (nodeId / GridCols, nodeId % GridCols);
+
+        /// <summary>区域展开：None → 锚点自身；Grid2x2 → anchor 为左上角，右/下越界收缩。</summary>
+        public static int[] GetArea(int anchorId, AreaShape shape)
+        {
+            if (shape == AreaShape.None)
+                return new[] { anchorId };
+
+            var (row, col) = IdToRowCol(anchorId);
+            int rows = Math.Min(2, GridRows - row);
+            int cols = Math.Min(2, GridCols - col);
+            var result = new int[rows * cols];
+            int i = 0;
+            for (int r = row; r < row + rows; r++)
+                for (int c = col; c < col + cols; c++)
+                    result[i++] = RowColToId(r, c);
+            return result;
+        }
 
         public static NodeModel[] GetNeighborhood(NodeModel[] grid, int row, int col, int radius = 1)
         {

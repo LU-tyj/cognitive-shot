@@ -1,63 +1,157 @@
+using System;
+using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
+using Gameplay.Card.ActionSteps;
 using Gameplay.Target;
+using Managers;
 using UI;
 using UnityEngine;
 
 namespace Gameplay.Card
 {
+    /// <summary>出牌流程编排：组装 ActionStep 链、消费步骤结果、提交边界（Payment.Commit → 动画 → PlayCard）。
+    /// 不实现代价规则、不判断目标合法性。</summary>
     public class CardPlayer : MonoBehaviour
     {
-        [SerializeField] private CardViewPool _pool;
         [SerializeField] private HandView _handView;
 
-        private ITarget[] _allTargets;
-
-        private void Awake()
+        private void Start()
         {
-            // TODO: 1. 收集场景中所有 ITarget 到 _allTargets，通过 TargetSelector.Instance.RegisterTarget 注册
-            //       2. 订阅 EventBus：EnterTargetMode、ExitTargetMode、CardPlayRequested、CardUseAnimationFinished
-            //       3. 订阅 TargetSelector.Instance.OnConfirmed、OnCancelled
-        }
-
-        private void OnDestroy()
-        {
-            // TODO: 取消所有订阅
-        }
-
-        public bool CanPlay(CardModel model)
-        {
-            // TODO: 检查费用等条件
-            return true;
+            if (_handView == null)
+                _handView = FindFirstObjectByType<HandView>();
+            _handView?.BindCardPlayer(this);
         }
 
         /// <summary>出牌意图（CardViewController.PlayedState.OnEnter 直调）。</summary>
         public void OnPlayRequested(int cardId)
         {
-            // TODO: 1. 查 CardModel → CostSystem.CanPlay 校验
-            //       2. None 模式直接执行；否则 BeginTargeting(Cost) 支付会话 → 效果目标会话
-            //       3. 会话成功 → ExecuteCard；失败 → 对应 CardViewController.NotifyCancelled()
+            var manager = CardManager.Instance;
+            if (manager == null) return;
+            var card = FindCard(cardId);
+            if (card == null) return;
+            if (!TryGetView(cardId, out var view)) return;
+
+            if (!CostSystem.CanPlay(card.Cost, manager.HandModels, 0, card.CardId))
+            {
+                view.NotifyCancelled();
+                return;
+            }
+
+            if (card.SelectionMode == SelectionMode.Random)
+            {
+                ResolveRandom(card);
+                CommitPlay(card, view);
+                return;
+            }
+
+            PlayCardAsync(card, view).Forget();
         }
 
-        private void OnEnterTargetMode(/* EnterTargetMode e */)
+        private async UniTaskVoid PlayCardAsync(CardModel card, CardViewController view)
         {
-            // TODO: 1. 通过 CardId 查 CardModel → model.AsTargetSource()
-            //       2. TargetSelector.Instance.BeginTargeting(source)
+            var ctx = new ActionContext
+            {
+                PlayedCard = card,
+                Player = this,
+                Payment = new PaymentSession(card.Cost),
+            };
+
+            var steps = BuildSteps(card, view.transform);
+            try
+            {
+                foreach (var step in steps)
+                {
+                    step.OnEnter(ctx);
+                    try
+                    {
+                        var result = await step.ExecuteAsync();
+                        HandleStepResult(step, result, ctx);
+                    }
+                    finally
+                    {
+                        step.OnExit();
+                    }
+                }
+
+                if (!ctx.Payment.Validate())
+                    throw new OperationCanceledException("支付组合校验失败");
+
+                if (!ctx.Payment.Commit())
+                    Debug.LogWarning($"[CardPlayer] {card.CardName} 支付提交失败");
+
+                CommitPlay(card, view);
+            }
+            catch (OperationCanceledException)
+            {
+                ctx.Payment.Cancel();
+                view.NotifyCancelled();
+            }
         }
 
-        private void OnExitTargetMode(/* ExitTargetMode e */)
+        private void CommitPlay(CardModel card, CardViewController view)
         {
-            // TODO: TargetSelector.Instance.Cancel()
+            // 动画须在 PlayCard 之前：PlayCard 触发 CardZoneChangedEvent → HandView 回收视图
+            view.PlayUseAnimation(() =>
+            {
+                CardManager.Instance.PlayCard(card.CardId);
+                Debug.Log($"[CardPlayer] {card.CardName} 打出完成（效果引擎未落地，Debug 结算）");
+            });
         }
 
-        private void ExecuteCard(TargetResult result)
+        private void ResolveRandom(CardModel card)
         {
-            // TODO: 1. 发布 CardPlayed 事件
-            //       2. 调效果引擎执行效果
-            //       3. 等 CardUseAnimationFinished → HandManager.RemoveCard → CardViewPool.Release
+            var valid = TargetResolver.Resolve(card.AsTargetSource(), Array.Empty<int>());
+            var ids = new List<int>(valid);
+            if (ids.Count == 0)
+            {
+                Debug.LogWarning($"[CardPlayer] {card.CardName} 无合法随机目标");
+                return;
+            }
+
+            int index = RandomManager.Instance.GetNextInt(RngSystem.CardTarget, 0, ids.Count);
+            Debug.Log($"[CardPlayer] {card.CardName} 随机命中目标 #{ids[index]}");
         }
 
-        private void OnCardUseAnimationFinished(/* CardUseAnimationFinished e */)
+        private IReadOnlyList<IActionStep<TargetResult>> BuildSteps(CardModel card, Transform arrowOrigin)
         {
-            // TODO: 回收卡牌到对象池
+            var steps = new List<IActionStep<TargetResult>>();
+            bool hasCost = card.Cost.DiscardCount > 0;
+            if (hasCost)
+                steps.Add(new SelectCostStep(card.Cost, card.CardId));
+            if (card.RequiresTarget)
+                steps.Add(new SelectTargetStep(card.AsTargetSource(), arrowOrigin, hasCost));
+            return steps;
+        }
+
+        private void HandleStepResult(IActionStep<TargetResult> step, TargetResult result, ActionContext ctx)
+        {
+            switch (step)
+            {
+                case SelectCostStep:
+                    ctx.Payment.Reserve(result.TargetIds);
+                    if (!ctx.Payment.Validate())
+                        throw new OperationCanceledException("支付组合校验失败");
+                    break;
+                case SelectTargetStep:
+                    ctx.StepResults.Add(result);
+                    break;
+            }
+        }
+
+        private static CardModel FindCard(int cardId)
+        {
+            foreach (var card in CardManager.Instance.HandModels)
+                if (card.CardId == cardId)
+                    return card;
+            return null;
+        }
+
+        private bool TryGetView(int cardId, out CardViewController view)
+        {
+            if (_handView != null && _handView.TryGetCardView(cardId, out view))
+                return true;
+            view = null;
+            return false;
         }
     }
 }

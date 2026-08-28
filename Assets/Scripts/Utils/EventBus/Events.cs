@@ -1,4 +1,5 @@
 using Gameplay.Card;
+using Gameplay.Target;
 
 namespace Utils.EventBus
 {
@@ -55,5 +56,14 @@ namespace Utils.EventBus
     public struct TargetCardClickedEvent : IEvent
     {
         public int CardId;
+    }
+
+    public struct TargetingSessionStarted : IEvent
+    {
+        public TargetingSessionContext Context;
+    }
+
+    public struct TargetingSessionEnded : IEvent
+    {
     }
 }

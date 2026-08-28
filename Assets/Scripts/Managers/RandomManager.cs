@@ -9,6 +9,10 @@ namespace Managers
         CardShuffle,
         /// <summary>卡牌系统：随机抽牌（预留——当前抽牌为抽顶，无随机消耗；未来"随机抽/随机弃"类效果使用）</summary>
         CardDraw,
+        /// <summary>卡牌系统：Random 卡随机目标抽取</summary>
+        CardTarget,
+        /// <summary>战斗系统：核心随机位移（烟雾结算）</summary>
+        CoreMove,
         // ── 哨兵：枚举值数量，不要放在它下面 ──
         _Count
     }
