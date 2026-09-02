@@ -119,7 +119,8 @@ namespace Gameplay.Card.Zones
 
         // ── 可打出预显示 ─────────────────────────────────────────
 
-        private void RefreshPlayable()
+        /// <summary>按当前手牌快照重算全手牌可打性（自动时机 + Tester 手动触发共用入口）。</summary>
+        public void RefreshPlayable()
         {
             var manager = CardManager.Instance;
             if (manager == null) return;

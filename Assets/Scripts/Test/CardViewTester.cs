@@ -1,3 +1,4 @@
+using Gameplay.Card.Zones;
 using Managers;
 using UnityEngine;
 
@@ -28,6 +29,19 @@ namespace Test
             }
 
             manager.ConsumeCards(new[] { manager.HandModels[0].CardId });
+        }
+
+        public void RefreshPlayable()
+        {
+            var handView = FindFirstObjectByType<HandView>();
+            if (handView == null)
+            {
+                Debug.LogWarning("[CardViewTester] 场景中未找到 HandView，无法刷新可打状态");
+                return;
+            }
+
+            handView.RefreshPlayable();
+            Debug.Log($"[CardViewTester] 手动刷新可打状态完成（手牌 {CardManager.Instance?.HandCount ?? 0} 张）");
         }
 
         public void PlayFirstCard()

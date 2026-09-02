@@ -1,4 +1,5 @@
 using Data.Card;
+using Gameplay.Card.Zones;
 using Managers;
 using UnityEngine;
 
@@ -86,6 +87,9 @@ namespace Test
                     ConsumeFirstCard();
                 if (GUILayout.Button("打出手牌第一张", GUILayout.Height(24)))
                     PlayFirstCard();
+                GUI.backgroundColor = oldBg;
+                if (GUILayout.Button("刷新可打状态", GUILayout.Height(24)))
+                    RefreshPlayable();
                 GUI.backgroundColor = Color.magenta;
                 if (GUILayout.Button("取回弃牌堆第一张", GUILayout.Height(24)))
                     RetrieveFirstDiscardCard();
@@ -116,6 +120,19 @@ namespace Test
             }
 
             manager.ConsumeCards(new[] { manager.HandModels[0].CardId });
+        }
+
+        private void RefreshPlayable()
+        {
+            var handView = FindFirstObjectByType<HandView>();
+            if (handView == null)
+            {
+                Debug.LogWarning("[CardManagerGuiTester] 场景中未找到 HandView，无法刷新可打状态");
+                return;
+            }
+
+            handView.RefreshPlayable();
+            Debug.Log($"[CardManagerGuiTester] 手动刷新可打状态完成（手牌 {CardManager.Instance?.HandCount ?? 0} 张）");
         }
 
         private void PlayFirstCard()

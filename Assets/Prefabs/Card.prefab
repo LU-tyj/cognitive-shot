@@ -38,7 +38,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -85.5}
+  m_AnchoredPosition: {x: 23.8, y: 68.4}
   m_SizeDelta: {x: -80, y: -169}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7436696378251953146
@@ -115,7 +115,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1721413318415277833}
   - component: {fileID: 6883720366848507063}
-  - component: {fileID: 3876450263614769118}
+  - component: {fileID: 8469833521990186214}
+  - component: {fileID: 2772922672279482510}
   m_Layer: 5
   m_Name: CardImageMask
   m_TagString: Untagged
@@ -151,7 +152,7 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 848917623077796663}
   m_CullTransparentMesh: 1
---- !u!114 &3876450263614769118
+--- !u!114 &8469833521990186214
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -160,11 +161,40 @@ MonoBehaviour:
   m_GameObject: {fileID: 848917623077796663}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3312d7739989d2b4e91e6319e9a96d76, type: 3}
+  m_Script: {fileID: 11500000, guid: 31a19414c41e5ae4aae2af33fee712f6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RectMask2D
-  m_Padding: {x: 0, y: 0, z: 0, w: 0}
-  m_Softness: {x: 0, y: 0}
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Mask
+  m_ShowMaskGraphic: 1
+--- !u!114 &2772922672279482510
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 848917623077796663}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
 --- !u!1 &1512005774492960902
 GameObject:
   m_ObjectHideFlags: 0
@@ -212,7 +242,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 120, y: 180}
+  m_SizeDelta: {x: 124, y: 182}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7845310836364327809
 CanvasRenderer:
@@ -316,8 +346,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 62626db593f54d0e8344f848ed744633, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gameplay.Card.CardView
-  _frame: {fileID: 7159725300122644121}
-  _artMask: {fileID: 3876450263614769118}
+  _frame: {fileID: 1252925069707770197}
+  _artMask: {fileID: 8469833521990186214}
   _artImage: {fileID: 435680493856312145}
   _nameText: {fileID: 1425142037254190180}
   _costPanel: {fileID: 6633587161915345514}
@@ -334,6 +364,10 @@ MonoBehaviour:
   _canvasGroup: {fileID: 2258179852681686642}
   _glowPulseDuration: 1.5
   _highlightOutlineWidth: 10
+  _selectedOutlineWidth: 16
+  _playableOutlineColor: {r: 0.35, g: 0.75, b: 0.35, a: 1}
+  _validOutlineColor: {r: 0.85, g: 0.9, b: 1, a: 1}
+  _selectedOutlineColor: {r: 1, g: 0.85, b: 0.3, a: 1}
 --- !u!114 &965379292640882338
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -747,7 +781,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: d5cc7e9883a0d9742a448bd8b60fa7d8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1

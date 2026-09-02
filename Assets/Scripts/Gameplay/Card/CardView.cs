@@ -17,7 +17,7 @@ namespace Gameplay.Card
     {
         [Header("元素引用")]
         [SerializeField] private Image _frame;
-        [SerializeField] private RectMask2D _artMask;
+        [SerializeField] private Mask _artMask;
         [SerializeField] private Image _artImage;
         [SerializeField] private TMP_Text _nameText;
         [SerializeField] private RectTransform _costPanel;
@@ -297,27 +297,33 @@ namespace Gameplay.Card
 
         private void ApplyOutline()
         {
-            if (_fxMaterial == null)
-                return;
+            // if (_fxMaterial == null)
+            // {
+            //     return;
+            // }
 
             if (_selectedOutline)
             {
-                _fxMaterial.SetColor(OutlineColorId, _selectedOutlineColor);
-                _fxMaterial.SetFloat(OutlineWidthId, _selectedOutlineWidth);
+                // _fxMaterial.SetColor(OutlineColorId, _selectedOutlineColor);
+                // _fxMaterial.SetFloat(OutlineWidthId, _selectedOutlineWidth);
+                _frame.color = _selectedOutlineColor;
             }
             else if (_validOutline)
             {
-                _fxMaterial.SetColor(OutlineColorId, _validOutlineColor);
-                _fxMaterial.SetFloat(OutlineWidthId, _highlightOutlineWidth);
+                // _fxMaterial.SetColor(OutlineColorId, _validOutlineColor);
+                // _fxMaterial.SetFloat(OutlineWidthId, _highlightOutlineWidth);
+                _frame.color = _validOutlineColor;
             }
             else if (_playableOutline)
             {
-                _fxMaterial.SetColor(OutlineColorId, _playableOutlineColor);
-                _fxMaterial.SetFloat(OutlineWidthId, _highlightOutlineWidth);
+                // _fxMaterial.SetColor(OutlineColorId, _playableOutlineColor);
+                // _fxMaterial.SetFloat(OutlineWidthId, _highlightOutlineWidth);
+                _frame.color = _playableOutlineColor;
             }
             else
             {
-                _fxMaterial.SetFloat(OutlineWidthId, 0f);
+                // _fxMaterial.SetFloat(OutlineWidthId, 0f);
+                _frame.color = Color.white;
             }
         }
 
