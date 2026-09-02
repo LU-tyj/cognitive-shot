@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Data.Card;
 using UnityEngine;
 
-namespace Gameplay.Card
+namespace Gameplay.Card.Zones
 {
     [Serializable]
     public class CostData

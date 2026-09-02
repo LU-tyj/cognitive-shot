@@ -1,4 +1,4 @@
-namespace Gameplay.Card
+namespace Gameplay.Card.Zones
 {
     // None = 实例尚未入任何区域（新建 CardModel 初始值、瞬态卡移除后）
     public enum CardZone

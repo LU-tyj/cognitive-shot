@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Gameplay.Card
+namespace Gameplay.Card.Zones
 {
     /// <summary>
     /// 有序牌库：index 0 = 堆底，末尾 = 堆顶。随机源由 CardManager 以 nextInt 委托注入。

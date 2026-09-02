@@ -275,7 +275,7 @@ MVP 边界：**只有等待玩家输入的交互环节步骤化**（SelectCost /
 |------|------|
 | TargetSelector | 步骤是会话发起者（BeginTargetingAsync(TargetingSessionRequest)，v5.1）；直接 await，取消经 OperationCanceledException 传播（§3） |
 | CostSystem / PaymentSession | SelectCostStep 只做"选牌等待"；Reserve/Validate/Commit/Cancel 由 CardPlayer 链执行器消费结果时调用（§4.2）——与 cost-system-architecture.md §6 编排契约一致 |
-| CardViewController（持 FSM，CardView 仅渲染） | 出牌意图直调：ChoosingState.OnEnter（需目标卡）/ DragState 拖出（无需目标卡）→ `CardPlayer.OnPlayRequested`（CardPlayer 引用经 CardViewPool.Get 注入）；NotifyUsed/NotifyCancelled 收尾由 CardPlayer 调 CardViewController |
+| CardViewController（持 FSM，CardView 仅渲染） | 出牌意图直调：Choosing/Drag 提交 → Play() → PlayedState.OnEnter → NotifyPlayRequested → `CardPlayer.OnPlayRequested`（CardPlayer 为 SceneSingleton，经静态 Instance 访问）；NotifyCancelled 收尾由 CardPlayer 调 CardViewController |
 | ActionQueue（BattleManager） | 不同概念：ActionQueue 执行效果（GameAction 队列），ActionStep 等待输入。MVP 无交互；未来效果结算经 ActionQueue 入队 |
 | TargetingRequest（v4.0 协程封装） | **废弃**：被 ActionStep + UniTask 取代（不再实现） |
 

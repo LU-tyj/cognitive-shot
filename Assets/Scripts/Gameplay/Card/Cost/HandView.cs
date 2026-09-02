@@ -1,12 +1,12 @@
 using System.Collections.Generic;
-using Gameplay.Card;
+using Gameplay.Card.Cost;
 using Gameplay.Target;
 using Managers;
 using UnityEngine;
 using UnityEngine.Splines;
 using Utils.EventBus;
 
-namespace UI
+namespace Gameplay.Card.Zones
 {
     /// <summary>
     /// 手牌视图：订阅 CardZoneChangedEvent（From/To 含 Hand）→ 拉 CardManager 手牌快照 →
@@ -31,6 +31,7 @@ namespace UI
 
         public int CardCount => cards.Count;
 
+        #region Unity Lifecycle
         private void Awake()
         {
             onZoneChanged = new EventBinding<CardZoneChangedEvent>(OnZoneChanged);
@@ -66,9 +67,8 @@ namespace UI
         {
             EventBus<CardZoneChangedEvent>.Unsubscribe(onZoneChanged);
         }
-
-        // ── 事件同步 ─────────────────────────────────────────
-
+        #endregion
+        
         private void OnZoneChanged(CardZoneChangedEvent e)
         {
             if (e.FromZone != CardZone.Hand && e.ToZone != CardZone.Hand) return;
@@ -177,13 +177,6 @@ namespace UI
                 }
             view = null;
             return false;
-        }
-
-        public void BindCardPlayer(CardPlayer cardPlayer)
-        {
-            pool?.SetCardPlayer(cardPlayer);
-            foreach (var card in cards)
-                card.BindCardPlayer(cardPlayer);
         }
 
         // ── 内部重排 ─────────────────────────────────────────

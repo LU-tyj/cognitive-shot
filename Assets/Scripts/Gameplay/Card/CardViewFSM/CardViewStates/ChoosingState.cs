@@ -2,7 +2,8 @@ namespace Gameplay.Card.FSM
 {
     /// <summary>
     /// 打出前抬起：点击可打卡进入，视觉微浮+放大。
-    /// 期间激活 PlayZoneMask——点击合法区域提交打出（→ PlayedState），右键/再点卡取消（→ Idle）。
+    /// 提交/取消由 OnUpdate 轮询（Owner.UpdateChoosing）：左键 + 鼠标在 PlayZoneMask 内 → 提交
+    /// （→ PlayedState）；右键任意位置 / 再点卡 → 取消（→ Idle）。
     /// </summary>
     public class ChoosingState : CardViewState
     {
@@ -10,13 +11,18 @@ namespace Gameplay.Card.FSM
         {
             base.OnEnter();
             Owner.SetChoosing();
-            PlayZoneMask.Instance?.Activate();
         }
 
         public override void OnExit()
         {
             Owner.ClearChoosing();
-            PlayZoneMask.Instance?.Deactivate();
+        }
+
+        public override void OnUpdate()
+        {
+            base.OnUpdate();
+            Owner.UpdateChoosing();
+            Owner.FollowMouse();
         }
     }
 }

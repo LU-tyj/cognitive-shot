@@ -2,26 +2,29 @@ using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using Gameplay.Card.ActionSteps;
+using Gameplay.Card.Cost;
+using Gameplay.Card.Zones;
 using Gameplay.Target;
 using Managers;
-using UI;
 using UnityEngine;
 
-namespace Gameplay.Card
+namespace Gameplay.Card.Runtime
 {
     /// <summary>出牌流程编排：组装 ActionStep 链、消费步骤结果、提交边界（Payment.Commit → 动画 → PlayCard）。
     /// 不实现代价规则、不判断目标合法性。</summary>
-    public class CardPlayer : MonoBehaviour
+    public class CardPlayer : SceneSingleton<CardPlayer>
     {
         [SerializeField] private HandView _handView;
 
+        #region Unity Lifecycle
         private void Start()
         {
             if (_handView == null)
                 _handView = FindFirstObjectByType<HandView>();
-            _handView?.BindCardPlayer(this);
         }
+        #endregion
 
+        # region Public API - 出牌流程
         /// <summary>出牌意图（CardViewController.PlayedState.OnEnter 直调）。</summary>
         public void OnPlayRequested(int cardId)
         {
@@ -37,7 +40,7 @@ namespace Gameplay.Card
                 return;
             }
 
-            if (card.SelectionMode == SelectionMode.Random)
+            if (card.SelectionMode == SelectionMode.Random && card.Cost.DiscardCount == 0)
             {
                 ResolveRandom(card);
                 CommitPlay(card, view);
@@ -46,7 +49,9 @@ namespace Gameplay.Card
 
             PlayCardAsync(card, view).Forget();
         }
-
+        #endregion
+        
+        #region Private API - 私有辅助方法
         private async UniTaskVoid PlayCardAsync(CardModel card, CardViewController view)
         {
             var ctx = new ActionContext
@@ -153,5 +158,6 @@ namespace Gameplay.Card
             view = null;
             return false;
         }
+        #endregion
     }
 }

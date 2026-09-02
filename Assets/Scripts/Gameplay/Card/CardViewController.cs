@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 using Gameplay.Card.FSM;
+using Gameplay.Card.Runtime;
 using Gameplay.Target;
 using Utils.EventBus;
 
@@ -14,13 +15,11 @@ namespace Gameplay.Card
     /// 职责：输入事实记录者（IPointer* 写组①标志位）+ FSM owner + 状态视觉调用者 + ITargetView。
     /// </summary>
     public class CardViewController : MonoBehaviour, ITargetView,
-        IPointerEnterHandler, IPointerExitHandler,
-        IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
+        IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {
         [SerializeField] private int _baseSortingOrder = 0;
         [SerializeField] private float _hoverLift = 40f;
         [SerializeField] private CardView _view;
-        [SerializeField] private CardPlayer _cardPlayer;
 
         private RectTransform _rect;
         private Canvas _canvas;
@@ -51,9 +50,6 @@ namespace Gameplay.Card
         public Vector2 OriginalPosition { get; set; }
         public float OriginalRotation { get; set; }
 
-        /// <summary>当前 Choosing 卡（PlayZoneMask 点击提交/取消的访问点）。</summary>
-        public static CardViewController CurrentChoosingCard { get; private set; }
-
         #region Unity生命周期
 
         private void Awake()
@@ -67,8 +63,6 @@ namespace Gameplay.Card
 
             if (_view == null)
                 _view = GetComponent<CardView>();
-            if (_cardPlayer == null)
-                _cardPlayer = FindFirstObjectByType<CardPlayer>();
 
             SetupSortCanvas();
             SetupHoverHitZone();
@@ -173,8 +167,6 @@ namespace Gameplay.Card
             _view.SetTargetSelected(false);
             if (_view.IsThisOperating)
                 _view.SetOperating(false);
-            if (CurrentChoosingCard == this)
-                CurrentChoosingCard = null;
 
             IsDisabled = false;
             IsDragging = false;
@@ -254,11 +246,6 @@ namespace Gameplay.Card
             IsDragging = true;
         }
 
-        public void OnDrag(PointerEventData eventData)
-        {
-
-        }
-
         public void OnEndDrag(PointerEventData eventData)
         {
             IsDragging = false;
@@ -272,17 +259,16 @@ namespace Gameplay.Card
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            // 输入隔断：Dimmed（IsDisabled）吞点击、Played 冻结
+            // 输入隔断：Dimmed（IsDisabled）吞点击、Played 冻结；
+            // 右键不处理——取消（会话/Choosing）统一由 TargetSelector / CardPlayer 全局轮询承担
             if (IsDisabled || IsPlayed)
                 return;
-
-            bool left = eventData.button == PointerEventData.InputButton.Left;
+            if (eventData.button != PointerEventData.InputButton.Left)
+                return;
 
             if (_interactState != InteractState.Normal)
             {
                 // 会话中（Highlighted）：点击 = 选中切换，经事件上报（合法性由视图交互态保证）
-                if (!left)
-                    return; // 右键吞掉：会话取消走 Mask/背景点击
                 IsSelected = !IsSelected;
                 _view?.SetTargetSelected(IsSelected);
                 EventBus<TargetCardClickedEvent>.Publish(new TargetCardClickedEvent { CardId = CardId });
@@ -290,16 +276,9 @@ namespace Gameplay.Card
             }
 
             if (!IsPlayable)
-            {
-                if (!left)
-                    IsSelected = false; // 右键始终可取消
                 return;
-            }
 
-            if (left)
-                IsSelected = !IsSelected; // 点选 → Choosing；再点 → 取消
-            else
-                IsSelected = false;       // 右键取消 Choosing
+            IsSelected = !IsSelected; // 点选 → Choosing；再点 → 取消
         }
 
         #endregion
@@ -369,7 +348,6 @@ namespace Gameplay.Card
 
         public void SetChoosing()
         {
-            CurrentChoosingCard = this;
             _view.ScaleTo(Vector3.one * HoverScale, 0.15f);
             ElevateSorting();
             _view.SetOperating(true);
@@ -377,8 +355,6 @@ namespace Gameplay.Card
 
         public void ClearChoosing()
         {
-            if (CurrentChoosingCard == this)
-                CurrentChoosingCard = null;
             _view.SetOperating(false);
         }
 
@@ -408,15 +384,40 @@ namespace Gameplay.Card
 
         #endregion
 
-        #region 打出与取消（CardPlayer 回调面）
+        #region 打出与取消
 
-        /// <summary>提交打出（Choosing 点击合法区域 / Drag 松手合法区域）→ FSM 进入 PlayedState。</summary>
+        /// <summary>
+        /// Choosing 手势轮询（ChoosingState.OnUpdate 直调，唯一调用方）：
+        /// 右键任意位置取消；左键 + 鼠标不在卡上（IsPointerOver 守卫防点卡误提交，
+        /// 点在卡上由 OnPointerClick 再点取消）+ 位于 PlayZoneMask 内 → 提交打出。
+        /// </summary>
+        public void UpdateChoosing()
+        {
+            if (Mouse.current == null)
+                return;
+
+            if (Mouse.current.rightButton.wasPressedThisFrame)
+            {
+                CancelChoosing();
+                return;
+            }
+
+            if (Mouse.current.leftButton.wasPressedThisFrame
+                && !IsPointerOver
+                && PlayZoneMask.Instance != null
+                && PlayZoneMask.Instance.ContainsScreenPoint(Mouse.current.position.ReadValue()))
+            {
+                Play();
+            }
+        }
+
+        /// <summary>提交打出（Choosing 轮询判定合法区域 / Drag 松手合法区域）→ FSM 进入 PlayedState。</summary>
         public void Play()
         {
             IsPlayed = true;
         }
 
-        /// <summary>Choosing 取消（Mask 右键 / 卡右键 / 再点卡）→ FSM 回 Idle。</summary>
+        /// <summary>Choosing 取消（UpdateChoosing 右键轮询 / 再点卡）→ FSM 回 Idle。</summary>
         public void CancelChoosing()
         {
             IsSelected = false;
@@ -431,12 +432,7 @@ namespace Gameplay.Card
 
         public void NotifyPlayRequested()
         {
-            _cardPlayer?.OnPlayRequested(CardId);
-        }
-
-        public void BindCardPlayer(CardPlayer cardPlayer)
-        {
-            _cardPlayer = cardPlayer;
+            CardPlayer.Instance?.OnPlayRequested(CardId);
         }
 
         /// <summary>打出成功动画。onComplete 由 CardPlayer 传入——动画须在 CardManager.PlayCard（触发手牌视图回收）之前播放。</summary>

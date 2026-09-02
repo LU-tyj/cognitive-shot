@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Data.Card;
 using Gameplay.Battle.Turn;
 using Gameplay.Card;
+using Gameplay.Card.Zones;
 using UnityEngine;
 using Utils.EventBus;
 

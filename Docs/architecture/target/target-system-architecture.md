@@ -60,8 +60,8 @@ related:
 | CostSystem | ✅ 已落地：CanPlay / CanCompletePayment + CostData + CostFilter（规格见 cost-system-architecture.md） |
 | CoreView / 核心会话（SelfCore / AnyCore） | ⏸ 暂缓：核心位移未实施，BattleFieldTargetingAdapter 仅注册 AnyNode；AnyCore 目标数据暂不可用 |
 | CardViewFSM + PlayedState | ✅ 已落地：6 状态；手势统一（点击任意可打出卡进 Choosing，分流交给 CardPlayer）；IsPlayable 门；PlayedState.OnEnter 直调 CardPlayer.OnPlayRequested |
-| ChoosingState | ✅ 已落地：无 ShowArrow 直调；OnEnter/OnExit 驱动 PlayZoneMask；提交打出经 PlayedState |
-| PlayZoneMask | ✅ 已落地：合法打出区域（覆盖屏幕上方 3/4）；Choosing 期间开启射线（左键提交/右键取消）；拖拽松手 containment 判定（§6） |
+| ChoosingState | ✅ 已落地：无 ShowArrow 直调、无 Mask 开关；OnUpdate 轮询提交/取消（Owner.UpdateChoosing：左键 + 鼠标在 PlayZoneMask 内 → 提交，右键任意位置 → 取消）；提交打出经 PlayedState |
+| PlayZoneMask | ✅ 已落地：合法打出区域纯几何查询（覆盖屏幕上方 3/4，raycast 恒关、无事件）；ContainsScreenPoint 供 Choosing 轮询提交与 Drag 松手判定（§6） |
 | UniTask | ✅ 项目已引入（com.cysharp.unitask） |
 
 ---
@@ -215,6 +215,7 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
 【编排层 L5】 CardPlayer（出牌流程编排：ActionStep 步骤链（详见 card-play-action-step-design.md）
              · 代价流程：CostSystem 静态判定 + CostFilter（详见 cost-system-architecture.md）
              · 提交边界：Payment.Commit（ConsumeCards 支付牌）→ 打出动画 → CardManager.PlayCard（出牌卡）→ 效果结算
+             · 无输入职责：Choosing 手势判定归 CardViewController（UpdateChoosing 轮询），会话取消归 TargetSelector
              │ ③BeginTargetingAsync(TargetingSessionRequest{Source,Reason,HasCost,ArrowOrigin}) → UniTask<TargetResult>   方法调用（会话唯一入口）
              ▼
 【指挥层 L3】 TargetSelector（场景无关 · 与 SelectionMask + Arrow 打包为复用预制体 TargetingService）
@@ -241,7 +242,7 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
 【视图层】 NodeView / CoreView / CardViewController（渲染委托 CardView）/ BattleFieldView / HandView（视觉与输入自管）
           · SetInteractState 内自行完成暗化/高亮 + 交互开关（Dimmed 吞点击）
           · 读会话上下文自渲染悬停/选中细节（Focused/Selected 为视图内部词汇）
-          · CardViewController 复用既有输入 FSM（Playable 门 + 会话门，§3.6；非法 = Disabled）；CardView 承担渲染（灰化/描边/动画，无静态操作锁）
+          · CardViewController 复用既有输入 FSM（Playable 门 + 会话门，§3.6；非法 = Disabled）+ Choosing 手势轮询（UpdateChoosing：右键取消 / 左键 + PlayZoneMask 内提交）；CardView 承担渲染（灰化/描边/动画，无静态操作锁）
           · BattleFieldView：整体高亮（外框光效）+ Update 轮询判定节点 + 扫视区域预览（ShowGroupOutline）
           · 仅上报点击；不被外部每帧驱动高亮
       ┌──────────┼──────────────────┐
@@ -260,15 +261,15 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
 
 | 层 | 组件 | 职责 |
 |----|------|------|
-| 编排 L5 | CardPlayer | 出牌流程编排：组装 ActionStep 步骤链、消费步骤结果（Reserve/Validate/StepResults 累积）、提交边界（Payment.Commit → 打出动画 → CardManager.PlayCard → 效果结算）；不实现代价规则、不判断目标合法性 |
+| 编排 L5 | CardPlayer | 出牌流程编排：组装 ActionStep 步骤链、消费步骤结果（Reserve/Validate/StepResults 累积）、提交边界（Payment.Commit → 打出动画 → CardManager.PlayCard → 效果结算）；不实现代价规则、不判断目标合法性、无输入职责 |
 | 指挥 L3 | TargetSelector | 目标选择会话的发起者与管理者：唯一入口 BeginTargetingAsync、会话状态机（Begin → 点满自动确认 / Cancel / Finish）、显示方案判定（ShouldShowArrow / ShouldEnableMask）、广播 SessionStarted/Ended、开闭 Mask 与箭头、右键取消轮询、选择变化后重解析 ValidIds 并经 adapter 通知（§3.7）；会话上下文为唯一数据源；不计算合法性、不含渲染代码 |
 | 指挥 L3 | SelectionMask | 背景暗化层（位于背景与 View 之间）；空白区域点击 = 取消会话 |
 | 指挥 L3 | Arrow | 箭头渲染：Effect 单目标会话时从发动物指向鼠标 |
 | 适配 L6 | BattleFieldTargetingAdapter | 战场会话交互态桥接：SessionStarted 按 ValidIds 对 NodeView/CoreView 分发 InteractState + 启动 BattleFieldView 悬停轮询；SessionEnded 恢复 Normal 并停轮询；自注册到 TargetSelector |
 | 适配 L6 | HandTargetingAdapter | 手牌会话交互态桥接：经 HandView 分发（Cost 会话候选卡 Highlighted、非候选卡 Dimmed；Effect 会话非发起卡全 Dimmed；发起卡豁免）；OnValidSetChanged 对变化卡重设；订阅 TargetCardClickedEvent → 转发 TargetSelector.OnTargetClicked；SessionEnded 恢复；自注册到 TargetSelector |
 | 视图层 | NodeView / CoreView | InteractState 自渲染（暗化/高亮、Dimmed 吞点击、Highlighted 点击上报）；CoreView 承担 SelfCore 会话悬停反馈 |
-| 视图层 | CardViewController | 持输入 FSM：Playable 门 + 会话门拦截 Drag/Choosing（§3.6），合法 = 常态运转（Hover 动画即悬停反馈），非法 = Disabled（仅灰化归位）；点击分支（Highlighted 上报 / Dimmed 吞掉 / 会话外翻转 IsSelected）；出牌意图经 PlayedState.OnEnter 直调 CardPlayer.OnPlayRequested（手势统一，分流交给 CardPlayer） |
-| 视图层 | PlayZoneMask | 合法打出区域（覆盖屏幕上方 3/4，与战场无关）：Choosing 期间开启射线（左键提交打出 / 右键取消）；拖拽松手 containment 判定（ContainsScreenPoint，与射线开关无关）；不参与目标选择会话（区别于 §3.2 SelectionMask） |
+| 视图层 | CardViewController | 持输入 FSM：Playable 门 + 会话门拦截 Drag/Choosing（§3.6），合法 = 常态运转（Hover 动画即悬停反馈），非法 = Disabled（仅灰化归位）；点击分支（Highlighted 上报 / Dimmed 吞掉 / 会话外翻转 IsSelected）；Choosing 手势轮询（UpdateChoosing：右键取消 / 左键 + 鼠标在 PlayZoneMask 内提交，!IsPointerOver 守卫防点卡误提交）；出牌意图经 PlayedState.OnEnter 直调 CardPlayer.OnPlayRequested（手势统一，分流交给 CardPlayer） |
+| 视图层 | PlayZoneMask | 合法打出区域纯几何查询（覆盖屏幕上方 3/4，与战场无关）：raycast 恒关、无事件，ContainsScreenPoint 供 Choosing 轮询提交与 Drag 松手判定；不参与目标选择会话（区别于 §3.2 SelectionMask） |
 | 视图层 | BattleFieldView | 会话整体高亮（外框光效）+ Update 轮询判定悬停节点（FocusedId）+ 扫视区域预览（GetArea → ShowGroupOutline）；NodeView/CoreView 生命周期管理 |
 | 视图层 | HandView | 手牌布局；SyncHand 末尾逐牌 CanPlay → SetPlayable；EnterTargetMode 全部 SetPlayable(false)、ExitTargetMode 重算恢复；OnValidSetChanged 分发会话上下文（手牌卡唯一写入者，发起卡豁免）；向 adapter 暴露 CardViewController 列表 |
 | 视图层 | CardView | 纯渲染：灰化/描边（含 Playable 绿色描边）/动画；无状态机、无输入处理、无静态操作锁（D3） |
@@ -452,16 +453,16 @@ public interface ITargetingViewAdapter
 
 ```
 点击任意可打出卡 → Hover → Choosing（IsSelected）
-  → ChoosingState.OnEnter: SetChoosing（1.25 放大置顶）+ PlayZoneMask 激活（射线开启）
-  → 提交：点击合法区域（PlayZoneMask，覆盖屏幕上方 3/4，与战场无关）左键 → CardViewController.Play()
-  → 取消：右键卡 / 右键 Mask / 再点卡 → CancelChoosing()（IsSelected=false → 回 Idle）
+  → ChoosingState.OnEnter: SetChoosing（1.25 放大置顶）
+  → 提交：ChoosingState.OnUpdate 轮询（UpdateChoosing）：左键 + !IsPointerOver + 鼠标在 PlayZoneMask 内（覆盖屏幕上方 3/4，与战场无关）→ CardViewController.Play()
+  → 取消：右键任意位置（UpdateChoosing 轮询，与射线无关）/ 再点卡 → CancelChoosing()（IsSelected=false → 回 Idle）
 ```
 
 **路径 B：拖拽**
 
 ```
 拖拽任意可打出卡 → Hover → Drag（跟手）
-  → 提交：松手于合法区域内（OnEndDrag → PlayZoneMask.ContainsScreenPoint，与射线开关无关）→ Play()
+  → 提交：松手于合法区域内（OnEndDrag → PlayZoneMask.ContainsScreenPoint，与射线无关）→ Play()
   → 取消：松手于合法区域外（手牌区）→ 归位（回 Idle）
 ```
 
@@ -469,7 +470,7 @@ public interface ITargetingViewAdapter
 
 ```
 Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放大上移置顶，不持操作锁）
-  → PlayedState.OnEnter: NotifyPlayRequested → CardPlayer.OnPlayRequested(cardId)（直调，唯一发出点；CardPlayer 引用经序列化字段/FindFirstObjectByType 兜底/BindCardPlayer 注入）
+  → PlayedState.OnEnter: NotifyPlayRequested → CardPlayer.OnPlayRequested(cardId)（直调，唯一发出点；CardPlayer 为 SceneSingleton，经静态 Instance 访问）
   → 会话成功 → 卡牌由 CardViewPool 回收（PlayedState 结束，不归位）
   → 会话取消 → CardViewController.NotifyCancelled()（IsPlayed=false、IsSelected=false → Played → Idle，卡回手）
 ```
@@ -507,7 +508,7 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
   → Payment.Cancel()（Reserve 仅记录、无副作用）→ CardViewController.NotifyCancelled()（Played → Idle，卡回手）
 
 打出前取消（未进入会话）:
-  Choosing: 右键卡 / 右键 PlayZoneMask / 再点卡 → CancelChoosing() → 回 Idle
+  Choosing: 右键任意位置（UpdateChoosing 轮询）/ 再点卡 → CancelChoosing() → 回 Idle
   Drag: 松手于合法区域外（手牌区）→ 归位（回 Idle）
 ```
 
@@ -526,7 +527,7 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 | `Assets/Scripts/Gameplay/Target/SelectionMask.cs` | 全屏暗色 Image + 点击取消（无放行重写） |
 | `Assets/Scripts/Gameplay/Target/TargetResolver.cs` | 纯 C# 合法性解析 + 区域展开 |
 | `Assets/Scripts/Gameplay/Target/TargetingSessionContext.cs` | 会话上下文（Reason/ValidIds/SelectedIds/FocusedId）✅ 已落地 |
-| `Assets/Scripts/Gameplay/Card/PlayZoneMask.cs` | 合法打出区域组件：Activate/Deactivate/ContainsScreenPoint + 左键提交/右键取消（§6.1）✅ 已落地 |
+| `Assets/Scripts/Gameplay/Card/Runtime/PlayZoneMask.cs` | 合法打出区域纯几何查询：ContainsScreenPoint（raycast 恒关、无事件）✅ 已落地；提交/取消由 ChoosingState.OnUpdate 轮询承担（§6.1） |
 | `Assets/Scripts/Gameplay/Card/CardViewFSM/CardViewStates/PlayedState.cs` | 打出后等待态：OnEnter 直调 CardPlayer.OnPlayRequested（§6.2）✅ 已落地 |
 | `Assets/Scripts/Gameplay/Target/TargetingSessionRequest.cs` | 会话请求 DTO（Source/Reason/HasCost/ArrowOrigin） |
 | `Assets/Scripts/Gameplay/BattleField/ScreenPointGridMapper.cs` | 网格坐标反算（O(1)，战场轮询用） |
@@ -548,13 +549,13 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 | `CoreInfo`（所在文件） | 实现 ITarget（EntityId = CoreId，纯身份） |
 | `BattleFieldView.cs` | Enter/ExitTargetMode（全 NodeView 分发 InteractState + 外框光效 `_frameGlowImage`）+ Update 轮询判定节点（§3.5）+ 扫视区域预览（FocusedId → GetArea → ShowGroupOutline）+ 暴露 NodeViews（CoreView 生命周期暂缓） |
 | `HandView.cs` | SyncHand 末尾逐牌 CanPlay → SetPlayable；EnterTargetMode 全部 SetPlayable(false)、ExitTargetMode 逐牌重算恢复；OnValidSetChanged 上下文分发（手牌卡唯一写入者，发起卡豁免（跳过 IsPlayed））；暴露 CardViewController 列表给 HandTargetingAdapter |
-| `CardViewController.cs` | ✅ 已落地：ITargetView 实现（SetInteractState/SetTargetingContext/EnterDisabled/ExitDisabled/ClearSessionSelection）；IsPlayable 轴（SetPlayable 仅 HandView 写，§3.6）；IsPlayed + Play/CancelChoosing/NotifyCancelled（PlayedState 打出后等待）；点击分支（Highlighted 经 TargetCardClickedEvent 上报 / Dimmed 吞掉 / 会话外翻转 IsSelected，不可交互时不翻转）；输入隔断守卫（IsDisabled/IsPlayed）；防穿透翻转仅会话外生效（§3.3）；TargetSelector 事件订阅已删除；持 CardPlayer 引用（BindCardPlayer 注入点 + 序列化字段/FindFirstObjectByType 兜底），PlayedState.OnEnter 直调 OnPlayRequested |
+| `CardViewController.cs` | ✅ 已落地：ITargetView 实现（SetInteractState/SetTargetingContext/EnterDisabled/ExitDisabled/ClearSessionSelection）；IsPlayable 轴（SetPlayable 仅 HandView 写，§3.6）；IsPlayed + Play/CancelChoosing/NotifyCancelled（PlayedState 打出后等待）；UpdateChoosing（Choosing 手势轮询：右键取消 / 左键 + !IsPointerOver + PlayZoneMask 内提交，§6.1）；点击分支（Highlighted 经 TargetCardClickedEvent 上报 / Dimmed 吞掉 / 会话外翻转 IsSelected，不可交互时不翻转）；输入隔断守卫（IsDisabled/IsPlayed）；防穿透翻转仅会话外生效（§3.3）；TargetSelector 事件订阅与 CurrentChoosingCard 静态已删除；PlayedState.OnEnter 经 CardPlayer.Instance（SceneSingleton）直调 OnPlayRequested |
 | `CardView.cs` | ✅ 已落地：描边三通道（playable 绿 / valid / selected 金 16 宽，ApplyOutline 优先级收敛，§3.3/§3.6）；操作锁（`IsOperating`/`IsThisOperating`/`SetOperating`）**保留**——仅由 CardViewController.Update 在会话外用于防穿透翻转（§3.3） |
 | `CardViewFSM.cs` | ✅ 已落地：6 状态（+PlayedState）；Hover→Choosing/Hover→Drag 加 IsPlayable 门；手势统一（点击任意可打卡进 Choosing，分流交给 CardPlayer）；Drag/Choosing→Played 与 →Idle 谓词互斥（HashSet 无序）；Played→Idle 取消回位 |
-| `CardViewPool.cs` | ✅ 已落地：SetCardPlayer + Get 时向 CardViewController 注入 CardPlayer 引用 |
-| `ChoosingState.cs` | ✅ 已落地：移除 TargetSelector 直调；OnEnter/OnExit 驱动 PlayZoneMask（合法区域提交打出）；OnPlayRequested 改由 PlayedState.OnEnter 发出 |
+| `CardViewPool.cs` | ✅ 已落地：纯池化（Get 时 Initialize / Release 时 Reset），无外部引用注入 |
+| `ChoosingState.cs` | ✅ 已落地：无 TargetSelector 直调、无 Mask 开关；OnUpdate 轮询提交/取消（Owner.UpdateChoosing，§6.1）；出牌请求改由 PlayedState.OnEnter 发出 |
 | `DragState.cs` | ✅ 已落地：拖拽跟手不变；松手合法区域判定在 OnEndDrag（Mask containment），提交打出经 PlayedState（不再从 DragState 直调 OnPlayRequested；OnPlayCancelled 已废除） |
-| `CardPlayer.cs` | ✅ 已落地：OnPlayRequested（CanPlay 校验 → Random 卡直连 RngSystem.CardTarget / 其余走 ActionStep 链）；PlayCardAsync（try/finally 对称 OnExit；catch OperationCanceledException → Payment.Cancel + NotifyCancelled）；提交边界 Payment.Commit → 动画 → PlayCard |
+| `CardPlayer.cs` | ✅ 已落地（SceneSingleton）：OnPlayRequested（CanPlay 校验 → Random 卡直连 RngSystem.CardTarget / 其余走 ActionStep 链）；PlayCardAsync（try/finally 对称 OnExit；catch OperationCanceledException → Payment.Cancel + NotifyCancelled）；提交边界 Payment.Commit → 动画 → PlayCard；无输入职责（Choosing 手势归 CardViewController.UpdateChoosing） |
 | `Events.cs` | TargetingSessionStarted{Context}/SessionEnded ✅ 已落地；TargetCardClickedEvent{CardId} ✅ 已落地（§5.4）；EnterTargetMode/ExitTargetMode 不引入（出牌意图改直调，§6） |
 | `CardManager.cs` | `ConsumeCards`（原子 Hand→Discard + CardDiscardedEvent）与 `PlayCard`（Hand→Played），按 card-manager-architecture.md |
 | `BoardGeometry.cs` | 新增 `GetArea(anchorId, AreaShape)`（2×2 边缘收缩） |
@@ -590,10 +591,10 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 - [ ] 会话外预显示：可打出卡绿色描边；不可打出卡正常边框；拖拽/点击不可打出卡不进入 Drag/Choosing
 - [ ] 会话开始：手牌绿色描边统一关闭；会话结束：按 CanPlay 逐牌恢复
 - [ ] 急袭支付动态重判：初始候选（除发起卡）全 Highlighted；选 1 张非红（任意槽）后非红卡变 Dimmed；再点已选卡取消后恢复 Highlighted
-- [ ] 手势统一：点击任意可打出卡 → Choosing；再点卡 / 右键卡取消回 Idle
-- [ ] 点击合法区域（PlayZoneMask，屏幕上方 3/4）→ Play() → PlayedState（卡保持放大上移等待）；会话成功由对象池回收、失败取消回 Idle
+- [ ] 手势统一：点击任意可打出卡 → Choosing；再点卡 / 右键任意位置（UpdateChoosing 轮询）取消回 Idle
+- [ ] 点击合法区域（UpdateChoosing 轮询：左键 + !IsPointerOver + 鼠标在 PlayZoneMask 内，屏幕上方 3/4）→ Play() → PlayedState（卡保持放大上移等待）；会话成功由对象池回收、失败取消回 Idle
 - [ ] 拖拽松手于合法区域内 → 打出；松手于手牌区（合法区域外）→ 归位取消
-- [ ] PlayZoneMask 仅 Choosing 期间拦截射线；无 Choosing 时背景点击正常穿透；右键 Mask → 取消 Choosing
+- [ ] PlayZoneMask 无射线（点击战场正常穿透）；右键任意位置（含 Mask 上方、其他卡上方、手牌区空白）→ 取消 Choosing；点卡探入 Mask 边界部分 → 取消而非提交（!IsPointerOver 守卫）
 - [ ] 打出两阶段（Choosing/Drag）均无箭头；箭头仅在 Effect 单目标会话出现
 - [ ] 发起卡在 Cost/Effect 会话全程保持 Played 状态（豁免分发，不被 Dimmed/Disabled 打断）
 - [ ] Effect 会话期间手牌非发起卡全 Dimmed 且吞点击；会话结束恢复 Normal + Playable 视觉

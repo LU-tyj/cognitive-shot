@@ -3,12 +3,13 @@ using TMPro;
 using UnityEngine;
 using Utils.EventBus;
 
-namespace UI
+namespace Gameplay.Card.Zones
 {
     /// <summary>
-    /// 牌库只读视图：订阅区域变化 → 拉 CardManager 牌库计数 → TMP 文本。
+    /// 弃牌堆只读视图：订阅区域变化 → 拉 CardManager 弃牌堆计数 → TMP 文本。
+    /// 未来余烬取回平铺 UI 挂此扩展。
     /// </summary>
-    public class DeckView : MonoBehaviour
+    public class DiscardZoneView : MonoBehaviour
     {
         [SerializeField] private TMP_Text _countText;
 
@@ -43,7 +44,7 @@ namespace UI
             if (_countText == null) return;
             var manager = CardManager.Instance;
             if (manager == null) return;
-            _countText.text = manager.DeckCount.ToString();
+            _countText.text = manager.DiscardCount.ToString();
         }
     }
 }

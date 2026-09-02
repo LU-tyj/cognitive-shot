@@ -1,3 +1,4 @@
+using UnityEngine;
 using Utils.StateMachine;
 
 namespace Gameplay.Card.FSM

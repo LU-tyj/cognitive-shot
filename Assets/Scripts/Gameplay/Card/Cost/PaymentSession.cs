@@ -1,7 +1,8 @@
 using System.Collections.Generic;
+using Gameplay.Card.Zones;
 using Managers;
 
-namespace Gameplay.Card
+namespace Gameplay.Card.Cost
 {
     /// <summary>一次出牌的代价支付状态（短生命周期，CardPlayer 每次出牌新建）。
     /// Reserve 仅记录；Commit 前取消无副作用——支付牌从未离开手牌。</summary>

@@ -221,8 +221,8 @@ CardView (MB, Card 根, UGUI 版)       ← 显示原语：元素引用 + 数据
 | `ClearHover` | 释放操作锁 |
 | `SetDrag` | KillAll → 放大 1.1 + 旋转归零 + 置顶 + 操作锁 |
 | `ClearDrag` | KillAll + 释放操作锁 |
-| `SetChoosing` | KillAll → 放大 1.25 + 置顶 + 操作锁；设 `CurrentChoosingCard = this`（PlayZoneMask 点击提交/取消的访问点） |
-| `ClearChoosing` | 释放操作锁；清除 `CurrentChoosingCard`（仅当指向自己） |
+| `SetChoosing` | KillAll → 放大 1.25 + 置顶 + 操作锁 |
+| `ClearChoosing` | 释放操作锁 |
 | `SetPlayed` | KillAll → 放大 1.25 + 上移 + 置顶（视觉同 Hover）；**不持操作锁**（见 §4.3） |
 | `SetDisabled` | KillAll → 同 Idle + CanvasGroup 置灰 |
 | `ClearDisabled` | 取消置灰 |
@@ -247,17 +247,17 @@ if (_interactState == InteractState.Normal && !IsPlayed)
 
 ### 4.4 池化接口
 
-`Initialize(model)` / `Reset()` 签名与流程不变；新增标志复位：`IsPlayable = true`（默认可打，由 HandView 逐牌重算）、`IsPlayed = false`、`_interactState = Normal`、`_sessionContext = null`、三描边通道关闭、`CurrentChoosingCard` 清除。`CardViewPool` 代码零改动，prefab 由用户在 Editor 替换为新 UGUI 版。
+`Initialize(model)` / `Reset()` 签名与流程不变；新增标志复位：`IsPlayable = true`（默认可打，由 HandView 逐牌重算）、`IsPlayed = false`、`_interactState = Normal`、`_sessionContext = null`、三描边通道关闭。`CardViewPool` 代码零改动，prefab 由用户在 Editor 替换为新 UGUI 版。
 
 ### 4.5 打出流程与取消（CardPlayer 回调面）
 
 | 方法 | 行为 |
 |---|---|
-| `Play()` | `IsPlayed = true` → FSM 进入 PlayedState（Choosing 点击合法区域 / Drag 松手合法区域两路径调用） |
-| `CancelChoosing()` | `IsSelected = false` → Choosing 回 Idle（Mask 右键调用） |
+| `UpdateChoosing()` | Choosing 手势轮询（ChoosingState.OnUpdate 直调，唯一调用方）：右键任意位置 → `CancelChoosing()`；左键 + `!IsPointerOver`（点在卡上由 OnPointerClick 再点取消）+ 鼠标在 PlayZoneMask 内 → `Play()` |
+| `Play()` | `IsPlayed = true` → FSM 进入 PlayedState（Choosing 轮询判定合法区域 / Drag 松手合法区域两路径调用） |
+| `CancelChoosing()` | `IsSelected = false` → Choosing 回 Idle（UpdateChoosing 右键轮询 / 再点卡调用） |
 | `NotifyCancelled()` | **CardPlayer 会话取消时调用**：`IsPlayed = false`（Played → Idle）+ `IsSelected = false`（防 IsPlayable 恢复后 Hover→Choosing 重入） |
-| `NotifyPlayRequested()` | `_cardPlayer?.OnPlayRequested(CardId)`（PlayedState.OnEnter 直调） |
-| `BindCardPlayer(CardPlayer)` | CardPlayer 引用注入点（`[SerializeField]` + Awake `FindFirstObjectByType` 兜底） |
+| `NotifyPlayRequested()` | `CardPlayer.Instance?.OnPlayRequested(CardId)`（PlayedState.OnEnter 直调；CardPlayer 为 SceneSingleton，静态访问，无引用注入） |
 | `PlayUseAnimation()` | 打出成功动画（CardPlayer 成功路径调用，完成后由 CardPlayer 回收） |
 
 ### 4.6 会话视图契约（ITargetView + Playable 轴）
@@ -277,8 +277,8 @@ if (_interactState == InteractState.Normal && !IsPlayed)
 ### 4.7 输入分支
 
 - **隔断守卫**：`OnPointerClick` / `OnBeginDrag` 入口 `if (IsDisabled || IsPlayed) return;`——Dimmed 吞点击、Played 冻结。`OnPointerEnter/Exit` 不设防（IsPointerOver 保持新鲜，取消/Dimmed 退出后 Hover 无缝恢复）。
-- **会话中**（`_interactState != Normal`，即 Highlighted）：左键 = 选中切换（翻转 IsSelected + `SetTargetSelected(IsSelected)` + `EventBus<TargetCardClickedEvent>.Publish`，合法性由视图交互态保证）；右键吞掉（会话取消走 Mask/背景点击）。
-- **会话外**：不可打（`!IsPlayable`）→ 左键忽略（右键仍可清 IsSelected）；可打 → 左键翻转 IsSelected（→ Choosing；再点取消），右键清 IsSelected（取消 Choosing）。
+- **会话中**（`_interactState != Normal`，即 Highlighted）：左键 = 选中切换（翻转 IsSelected + `SetTargetSelected(IsSelected)` + `EventBus<TargetCardClickedEvent>.Publish`，合法性由视图交互态保证）；右键不处理（会话取消走 TargetSelector 右键轮询）。
+- **会话外**：不可打（`!IsPlayable`）→ 左键忽略；可打 → 左键翻转 IsSelected（→ Choosing；再点取消）。右键统一不处理——取消由 UpdateChoosing（Choosing）/ TargetSelector（会话）轮询承担（任意位置，与射线无关）。
 - **拖拽**：`OnBeginDrag` 仅 Normal + IsPlayable 时写 IsDragging；`OnEndDrag` 置 IsDragging=false 后，Normal + IsPlayable 且 `PlayZoneMask.ContainsScreenPoint(eventData.position)` → `Play()`，否则归位。
 
 ---
@@ -296,7 +296,7 @@ v3.1 起 6 个状态：Idle / Hover / Drag / Choosing / **Played** / Disabled。
 | Drag → Played | `IsPlayed` |
 | Drag → Idle | `!IsDragging && !IsPlayed`（松手在合法区域外） |
 | Choosing → Played | `IsPlayed` |
-| Choosing → Idle | `!IsSelected && !IsPlayed`（右键 / 再点取消） |
+| Choosing → Idle | `!IsSelected && !IsPlayed`（UpdateChoosing 右键轮询 / 再点取消） |
 | Played → Idle | `!IsPlayed`（CardPlayer.NotifyCancelled） |
 | Any → Disabled | `IsDisabled`（Dimmed 会话暗化） |
 | Disabled → Idle | `!IsDisabled` |
@@ -306,21 +306,20 @@ v3.1 起 6 个状态：Idle / Hover / Drag / Choosing / **Played** / Disabled。
 
 **PlayedState**（新）：打出后等待态，仅从 Choosing/Drag 进入。OnEnter → `SetPlayed()`（视觉同 Hover：1.25 + 上移 + 置顶，不持操作锁）+ `NotifyPlayRequested()`；取消回 Idle（`!IsPlayed`），成功由 CardViewPool 回收。
 
-**ChoosingState**：OnEnter → `SetChoosing()` + `PlayZoneMask.Activate()`；OnExit → `ClearChoosing()` + `PlayZoneMask.Deactivate()`。不再直调 TargetSelector.ShowArrow/HideArrow（箭头已移除）。
+**ChoosingState**：OnEnter → `SetChoosing()`；OnExit → `ClearChoosing()`；OnUpdate → `Owner.UpdateChoosing()`（提交/取消轮询，§4.5）。不再直调 TargetSelector.ShowArrow/HideArrow（箭头已移除）。
 
 ---
 
 ## 6. 合法区域 PlayZoneMask
 
-`Assets/Scripts/Gameplay/Card/PlayZoneMask.cs`——打出合法区域判定组件（与战场无关，纯屏幕区域）。
+`Assets/Scripts/Gameplay/Card/Runtime/PlayZoneMask.cs`——打出合法区域判定组件（与战场无关，纯屏幕区域）。**纯几何查询**：无射线、无事件、无开关，`raycastTarget` 恒为 false（Awake 一次性置关）。
 
 | 项 | 规格 |
 |---|---|
 | 结构 | 场景 GameObject 挂 `Image`（透明色）+ `PlayZoneMask` 组件；RectTransform 锚定**顶部对齐、覆盖上方 75%**（底部 25% 留白 = 手牌区，锚点由用户 Editor 调整） |
-| 层级 | 战场视图之上、手牌卡之下（点击手牌卡先命中卡，点空白处才命中 Mask） |
-| 激活时机 | `raycastTarget` 仅 Choosing 期间开启（ChoosingState OnEnter/OnExit 驱动）；无卡 Choosing 时完全不拦截点击 |
-| Choosing 提交 | Mask `OnPointerClick`：左键 → `CurrentChoosingCard.Play()`；右键 → `CancelChoosing()` |
-| Drag 判定 | 卡自身 `OnEndDrag` → `ContainsScreenPoint(eventData.position)`（`RectTransformUtility.RectangleContainsScreenPoint`，**与 raycastTarget 开关无关**）→ 在内 `Play()`，在外归位（松手回手牌区 = 取消） |
+| 层级 | 战场视图之上、手牌卡之下（排序与射线无关，仅视觉层级） |
+| Choosing 提交 | `ChoosingState.OnUpdate` → `UpdateChoosing()` 轮询：左键 + `!IsPointerOver` + `ContainsScreenPoint(鼠标位置)` → `Play()` |
+| Drag 判定 | 卡自身 `OnEndDrag` → `ContainsScreenPoint(eventData.position)`（`RectTransformUtility.RectangleContainsScreenPoint`）→ 在内 `Play()`，在外归位（松手回手牌区 = 取消） |
 | 访问形态 | 场景级单体 + 静态访问器 `Instance`（与 TargetSelector 同模式）：ChoosingState 为纯 C# 状态类不持场景引用；每卡 OnEndDrag 均需判定，序列化绑定每卡 prefab 成本高 |
 
 ---
@@ -350,11 +349,11 @@ v3.1 起 6 个状态：Idle / Hover / Drag / Choosing / **Played** / Disabled。
 3. 交互: IPointer* 事件 → 组①标志位 → CardViewFSM 谓词 → State.OnEnter → Controller.SetXxx()
         → CardView 动画原语 / 特效 / 操作锁
 4. 出牌（手势统一）:
-   点击可打卡 → Choosing（激活 PlayZoneMask）→ 点击合法区域 → Play()
+   点击可打卡 → Choosing → ChoosingState.OnUpdate 轮询（左键 + 鼠标在 PlayZoneMask 内）→ Play()
    拖拽可打卡 → Drag → 松手合法区域（ContainsScreenPoint）→ Play()
    → PlayedState.OnEnter → SetPlayed（视觉同 Hover）+ NotifyPlayRequested
    → CardPlayer.OnPlayRequested(cardId)（骨架：代价支付会话 → 效果目标会话）
-5. 取消: Choosing 右键/再点卡/Mask 右键 → IsSelected=false → Idle
+5. 取消: 右键任意位置（ChoosingState.OnUpdate 轮询）/再点卡 → IsSelected=false → Idle
         会话取消 → CardPlayer 调 NotifyCancelled() → IsPlayed=false → Played → Idle
 6. 成功: CardPlayer 结算 → PlayUseAnimation → CardUseAnimationFinished → CardViewPool.Release
 ```
@@ -374,7 +373,7 @@ v3.1 起 6 个状态：Idle / Hover / Drag / Choosing / **Played** / Disabled。
 5. **创建 CardDataSo 资产**：`Assets/Data/Card/`（建议路径）下为初始牌组 8 种卡各建一个资产（Create Asset Menu 由代码提供），填 §2.5 映射所需字段。
 6. **HandView**：绑定新增 `_canvas` 字段 → Canvas 对象。
 7. **DrawButton**：onClick 绑定 `CardViewTester.DrawCard`（如未绑定）。
-8. **创建 PlayZoneMask**（§6）：根 Canvas 下新建 GameObject「PlayZoneMask」→ 挂 `Image`（Color 任意，建议透明或极低 alpha）+ `PlayZoneMask` 组件；RectTransform 锚定顶部对齐、覆盖上方 75%（Anchor: Min(0, 0.25) Max(1, 1) 即 bottom 留 25% = 手牌区）；**层级顺序**：战场视图之上、手牌卡之下（根 Canvas 子物体列表中位于手牌卡之前/上）。Image 的 raycastTarget 初始勾选状态任意（Awake 自动 Deactivate）。
+8. **创建 PlayZoneMask**（§6）：根 Canvas 下新建 GameObject「PlayZoneMask」→ 挂 `Image`（Color 任意，建议透明或极低 alpha）+ `PlayZoneMask` 组件；RectTransform 锚定顶部对齐、覆盖上方 75%（Anchor: Min(0, 0.25) Max(1, 1) 即 bottom 留 25% = 手牌区）；**层级顺序**：战场视图之上、手牌卡之下（根 Canvas 子物体列表中位于手牌卡之前/上）。Image 的 raycastTarget 初始勾选状态任意（Awake 自动置 false）。
 9. **可选**：将 Card 导出为 prefab 供 CardViewPool 使用。
 
 ---
@@ -389,8 +388,8 @@ v3.1 起 6 个状态：Idle / Hover / Drag / Choosing / **Played** / Disabled。
 - [ ] `CardViewPool` 文件零改动；无新增编译错误
 - [ ] 手牌经 HandView 最小适配后排列正常（坐标转换正确）
 - [ ] **出牌手势（v3.1）**：点击可打卡 → Choosing 抬起（1.25x）；点击合法区域 → PlayedState（主体保持 Hover 视觉）；拖拽 → Drag → 松手合法区域 → Played；松手回手牌区 → 归位
-- [ ] **取消路径**：Choosing 右键 / 再点卡 / Mask 右键 → 回 Idle；会话取消 → Played → Idle
-- [ ] **Mask 生命周期**：仅 Choosing 期间拦截点击；无 Choosing 时背景点击正常穿透
+- [ ] **取消路径**：Choosing 右键任意位置（ChoosingState.OnUpdate 轮询）/ 再点卡 → 回 Idle；会话取消 → Played → Idle
+- [ ] **Mask 纯几何**：无射线拦截（点击战场正常穿透）；左键提交经 UpdateChoosing 轮询判定（含 `!IsPointerOver` 守卫：点卡探入 Mask 边界部分 → 取消而非提交）
 - [ ] **Playable/InteractState 轴**（HandView 接线后验收）：会话外 playable 绿描边；会话中 Dimmed 灰化吞点击、Highlighted 可点选且点击变色上报 `TargetCardClickedEvent`
 
 ---

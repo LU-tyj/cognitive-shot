@@ -2,7 +2,7 @@ using Gameplay.Target;
 using UnityEngine;
 using Utils.EventBus;
 
-namespace UI
+namespace Gameplay.Card.Zones
 {
     /// <summary>手牌会话桥接：经 HandView 容器级入口分发交互态；转发 TargetCardClickedEvent。</summary>
     public class HandTargetingAdapter : MonoBehaviour, ITargetingViewAdapter

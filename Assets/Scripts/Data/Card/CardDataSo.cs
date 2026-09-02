@@ -2,6 +2,7 @@ using Gameplay.Card;
 using Gameplay.Target;
 using UnityEngine;
 using System;
+using Gameplay.Card.Zones;
 
 namespace Data.Card
 {

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Gameplay.Target;
 
-namespace Gameplay.Card
+namespace Gameplay.Card.Runtime
 {
     public sealed class CardTargetSource : ITargetSource
     {

@@ -1,8 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using Data.Card;
+using Gameplay.Card.Zones;
 
-namespace Gameplay.Card
+namespace Gameplay.Card.Cost
 {
     /// <summary>
     /// 代价合法性判定（静态无状态纯函数）：整牌可打 CanPlay / 支付候选 CanCompletePayment。
