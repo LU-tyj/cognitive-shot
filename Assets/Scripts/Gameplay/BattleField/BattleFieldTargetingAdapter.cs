@@ -12,6 +12,7 @@ namespace Gameplay.BattleField
 
         private EventBinding<TargetingSessionStarted> _onSessionStarted;
         private EventBinding<TargetingSessionEnded> _onSessionEnded;
+        private bool _registered;
 
         private void Awake()
         {
@@ -23,16 +24,39 @@ namespace Gameplay.BattleField
 
         private void OnEnable()
         {
-            TargetSelector.Instance?.RegisterAdapter(TargetType.AnyNode, this);
             EventBus<TargetingSessionStarted>.Subscribe(_onSessionStarted);
             EventBus<TargetingSessionEnded>.Subscribe(_onSessionEnded);
+            TryRegister();
+        }
+
+        // 场景加载时 Awake/OnEnable 按层级顺序执行，TargetSelector 可能尚未 Awake（Instance 为 null）；
+        // Start 在所有对象 Awake 之后运行，补注册一次使挂载顺序无关。
+        private void Start()
+        {
+            TryRegister();
         }
 
         private void OnDisable()
         {
-            TargetSelector.Instance?.UnregisterAdapter(TargetType.AnyNode);
+            Unregister();
             EventBus<TargetingSessionStarted>.Unsubscribe(_onSessionStarted);
             EventBus<TargetingSessionEnded>.Unsubscribe(_onSessionEnded);
+        }
+
+        private void TryRegister()
+        {
+            if (_registered || TargetSelector.Instance == null)
+                return;
+            TargetSelector.Instance.RegisterAdapter(TargetType.AnyNode, this);
+            _registered = true;
+        }
+
+        private void Unregister()
+        {
+            if (!_registered)
+                return;
+            TargetSelector.Instance?.UnregisterAdapter(TargetType.AnyNode);
+            _registered = false;
         }
 
         private void OnSessionStarted(TargetingSessionStarted e)

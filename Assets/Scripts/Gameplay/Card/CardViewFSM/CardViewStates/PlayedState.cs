@@ -10,10 +10,16 @@ namespace Gameplay.Card.FSM
     {
         public override void OnEnter()
         {
+            Debug.Log("进入 PlayState");
             base.OnEnter();
             Owner.SetPlayed();
             Owner.NotifyPlayRequested();
         }
         // 无 OnExit 清理：取消回 Idle 时视觉由 IdleState.OnEnter 归位，成功时由池 Reset 复位
+
+        public override void OnExit()
+        {
+            Debug.Log("离开 PlayState");
+        }
     }
 }

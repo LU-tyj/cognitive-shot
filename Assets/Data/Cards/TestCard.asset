@@ -22,8 +22,8 @@ MonoBehaviour:
   _suits: 4
   _rarity: 0
   _cost:
-    _discardCount: 0
-    _requiredSuits: 
+    _discardCount: 1
+    _requiredSuits: 04000000
     _hpCost: 0
   _targetType: 3
   _selectionMode: 2

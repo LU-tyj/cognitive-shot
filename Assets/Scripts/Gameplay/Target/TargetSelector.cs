@@ -60,9 +60,16 @@ namespace Gameplay.Target
             EventBus<TargetingSessionStarted>.Publish(new TargetingSessionStarted { Context = _context });
 
             if (ShouldEnableMask(request.Reason, request.HasCost))
+            {
                 ShowMask();
+                Debug.Log("[TargetSelector] 显示选择遮罩");
+            }
+
             if (ShouldShowArrow(request.Reason, request.Source))
+            {
                 ShowArrow(request.ArrowOrigin);
+                Debug.Log("[TargetSelector] 显示箭头");
+            }
 
             return _tcs.Task;
         }

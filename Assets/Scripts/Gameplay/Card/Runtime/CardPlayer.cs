@@ -37,6 +37,7 @@ namespace Gameplay.Card.Runtime
             if (!CostSystem.CanPlay(card.Cost, manager.HandModels, 0, card.CardId))
             {
                 view.NotifyCancelled();
+                Debug.Log("[CardPlayer] 代价不足，取消出牌");
                 return;
             }
 
@@ -44,9 +45,11 @@ namespace Gameplay.Card.Runtime
             {
                 ResolveRandom(card);
                 CommitPlay(card, view);
+                Debug.Log("[CardPlayer] 无需代价和目标选择，直接打出");
                 return;
             }
 
+            Debug.Log($"[CardPlayer] 开始出牌流程：{card.CardName}（代价 {card.Cost.DiscardCount}，目标 {card.RequiresTarget}）");
             PlayCardAsync(card, view).Forget();
         }
         #endregion
