@@ -1,3 +1,5 @@
+using UnityEngine.EventSystems;
+
 namespace Gameplay.Card.FSM
 {
     public class HoverState : CardViewState
@@ -13,6 +15,12 @@ namespace Gameplay.Card.FSM
         {
             base.OnExit();
             Owner.ClearHover();
+        }
+
+        public override void OnPointerClick(PointerEventData eventData)
+        {
+            if (Owner.IsPlayable)
+                Owner.IsSelected = true;
         }
     }
 }

@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Gameplay.Card.FSM
 {
     /// <summary>

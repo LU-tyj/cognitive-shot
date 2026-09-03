@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Utils.StateMachine;
 
 namespace Gameplay.Card.FSM
@@ -30,6 +31,11 @@ namespace Gameplay.Card.FSM
         public virtual void OnFixedUpdate()
         {
            
+        }
+
+        public virtual void OnPointerClick(PointerEventData eventData)
+        {
+            
         }
     }
 }

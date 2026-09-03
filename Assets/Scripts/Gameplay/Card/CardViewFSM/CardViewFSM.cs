@@ -10,7 +10,7 @@ namespace Gameplay.Card.FSM
 
         public IState IdleState => _idleState;
         public IState ChoosingState => _choosingState;
-
+        
         private readonly IdleState _idleState;
         private readonly HoverState _hoverState;
         // private readonly DragState _dragState;
@@ -94,6 +94,12 @@ namespace Gameplay.Card.FSM
         public void ForceSetState(IState state)
         {
             _fsm.SetState(state);
+        }
+        
+        public void OnPointerClick(UnityEngine.EventSystems.PointerEventData eventData)
+        {
+            CardViewState currentState = _fsm.CurrentState as CardViewState;
+            currentState?.OnPointerClick(eventData);
         }
         #endregion
     }

@@ -227,7 +227,6 @@ namespace Gameplay.Card
 
         public void OnPointerEnter(PointerEventData eventData)
         {
-            // 不设隔断守卫：IsPointerOver 保持新鲜，取消/Dimmed 退出后 Hover 无缝恢复
             IsPointerOver = true;
         }
 
@@ -236,9 +235,9 @@ namespace Gameplay.Card
             IsPointerOver = false;
         }
 
+        // 暂时不使用 Drag
         public void OnBeginDrag(PointerEventData eventData)
         {
-            // 输入隔断：Dimmed（IsDisabled）/ Played 冻结；会话中、不可打不进入拖拽
             if (IsDisabled || IsPlayed)
                 return;
             if (_interactState != InteractState.Normal || !IsPlayable)
@@ -259,8 +258,6 @@ namespace Gameplay.Card
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            // 输入隔断：Dimmed（IsDisabled）吞点击、Played 冻结；
-            // 右键不处理——取消（会话/Choosing）统一由 TargetSelector / CardPlayer 全局轮询承担
             if (IsDisabled || IsPlayed)
                 return;
             if (eventData.button != PointerEventData.InputButton.Left)
@@ -275,10 +272,8 @@ namespace Gameplay.Card
                 return;
             }
 
-            if (!IsPlayable)
-                return;
-
-            IsSelected = !IsSelected; // 点选 → Choosing；再点 → 取消
+            // 会话外左键语义下放各状态：Idle/Hover 进入 Choosing，Choosing 提交/取消
+            _fsm.OnPointerClick(eventData);
         }
 
         #endregion
@@ -387,9 +382,9 @@ namespace Gameplay.Card
         #region 打出与取消
 
         /// <summary>
-        /// Choosing 手势轮询（ChoosingState.OnUpdate 直调，唯一调用方）：
-        /// 右键任意位置取消；左键 + 鼠标不在卡上（IsPointerOver 守卫防点卡误提交，
-        /// 点在卡上由 OnPointerClick 再点取消）+ 位于 PlayZoneMask 内 → 提交打出。
+        /// Choosing 右键取消轮询（ChoosingState.OnUpdate 直调，唯一调用方）：
+        /// 右键任意位置取消。左键提交/取消由 ChoosingState.OnPointerClick 处理
+        /// （FollowMouse 保证点击时卡牌压在指针下，点击必然落在卡上）。
         /// </summary>
         public void UpdateChoosing()
         {
@@ -399,25 +394,16 @@ namespace Gameplay.Card
             if (Mouse.current.rightButton.wasPressedThisFrame)
             {
                 CancelChoosing();
-                return;
-            }
-
-            if (Mouse.current.leftButton.wasPressedThisFrame
-                && !IsPointerOver
-                && PlayZoneMask.Instance != null
-                && PlayZoneMask.Instance.ContainsScreenPoint(Mouse.current.position.ReadValue()))
-            {
-                Play();
             }
         }
 
-        /// <summary>提交打出（Choosing 轮询判定合法区域 / Drag 松手合法区域）→ FSM 进入 PlayedState。</summary>
+        /// <summary>提交打出（ChoosingState 左键点 mask 内 / Drag 松手合法区域）→ FSM 进入 PlayedState。</summary>
         public void Play()
         {
             IsPlayed = true;
         }
 
-        /// <summary>Choosing 取消（UpdateChoosing 右键轮询 / 再点卡）→ FSM 回 Idle。</summary>
+        /// <summary>Choosing 取消（UpdateChoosing 右键轮询 / ChoosingState 左键点 mask 外）→ FSM 回 Idle。</summary>
         public void CancelChoosing()
         {
             IsSelected = false;

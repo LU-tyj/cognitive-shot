@@ -1,3 +1,5 @@
+using UnityEngine.EventSystems;
+
 namespace Gameplay.Card.FSM
 {
     public class IdleState : CardViewState
@@ -6,6 +8,12 @@ namespace Gameplay.Card.FSM
         {
             base.OnEnter();
             Owner.SetIdle();
+        }
+
+        public override void OnPointerClick(PointerEventData eventData)
+        {
+            if (Owner.IsPlayable)
+                Owner.IsSelected = true;
         }
     }
 }
