@@ -19,6 +19,7 @@ namespace Gameplay.Card
     {
         [SerializeField] private int _baseSortingOrder = 0;
         [SerializeField] private float _hoverLift = 40f;
+        [SerializeField] private Vector2 _playedPositionOffset = Vector2.zero;
         [SerializeField] private CardView _view;
 
         private RectTransform _rect;
@@ -321,24 +322,27 @@ namespace Gameplay.Card
                 return;
 
             Vector2 mousePos = Mouse.current.position.ReadValue();
-            Camera cam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
+            _rect.anchoredPosition = ScreenToParentAnchored(mousePos);
+        }
 
+        /// <summary>屏幕坐标 → 父节点局部坐标：卡牌 pivot 精确落在屏幕点处（anchorRef 抵消父锚点参考点偏移，与 CardRoot 位置/锚点解耦）。</summary>
+        private Vector2 ScreenToParentAnchored(Vector2 screenPoint)
+        {
             RectTransform parentRect = _rect.parent as RectTransform;
             if (parentRect == null)
-                return;
+                return _rect.anchoredPosition;
 
-            // anchoredPosition 的原点是父节点锚点参考点而非画布中心：鼠标先换算到父节点局部空间，
-            // 再减去锚点参考点偏移，使卡牌 pivot 精确落在鼠标处，与 CardRoot 的位置/锚点解耦
+            Camera cam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                    parentRect, mousePos, cam, out Vector2 parentLocal))
-                return;
+                    parentRect, screenPoint, cam, out Vector2 parentLocal))
+                return _rect.anchoredPosition;
 
             Vector2 anchorRef = new Vector2(
                 Mathf.Lerp(parentRect.rect.xMin, parentRect.rect.xMax,
                     _rect.anchorMin.x + (_rect.anchorMax.x - _rect.anchorMin.x) * _rect.pivot.x),
                 Mathf.Lerp(parentRect.rect.yMin, parentRect.rect.yMax,
                     _rect.anchorMin.y + (_rect.anchorMax.y - _rect.anchorMin.y) * _rect.pivot.y));
-            _rect.anchoredPosition = parentLocal - anchorRef;
+            return parentLocal - anchorRef;
         }
 
         public void SetChoosing()
@@ -357,9 +361,15 @@ namespace Gameplay.Card
         {
             // 不持操作锁：等待期间锁会让 Update 防穿透翻转误关其他卡射线（会话卡须可点选）
             _view.ScaleTo(Vector3.one * HoverScale, 0.15f);
-            _view.MoveTo(OriginalPosition + Vector2.up * _hoverLift, 0.15f);
+            // 移到屏幕右侧四分之一处 + Inspector 偏移，并回正旋转，让出目标选择视野
+            if (_canvas != null && _rect != null)
+                _view.MoveTo(ScreenToParentAnchored(PlayedScreenPoint()), 0.15f);
+            _view.RotateTo(0f, 0.15f);
             ElevateSorting();
         }
+
+        private Vector2 PlayedScreenPoint()
+            => new Vector2(Screen.width * 0.75f, Screen.height * 0.5f) + _playedPositionOffset;
 
         public void SetDisabled()
         {

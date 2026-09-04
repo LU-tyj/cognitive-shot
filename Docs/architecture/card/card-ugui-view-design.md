@@ -223,7 +223,7 @@ CardView (MB, Card 根, UGUI 版)       ← 显示原语：元素引用 + 数据
 | `ClearDrag` | KillAll + 释放操作锁 |
 | `SetChoosing` | KillAll → 放大 1.25 + 置顶 + 操作锁 |
 | `ClearChoosing` | 释放操作锁 |
-| `SetPlayed` | KillAll → 放大 1.25 + 上移 + 置顶（视觉同 Hover）；**不持操作锁**（见 §4.3） |
+| `SetPlayed` | KillAll → 放大 1.25 + 移到屏幕右侧四分之一处（屏宽 3/4、垂直居中 + Inspector 偏移 `_playedPositionOffset`）+ 旋转回正 + 置顶；**不持操作锁**（见 §4.3） |
 | `SetDisabled` | KillAll → 同 Idle + CanvasGroup 置灰 |
 | `ClearDisabled` | 取消置灰 |
 | `FollowMouse` | RectTransformUtility 跟手：鼠标换算到父节点局部空间并减去锚点参考点偏移（与 CardRoot 位置/锚点解耦） |
@@ -304,7 +304,7 @@ v3.1 起 6 个状态：Idle / Hover / Drag / Choosing / **Played** / Disabled。
 - **谓词互斥约定**：`BaseStateMachine` 的 Transitions 为 `HashSet`（无序）——同源多过渡**不能依赖注册顺序**，谓词必须互斥（Drag/Choosing 的 →Played 与 →Idle 均含互补项 `IsPlayed`）。
 - 旧 `Hover→Drag` 的 `(IsSelected && SelectionMode != Targeted)` 点击进 Drag 分支**已移除**（点击进入 Drag 后无拖拽事件会卡死跟手）。
 
-**PlayedState**（新）：打出后等待态，仅从 Choosing/Drag 进入。OnEnter → `SetPlayed()`（视觉同 Hover：1.25 + 上移 + 置顶，不持操作锁）+ `NotifyPlayRequested()`；取消回 Idle（`!IsPlayed`），成功由 CardViewPool 回收。
+**PlayedState**：打出后等待态，仅从 Choosing/Drag 进入。OnEnter → `SetPlayed()`（放大 1.25 + 移到屏幕右侧四分之一处 + 旋转回正 + 置顶，不持操作锁）+ `NotifyPlayRequested()`；取消回 Idle（`!IsPlayed`），成功由 CardViewPool 回收。
 
 **ChoosingState**：OnEnter → `SetChoosing()`；OnExit → `ClearChoosing()`；OnUpdate → `Owner.UpdateChoosing()`（提交/取消轮询，§4.5）。不再直调 TargetSelector.ShowArrow/HideArrow（箭头已移除）。
 
@@ -351,7 +351,7 @@ v3.1 起 6 个状态：Idle / Hover / Drag / Choosing / **Played** / Disabled。
 4. 出牌（手势统一）:
    点击可打卡 → Choosing → ChoosingState.OnUpdate 轮询（左键 + 鼠标在 PlayZoneMask 内）→ Play()
    拖拽可打卡 → Drag → 松手合法区域（ContainsScreenPoint）→ Play()
-   → PlayedState.OnEnter → SetPlayed（视觉同 Hover）+ NotifyPlayRequested
+   → PlayedState.OnEnter → SetPlayed（移到屏幕右侧四分之一处 + 旋转回正）+ NotifyPlayRequested
    → CardPlayer.OnPlayRequested(cardId)（骨架：代价支付会话 → 效果目标会话）
 5. 取消: 右键任意位置（ChoosingState.OnUpdate 轮询）/再点卡 → IsSelected=false → Idle
         会话取消 → CardPlayer 调 NotifyCancelled() → IsPlayed=false → Played → Idle
