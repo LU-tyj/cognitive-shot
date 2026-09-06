@@ -1,3 +1,4 @@
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -11,6 +12,9 @@ namespace Gameplay.Target
         public void Hide() => gameObject.SetActive(false);
 
         public void OnPointerClick(PointerEventData eventData)
-            => TargetSelector.Instance?.Cancel();
+        {
+            Debug.Log("SelectionMask clicked, cancelling target selection.");
+            TargetSelector.Instance?.Cancel();
+        }
     }
 }
