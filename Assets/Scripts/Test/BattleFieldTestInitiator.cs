@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
-using UnityEngine;
+using Cysharp.Threading.Tasks;
 using Gameplay.Battle.ActionQueue;
+using Gameplay.Battle.ActionQueue.Actions;
 using Managers;
+using UnityEngine;
 using Utils.EventBus;
 
-namespace Gameplay.BattleField
+namespace Gameplay.Data
 {
     public class BattleFieldTestInitiator : MonoBehaviour
     {
@@ -37,12 +39,24 @@ namespace Gameplay.BattleField
         private string _currentPhaseLabel = "—";
         private EventBinding<TurnPhaseEvent> _turnPhaseBinding;
 
+        // ── GA 入队测试 ──
+        private (string Name, string Hint, System.Func<IGameAction> Build)[] _gaEntries;
+
         private void Awake()
         {
             _rng = new System.Random();
             _overlayTypeNames = new[] { "Ephemeral (黄/临时)", "Persistent (绿/持续)", "Destroyed (红/摧毁)" };
             _turnPhaseBinding = new EventBinding<TurnPhaseEvent>(OnTurnPhaseChanged);
             EventBus<TurnPhaseEvent>.Subscribe(_turnPhaseBinding);
+
+            _gaEntries = new (string, string, System.Func<IGameAction>)[]
+            {
+                ("DamageNode", "首个选中节点", BuildDamageNode),
+                ("ScanNode", "全部选中节点", BuildScanNode),
+                ("MoveCore", "前2个选中节点", BuildMoveCore),
+                ("DrawCard", "无参数", () => new DrawCardAction()),
+                ("GainBullet", "无参数", () => new GainBulletAction()),
+            };
         }
 
         private void Start()
@@ -143,16 +157,42 @@ namespace Gameplay.BattleField
 
             GUILayout.Space(10);
 
-            // ── Action 测试 ──
-            GUILayout.Label("── Action 测试 ──");
-            GUI.backgroundColor = Color.magenta;
-            if (GUILayout.Button("DamageAction → 首个选中节点", GUILayout.Height(26)))
-                EnqueueDamageAction();
-            if (GUILayout.Button("ScanAction → 全部选中节点", GUILayout.Height(26)))
-                EnqueueScanAction();
-            if (GUILayout.Button("MoveAction → 前2个选中节点", GUILayout.Height(26)))
-                EnqueueMoveAction();
-            GUI.backgroundColor = oldBg;
+            // ── GA 入队测试 ──
+            GUILayout.Label("── GA 入队测试 ──");
+            foreach (var entry in _gaEntries)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"{entry.Name}（{entry.Hint}）", GUILayout.Width(190));
+                if (GUILayout.Button("入队", GUILayout.Height(22)))
+                {
+                    var action = entry.Build();
+                    if (action != null && _battleManager != null)
+                    {
+                        _battleManager.ActionQueue.Enqueue(action);
+                        _lastAction = $"{entry.Name} 已入队";
+                    }
+                    else
+                    {
+                        _lastAction = $"{entry.Name} 入队失败（参数不足）";
+                    }
+                }
+                GUILayout.EndHorizontal();
+            }
+
+            GUILayout.Space(4);
+
+            // ── 队列控制 ──
+            GUILayout.Label("── 队列控制 ──");
+            if (GUILayout.Button("插队测试（选2节点）", GUILayout.Height(24)))
+                EnqueueInsertFrontTest();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Pause", GUILayout.Height(24)))
+                _battleManager?.ActionQueue.Pause();
+            if (GUILayout.Button("Resume", GUILayout.Height(24)))
+                _battleManager?.ActionQueue.Resume();
+            if (GUILayout.Button("Clear", GUILayout.Height(24)))
+                _battleManager?.ActionQueue.Clear();
+            GUILayout.EndHorizontal();
 
             GUILayout.Space(10);
 
@@ -324,8 +364,7 @@ namespace Gameplay.BattleField
             if (_battleManager != null)
             {
                 _battleManager.ActionQueue.Enqueue(
-                    new ScanAction(_battleManager.BattlefieldModel,
-                        _selectedNodeIds.ToArray(), _selectedOverlayType));
+                    new ScanNodeAction(_selectedNodeIds.ToArray(), _selectedOverlayType));
             }
             else
             {
@@ -412,34 +451,35 @@ namespace Gameplay.BattleField
         #endregion
 
         #region Turn / Reset
-        private void EnqueueDamageAction()
+        private IGameAction BuildDamageNode()
         {
-            if (_battleManager == null || _selectedNodeIds.Count == 0) return;
-            int nodeId = _selectedNodeIds.First();
-            _battleManager.ActionQueue.Enqueue(
-                new DamageAction(_battleManager.BattlefieldModel, nodeId));
-            _lastAction = $"DamageAction → 节点 {nodeId}";
+            if (_selectedNodeIds.Count == 0) return null;
+            return new DamageNodeAction(_selectedNodeIds.First());
         }
 
-        private void EnqueueScanAction()
+        private IGameAction BuildScanNode()
         {
-            if (_battleManager == null || _selectedNodeIds.Count == 0) return;
-            _battleManager.ActionQueue.Enqueue(
-                new ScanAction(_battleManager.BattlefieldModel,
-                    _selectedNodeIds.ToArray(), _selectedOverlayType));
-            _lastAction = $"ScanAction → {_selectedNodeIds.Count} 节点";
+            if (_selectedNodeIds.Count == 0) return null;
+            return new ScanNodeAction(_selectedNodeIds.ToArray(), _selectedOverlayType);
         }
 
-        private void EnqueueMoveAction()
+        private IGameAction BuildMoveCore()
+        {
+            if (_battleManager == null || _selectedNodeIds.Count < 2) return null;
+            var ids = _selectedNodeIds.Take(2).ToArray();
+            var from = _battleManager.BattlefieldModel.GetNode(ids[0]);
+            if (from.TotalCoreCount == 0) return null;
+            var core = from.Cores.First();
+            return new MoveCoreAction(ids[0], ids[1], core.CoreId);
+        }
+
+        private void EnqueueInsertFrontTest()
         {
             if (_battleManager == null || _selectedNodeIds.Count < 2) return;
             var ids = _selectedNodeIds.Take(2).ToArray();
-            var from = _battleManager.BattlefieldModel.GetNode(ids[0]);
-            if (from.TotalCoreCount == 0) { _lastAction = "起始节点无核心"; return; }
-            var core = from.Cores.First();
-            _battleManager.ActionQueue.Enqueue(
-                new MoveAction(_battleManager.BattlefieldModel, ids[0], ids[1], core.CoreId));
-            _lastAction = $"MoveAction → Core#{core.CoreId}";
+            _battleManager.ActionQueue.Enqueue(new TestCompositeAction(ids[0]));
+            _battleManager.ActionQueue.Enqueue(new DamageNodeAction(ids[1]));
+            _lastAction = $"插队测试: 主GA插入子Damage(节点{ids[0]})，尾Damage(节点{ids[1]})";
         }
 
         private void EndTurn()
@@ -456,5 +496,24 @@ namespace Gameplay.BattleField
             _lastAction = "已清零初始化";
         }
         #endregion
+
+        /// <summary>测试用主 GA：执行时经 InsertFront 生成子 DamageNodeAction（模拟主 GA 子链，验证深度装配与插队顺序）。</summary>
+        private sealed class TestCompositeAction : GameAction
+        {
+            private readonly int _childNodeId;
+
+            public TestCompositeAction(int childNodeId)
+            {
+                _childNodeId = childNodeId;
+            }
+
+            public override UniTask<GameActionResult> ExecuteAsync(GameContext ctx)
+            {
+                ctx.Queue.InsertFront(new DamageNodeAction(_childNodeId));
+                return UniTask.FromResult(new GameActionResult(
+                    GameActionResult.Kind.Success,
+                    $"测试主GA：已前端插入子 DamageNodeAction(节点 {_childNodeId})"));
+            }
+        }
     }
 }
