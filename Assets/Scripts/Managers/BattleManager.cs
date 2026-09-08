@@ -1,7 +1,7 @@
 using Gameplay.Battle;
 using Gameplay.Battle.ActionQueue;
 using Gameplay.Battle.Turn;
-using Gameplay.BattleField;
+using Gameplay.Data;
 using UnityEngine;
 using Utils.EventBus;
 
@@ -18,6 +18,7 @@ namespace Managers
 
         private TurnManager _turnManager;
         private EmberManager _emberManager;
+        private GameContext _context;
         private bool _coresDeployed;
 
         public bool IsBattleOver =>
@@ -29,13 +30,15 @@ namespace Managers
         protected override void Awake()
         {
             base.Awake();
-            ActionQueue = new ActionQueue();
+            _context = new GameContext();
+            ActionQueue = new ActionQueue(_context, IsBattleOverCheck);
             _turnManager = new TurnManager(this);
             _emberManager = new EmberManager();
         }
 
         protected override void OnDestroy()
         {
+            ActionQueue?.Clear();
             _emberManager?.Dispose();
             base.OnDestroy();
         }
@@ -50,6 +53,7 @@ namespace Managers
             }
 
             BattlefieldModel = controller.Model;
+            _context.BattleField = controller.Model;
             LocalPlayerId = controller.LocalPlayerId;
             _turnManager.StartBattle();
         }
@@ -119,6 +123,9 @@ namespace Managers
         }
 
         #endregion
+
+        /// <summary>队列结算点的胜负判定委托：复用 IsBattleOver（含部署守卫，部署前不判定战斗结束）。</summary>
+        private bool IsBattleOverCheck(GameContext ctx) => IsBattleOver;
 
         #region 私有辅助方法
 
