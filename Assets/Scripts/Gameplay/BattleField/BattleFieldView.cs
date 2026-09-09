@@ -3,10 +3,10 @@ using DG.Tweening;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
-using Gameplay.BattleField.Node;
+using Gameplay.Data.Node;
 using Gameplay.Target;
 
-namespace Gameplay.BattleField
+namespace Gameplay.Data
 {
     public class BattleFieldView : MonoBehaviour
     {

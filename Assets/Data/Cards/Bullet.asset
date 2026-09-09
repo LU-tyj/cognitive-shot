@@ -22,9 +22,9 @@ MonoBehaviour:
   _suits: 1
   _rarity: 0
   _cost:
-    _discardCount: 0
-    _requiredSuits: 
+    _discardCount: 1
+    _requiredSuits: 04000000
     _hpCost: 0
-  _targetType: 3
+  _targetType: 1
   _selectionMode: 1
   _targetCount: 1

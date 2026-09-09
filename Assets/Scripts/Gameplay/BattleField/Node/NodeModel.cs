@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Gameplay.Target;
 
-namespace Gameplay.BattleField.Node
+namespace Gameplay.Data.Node
 {
     public class NodeModel : ITarget
     {

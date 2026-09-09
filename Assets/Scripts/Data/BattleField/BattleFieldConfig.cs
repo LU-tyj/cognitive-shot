@@ -1,8 +1,8 @@
 using UnityEngine;
 
-namespace Gameplay.BattleField
+namespace Gameplay.Data
 {
-    [CreateAssetMenu(menuName = "Cognitive Shot/BattleField Config", fileName = "BattleFieldConfig")]
+    [CreateAssetMenu(menuName = "Data/BattleField Config", fileName = "BattleFieldConfig")]
     public class BattleFieldConfig : ScriptableObject
     {
         [Header("Grid")]

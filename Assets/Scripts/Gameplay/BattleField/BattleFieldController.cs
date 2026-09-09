@@ -1,7 +1,7 @@
-using Gameplay.BattleField.Node;
+using Gameplay.Data.Node;
 using UnityEngine;
 
-namespace Gameplay.BattleField
+namespace Gameplay.Data
 {
     public class BattleFieldController : MonoBehaviour
     {

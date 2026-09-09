@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Gameplay.BattleField
+namespace Gameplay.Data
 {
     public class ScanAreaOverlay : MonoBehaviour
     {

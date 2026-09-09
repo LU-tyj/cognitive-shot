@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Gameplay.Target;
 
-namespace Gameplay.BattleField
+namespace Gameplay.Data
 {
     public enum OverlayType
     {

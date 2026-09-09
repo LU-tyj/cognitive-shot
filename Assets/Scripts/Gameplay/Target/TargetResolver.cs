@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using Gameplay.BattleField;
-using Gameplay.BattleField.Node;
+using Gameplay.Data;
+using Gameplay.Data.Node;
 using Gameplay.Card;
 using Managers;
 

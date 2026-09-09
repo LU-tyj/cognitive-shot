@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Gameplay.BattleField
+namespace Gameplay.Data
 {
     /// <summary>屏幕点 → 网格坐标 O(1) 反算（战场悬停轮询用）。</summary>
     public static class ScreenPointGridMapper

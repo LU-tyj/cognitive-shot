@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Gameplay.BattleField.Node;
+using Gameplay.Data.Node;
 using Gameplay.Target;
 
-namespace Gameplay.BattleField
+namespace Gameplay.Data
 {
     public static class BoardGeometry
     {

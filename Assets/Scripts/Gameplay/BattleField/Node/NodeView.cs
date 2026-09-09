@@ -3,8 +3,9 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Gameplay.Target;
 using Utils.EventBus;
+using DG.Tweening;
 
-namespace Gameplay.BattleField.Node
+namespace Gameplay.Data.Node
 {
     public class NodeView : MonoBehaviour, ITargetView, IPointerClickHandler
     {
@@ -36,6 +37,8 @@ namespace Gameplay.BattleField.Node
         private TargetingSessionContext _context;
         private bool _focused;
         private bool _showGroupOutline;
+        
+        private Tween _shakeTween;
 
         public void SetSize(float size)
         {
@@ -48,11 +51,31 @@ namespace Gameplay.BattleField.Node
         {
             _overlayImage.gameObject.SetActive(false);
             _coreIconImage.gameObject.SetActive(false);
+
+            if (_shakeTween != null)
+            {
+                _shakeTween.Kill();
+                _shakeTween = null;
+            }
         }
 
         public void OnPointerClick(PointerEventData e)
         {
             if (e.button != PointerEventData.InputButton.Left) return;
+            if (_shakeTween != null)
+            {
+                _shakeTween.Kill();
+                _shakeTween = null;
+            } 
+            _shakeTween = DOTween.Shake(
+                () =>  transform.position,
+                x => transform.position = x,
+                duration: 0.2f,
+                strength: 15f,
+                vibrato: 15,
+                randomness: 90f
+                );
+            
             if (_context != null)
             {
                 // 会话内：仅 Highlighted 上报选择，Dimmed 吞点击

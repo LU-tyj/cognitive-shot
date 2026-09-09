@@ -4,7 +4,7 @@ using UnityEngine.UI;
 using TMPro;
 using System;
 
-namespace Gameplay.BattleField
+namespace Gameplay.Data
 {
     public class Badge : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {

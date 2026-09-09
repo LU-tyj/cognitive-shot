@@ -2,7 +2,7 @@ using Gameplay.Target;
 using UnityEngine;
 using Utils.EventBus;
 
-namespace Gameplay.BattleField
+namespace Gameplay.Data
 {
     /// <summary>战场会话桥接：SessionStarted/Ended 经 BattleFieldView 容器级入口分发。
     /// 仅注册 AnyNode——SelfCore/AnyCore 待 CoreView 落地后接入。</summary>
