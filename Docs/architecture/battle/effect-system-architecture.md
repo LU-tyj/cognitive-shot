@@ -153,7 +153,7 @@ namespace Gameplay.Battle.ActionQueue
 | `ScanNodeAction` | 扫描指定节点，返回核心总数 + 覆盖层 | 构造参数（扫视 = Grid2x2 展开后的 4 节点；探风的随机 2 节点由 CardPlayer 解析） | 本次重写（原 ScanAction） |
 | `MoveCoreAction` | 移动核心：from → to | 构造参数（from = 选定核心；烟雾的 to 由 CardPlayer 解析为随机相邻非摧毁节点，`RngSystem.CoreMove`） | 本次重写（原 MoveAction） |
 | `DrawCardAction` | 抽 1 张（牌库空 → DrawFailedEvent，加速终结钩子） | 无目标 | 本次重写 |
-| `GainBulletAction` | 得 1 发子弹（连锁奖励；GDD §5.3 额外子弹不可再触发连锁，由奖励系统校验） | 无目标 | 本次新增 |
+| `GainCardAction` | 获得指定卡牌模板 × 数量（子弹卡为瞬态模板；GDD §5.3 额外子弹不可再触发连锁，由奖励系统校验） | 无目标 | 本次新增 |
 | `PlaceFakeCoreAction` | 放置红色/蓝色假核心（死亡触发由触发系统响应，§5.2） | 构造参数 | 规划 |
 | `DestroyNodeAction` | 直接摧毁节点（加速终结用：仅空节点，无命中判定） | 构造参数（加速终结的 N 个空节点由主 GA 解析，§3.3） | 规划 |
 
@@ -290,7 +290,7 @@ GA.ExecuteAsync
 |---------|------|------|
 | DiscardTriggerSystem | `CardDiscardedEvent`（已有；仅 Consumed/Overflow） | 弃置卡带弃牌触发效果 → 入队弃牌触发**主 GA**（随机目标由主 GA 解析，§3.3） |
 | FakeCoreTriggerSystem | `CoreDestroyedEvent`（规划） | 假核心死亡 → 入队死亡触发**主 GA**（随机相邻节点由主 GA 解析） |
-| ChainRewardSystem | `AttackResolvedEvent`（规划） | 命中核心且节点 UnDetected 且非额外子弹 → 入队 `GainBulletAction`（无随机，直接入队） |
+| ChainRewardSystem | `AttackResolvedEvent`（规划） | 命中核心且节点 UnDetected 且非额外子弹 → 入队 `GainCardAction`（子弹模板）（无随机，直接入队） |
 | 加速终结 | `DrawFailedEvent`（已有） | 入队加速终结**主 GA**（N 个空节点由主 GA 解析） |
 
 ### 5.3 事件契约（规划，本次不实现）
@@ -328,7 +328,7 @@ public struct NodeDestroyedEvent   : IEvent { public int NodeId; }
 | 新增 | `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/ScanNodeAction.cs` | 原 ScanAction 重命名，异步化 |
 | 新增 | `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/MoveCoreAction.cs` | 原 MoveAction 重命名，异步化 |
 | 新增 | `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/DrawCardAction.cs` | 异步化 |
-| 新增 | `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/GainBulletAction.cs` | 得子弹（连锁奖励载体，本次仅测试用） |
+| 新增 | `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/GainCardAction.cs` | 获得指定卡牌模板 × 数量（子弹卡为瞬态模板） |
 | 修改 | `Assets/Scripts/Managers/BattleManager.cs` | Awake 构造 ActionQueue 时注入 `GameContext` + `isBattleOver` 委托 |
 | 修改 | `Assets/Scripts/Test/BattleFieldTestInitiator.cs` | Action 测试按钮改走新队列 API（顺序 / 插队 / 暂停按钮） |
 | 删除 | `Assets/Scripts/Gameplay/GameAction/ActionQueue.cs` | 空占位，与 Battle/ActionQueue 重复 |
@@ -349,7 +349,7 @@ public struct NodeDestroyedEvent   : IEvent { public int NodeId; }
 | 队列执行中战斗结束（结算点判定） | `Clear()` 清空剩余队列；胜负转移由 TurnFSM `Any()` 兜底 |
 | 解析方（CardPlayer / 主 GA）无合法随机目标 | 不入队 / 不生成子 GA，返回 `Skipped`（主 GA） |
 | 反应深度超上限 | 拒绝入队 + 警告（防假核心互炸无限链） |
-| 手牌满时连锁奖励得子弹 | GainBulletAction 内走 `AddToHand` 溢出路径（现状语义，进弃牌堆计余烬） |
+| 手牌满时连锁奖励得子弹 | GainCardAction 内走 `AddToHand` 溢出路径（现状语义，进弃牌堆计余烬） |
 | 结算点判定与 FSM 每帧检查竞争 | 结算点只清队列不广播；FSM 转移是胜负唯一入口（决策 #4） |
 
 ---
@@ -364,7 +364,7 @@ public struct NodeDestroyedEvent   : IEvent { public int NodeId; }
 - [ ] Pause / Resume：暂停后入队不执行，恢复后按序执行
 - [ ] Clear：当前执行中止、待执行清空
 - [ ] 异步接口：全部测试 GA 同步完成（无 await 挂起），接口为 UniTask
-- [ ] 测试面板按钮走新队列 API（DamageNode / ScanNode / MoveCore / DrawCard / GainBullet）
+- [ ] 测试面板按钮走新队列 API（DamageNode / ScanNode / MoveCore / DrawCard / GainCard）
 - [ ] 纯 C#：无 UnityEngine.Object 依赖，BattleManager 持有并注入
 - [ ] 删除空占位后无编译错误（无引用残留）
 

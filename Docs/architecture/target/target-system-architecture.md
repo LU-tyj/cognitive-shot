@@ -51,9 +51,9 @@ related:
 
 | 部分 | 状态 |
 |------|------|
-| 协议层（ITarget 纯身份 / ITargetSource / TargetType / AreaShape / HighlightState / TargetResult / InteractState / TargetingReason / ITargetView(SetInteractState+SetTargetingContext) / TargetingSessionContext / TargetingSessionRequest / ITargetingViewAdapter） | ✅ 已落地 |
+| 协议层（ITarget 纯身份 / ITargetSource / TargetType / ITargetExpander / HighlightState / TargetResult / InteractState / TargetingReason / ITargetView(SetInteractState+SetTargetingContext) / TargetingSessionContext / TargetingSessionRequest / ITargetingViewAdapter） | ✅ 已落地 |
 | ITargetFilter + ITargetSource.Filters / CostFilter | ✅ 已落地（排除出牌卡由 CostFilter 构造注入；TargetConstraint 已删除） |
-| TargetResolver | ✅ 已落地：候选宇宙枚举 + filter 链 + ExpandSelection + ResolveTargets（纯 C#，§3.7） |
+| TargetResolver | ✅ 已落地：候选宇宙枚举 + filter 链 + ResolveTargets（纯 C#，§3.7） |
 | TargetSelector | ✅ 已落地：BeginTargetingAsync 唯一入口 + 组管理 + 重解析 + 显示方案纯函数 + Finish 顺序（§5.3） |
 | SelectionMask / ScreenPointGridMapper / BattleFieldTargetingAdapter / HandTargetingAdapter | ✅ 已落地（全屏吞点击取消；战场悬停 Update 轮询，§3.5） |
 | PaymentSession / ActionSteps（IActionStep / ActionContext / SelectCostStep / SelectTargetStep）/ CardPlayer 步骤链 | ✅ 已落地（§6.3） |
@@ -273,7 +273,7 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
 | 视图层 | BattleFieldView | 会话整体高亮（外框光效）+ Update 轮询判定悬停节点（FocusedId）+ 扫视区域预览（GetArea → ShowGroupOutline）；NodeView/CoreView 生命周期管理 |
 | 视图层 | HandView | 手牌布局；SyncHand 末尾逐牌 CanPlay → SetPlayable；EnterTargetMode 全部 SetPlayable(false)、ExitTargetMode 重算恢复；OnValidSetChanged 分发会话上下文（手牌卡唯一写入者，发起卡豁免）；向 adapter 暴露 CardViewController 列表 |
 | 视图层 | CardView | 纯渲染：灰化/描边（含 Playable 绿色描边）/动画；无状态机、无输入处理、无静态操作锁（D3） |
-| 解析 L2 | TargetResolver | 候选宇宙枚举（TargetType switch）+ ITargetFilter 链过滤 + 区域展开（ExpandSelection）；重解析复用同一 Resolve；纯 C# 无 View 依赖，内部读领域状态 |
+| 解析 L2 | TargetResolver | 候选宇宙枚举（TargetType switch）+ ITargetFilter 链过滤 + ResolveTargets；重解析复用同一 Resolve；纯 C# 无 View 依赖，内部读领域状态 |
 | 解析 L2 | BoardGeometry | 区域几何工具（GetArea：2×2 边缘收缩） |
 | 解析 L2 | ScreenPointGridMapper | 屏幕坐标 → 网格反算（O(1)），仅供 BattleFieldView 轮询 |
 | 数据 L1 | 领域模型（BattleFieldModel / CardManager / CardModel） | 可选择对象与代价资源的权威数据源（摧毁态/核心归属/手牌/花色） |
@@ -284,7 +284,7 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
 
 ### 5.1 协议层
 
-- 已落地：`ITarget`（仅 `EntityId`）、`ITargetSource`、`TargetType`（AnyNode / SelfCore / AnyCore / CardInHand）、`AreaShape`（None / Grid2x2）、`TargetResult`、`ITargetView`（SetInteractState / SetTargetingContext）、`TargetingSessionRequest`（Source / Reason / HasCost / ArrowOrigin）、`ITargetingViewAdapter`（OnValidSetChanged）；`TargetConstraint` 已删除（无独立消费方，排除职责归 `CostFilter`）
+- 已落地：`ITarget`（仅 `EntityId`）、`ITargetSource`、`TargetType`（AnyNode / SelfCore / AnyCore / CardInHand）、`ITargetExpander` / `AreaExpander`（锚点展开经注入扩展器，AreaShape 不属 Target 契约）、`TargetResult`、`ITargetView`（SetInteractState / SetTargetingContext）、`TargetingSessionRequest`（Source / Reason / HasCost / ArrowOrigin）、`ITargetingViewAdapter`（OnValidSetChanged）；`TargetConstraint` 已删除（无独立消费方，排除职责归 `CostFilter`）
 - `ITargetFilter` + `ITargetSource.Filters`（候选合法性过滤，§3.7）
 
 ```csharp
@@ -366,7 +366,7 @@ public class TargetSelector : SceneSingleton<TargetSelector>   // Managers.Scene
 4. `ShouldEnableMask(request.Reason, request.HasCost)` → 激活 SelectionMask（子弹无代价 → 无 Mask）
 5. `ShouldShowArrow(request.Reason, request.Source)` → ShowArrow(request.ArrowOrigin)
 
-**点击处理**：`Context.ValidIds.Contains(entityId)` 不通过 → 忽略；通过 → 经 `TargetResolver.ExpandSelection` 展开 → 组管理（组内再点取消该组；RequiredCount=1 时新点替换旧选）→ 同步写 `Context.SelectedIds` → **重解析（§3.7）：重跑 Resolve（SelectedIds 恒保留在 ValidIds），经 `_activeAdapter.OnValidSetChanged(Context)` 通知视图重设** → 组数达 RequiredCount → Finish(result)。
+**点击处理**：`Context.ValidIds.Contains(entityId)` 不通过 → 忽略；通过 → 经注入的 `ITargetExpander` 展开（无扩展器为单点组；有扩展器则输出必须全部 ⊆ ValidIds，任一不合法按无效点击处理）→ 组管理（组内再点取消该组；RequiredCount=1 时新点替换旧选）→ 同步写 `Context.SelectedIds` → **重解析（§3.7）：重跑 Resolve（SelectedIds 恒保留在 ValidIds），经 `_activeAdapter.OnValidSetChanged(Context)` 通知视图重设** → 组数达 RequiredCount → Finish(result)。
 
 **右键取消轮询 / Finish 内部顺序约定**：Cancel 幂等；Ended 广播 → 清理 + HideArrow/停 Mask → 完成 TCS——Finish 时 `TrySetResult(result)`、Cancel 时 `TrySetCanceled()`，await 方收到结果或 OperationCanceledException，保证多步无残留。
 
@@ -558,7 +558,7 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 | `CardPlayer.cs` | ✅ 已落地（SceneSingleton）：OnPlayRequested（CanPlay 校验 → Random 卡直连 RngSystem.CardTarget / 其余走 ActionStep 链）；PlayCardAsync（try/finally 对称 OnExit；catch OperationCanceledException → Payment.Cancel + NotifyCancelled）；提交边界 Payment.Commit → 动画 → PlayCard；无输入职责（Choosing 手势归 CardViewController.UpdateChoosing） |
 | `Events.cs` | TargetingSessionStarted{Context}/SessionEnded ✅ 已落地；TargetCardClickedEvent{CardId} ✅ 已落地（§5.4）；EnterTargetMode/ExitTargetMode 不引入（出牌意图改直调，§6） |
 | `CardManager.cs` | `ConsumeCards`（原子 Hand→Discard + CardDiscardedEvent）与 `PlayCard`（Hand→Played），按 card-manager-architecture.md |
-| `BoardGeometry.cs` | 新增 `GetArea(anchorId, AreaShape)`（2×2 边缘收缩） |
+| `BoardGeometry.cs` | `GetArea(anchorId, AreaShape)`（None 锚点自身 / Cross 锚点+正交邻点越界裁剪 / Grid2x2 边缘收缩） |
 | `RandomManager`（相关） | `CardTarget` 与 `CoreMove` 随机流（核心随机位移） |
 
 ### 删除

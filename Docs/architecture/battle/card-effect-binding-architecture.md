@@ -1,6 +1,6 @@
 ---
 title: 卡牌效果装载架构（CardEffectEntry / EffectPayload → GA 装配）
-status: draft
+status: implemented
 last_updated: 2026-09-12
 last_published: null
 related:
@@ -16,7 +16,7 @@ related:
 # 卡牌效果装载架构（数据描述符 → GA 装配）
 
 **项目：** Cognitive Shot
-**状态：** Draft（构思稿，待讨论确认后实施）
+**状态：** 已落地
 
 ---
 
@@ -278,34 +278,32 @@ private IReadOnlyList<int> ResolveEffectTargets(CardModel card, CardEffectEntry 
 
 ## 6. 文件清单
 
-| 操作 | 文件 | 内容 |
-|------|------|------|
-| 新增 | `Assets/Scripts/Data/Effect/EffectPayloadSo.cs` | 抽象负载基类（§2.3） |
-| 新增 | `Assets/Scripts/Data/Effect/NodeAreaPayload.cs` | 节点域负载共享基类（`_areaShape`） |
-| 新增 | `Assets/Scripts/Data/Effect/DamagePayload.cs` | 无字段负载 → `DamageNodeAction` |
-| 新增 | `Assets/Scripts/Data/Effect/ScanPayload.cs` | `OverlayType`（继承 NodeAreaPayload）→ `ScanNodeAction` |
-| 新增 | `Assets/Scripts/Data/Effect/MoveCorePayload.cs` | 继承 NodeAreaPayload（Cross 目的地派生）→ `MoveCoreAction` |
-| 新增 | `Assets/Scripts/Data/Effect/DrawCardPayload.cs` | `_count` → `DrawCardAction(count)` |
-| 新增 | `Assets/Scripts/Data/Effect/GainCardPayload.cs` | 模板 + 数量 → `GainCardAction` |
-| 新增 | `Assets/Scripts/Data/Card/CardEffectEntry.cs` | `CardEffectEntry` + `TargetSpec`（§2.1/§2.2） |
-| 修改 | `Assets/Scripts/Data/Card/CardDataSo.cs` | 加 `_effects` / `_isTransient`；移除 `_targetType / _selectionMode / _targetCount`（§2.4） |
-| 修改 | `Assets/Scripts/Gameplay/Card/CardModel.cs` | 移除目标属性（TargetType/SelectionMode/TargetCount/RequiresTarget），消费方改读 entry |
-| 新增 | `Assets/Scripts/Gameplay/Target/ITargetExpander.cs` | 锚点扩展接口（§4.2） |
-| 新增 | `Assets/Scripts/Gameplay/Target/AreaExpander.cs` | `AreaShape → BoardGeometry.GetArea` 的扩展器实现 |
-| 修改 | `Assets/Scripts/Gameplay/Target/ITargetSource.cs` | `AreaShape` 字段 → `ITargetExpander Expander`（可空 = 不展开） |
-| 修改 | `Assets/Scripts/Gameplay/Target/TargetResolver.cs` | 移除 `ExpandSelection`（展开经注入扩展器） |
-| 修改 | `Assets/Scripts/Gameplay/Target/TargetSelector.cs` | 点击调用注入 expander + 输出 ⊆ ValidIds 校验 |
-| 修改 | `Assets/Scripts/Gameplay/Card/Runtime/CardTargetSource.cs` | 构造改 `(sourcePlayerId, TargetSpec, ITargetExpander)` |
-| 修改 | `Assets/Scripts/Gameplay/Card/ActionSteps/SelectCostStep.cs` | 代价 source 的 `Expander` 置空 |
-| 修改 | `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/DamageNodeAction.cs` | 单节点 → `int[]` + 聚合 result（§3.1） |
-| 新增 | `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/GainCardAction.cs` | 模板 + 数量（§3.2） |
-| 删除 | `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/GainBulletAction.cs` | 职责由 GainCardAction 承担 |
-| 修改 | `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/MoveCoreAction.cs` | 构造 `(from, to)`，执行期按 LocalPlayerId 取己方核心（§3.3） |
-| 修改 | `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/DrawCardAction.cs` | 构造参数 `(int count)`（§3.4） |
-| 修改 | `Assets/Scripts/Managers/CardManager.cs` | `GainCard` 新 API；`CreateCard` 按 `IsTransient` 登记；`GainBullet` 内部复用 `GainCard` |
-| 修改 | `Assets/Scripts/Gameplay/Card/Runtime/CardPlayer.cs` | 步骤链与装配由 entry 驱动（§4）；`ResolveRandom` 泛化为 `TargetCount` 抽取 |
-| 修改 | `Assets/Scripts/Test/BattleFieldTestInitiator.cs` | MoveCore 测试按钮适配新构造参数 `(from, to)` |
-| 修改 | `Docs/architecture/target/target-system-architecture.md` | ITargetSource 契约同步（`AreaShape` 字段 → 注入的 `ITargetExpander`） |
+| 文件 | 内容 |
+|------|------|
+| `Assets/Scripts/Data/Effect/EffectPayloadSo.cs` | 抽象负载基类（§2.3） |
+| `Assets/Scripts/Data/Effect/NodeAreaPayload.cs` | 节点域负载共享基类（`_areaShape`） |
+| `Assets/Scripts/Data/Effect/DamagePayload.cs` | 继承 NodeAreaPayload → `DamageNodeAction` |
+| `Assets/Scripts/Data/Effect/ScanPayload.cs` | `OverlayType`（继承 NodeAreaPayload）→ `ScanNodeAction` |
+| `Assets/Scripts/Data/Effect/MoveCorePayload.cs` | 继承 NodeAreaPayload（Cross 目的地派生）→ `MoveCoreAction` |
+| `Assets/Scripts/Data/Effect/DrawCardPayload.cs` | `_count` → `DrawCardAction(count)` |
+| `Assets/Scripts/Data/Effect/GainCardPayload.cs` | 模板 + 数量 → `GainCardAction` |
+| `Assets/Scripts/Data/Card/CardEffectEntry.cs` | `CardEffectEntry` + `TargetSpec`（§2.1/§2.2） |
+| `Assets/Scripts/Data/Card/CardDataSo.cs` | `_effects` / `_isTransient`（§2.4） |
+| `Assets/Scripts/Gameplay/Card/CardModel.cs` | 无目标属性，消费方读 entry |
+| `Assets/Scripts/Gameplay/Target/ITargetExpander.cs` | 锚点扩展接口（§4.2） |
+| `Assets/Scripts/Gameplay/Target/AreaExpander.cs` | `AreaShape → BoardGeometry.GetArea` 的扩展器实现 |
+| `Assets/Scripts/Gameplay/Target/ITargetSource.cs` | `ITargetExpander Expander`（可空 = 不展开） |
+| `Assets/Scripts/Gameplay/Target/TargetResolver.cs` | 候选宇宙 + filter 链 + ResolveTargets |
+| `Assets/Scripts/Gameplay/Target/TargetSelector.cs` | 点击调用注入 expander + 输出 ⊆ ValidIds 校验 |
+| `Assets/Scripts/Gameplay/Card/Runtime/CardTargetSource.cs` | 构造 `(sourcePlayerId, TargetSpec, ITargetExpander)` |
+| `Assets/Scripts/Gameplay/Card/ActionSteps/SelectCostStep.cs` | 代价 source 的 `Expander` 置空 |
+| `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/DamageNodeAction.cs` | `int[]` + 聚合 result + 逐节点 AttackResolvedEvent（§3.1） |
+| `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/GainCardAction.cs` | 模板 + 数量（§3.2） |
+| `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/MoveCoreAction.cs` | 构造 `(from, to)`，执行期按 LocalPlayerId 取己方核心（§3.3） |
+| `Assets/Scripts/Gameplay/Battle/ActionQueue/Actions/DrawCardAction.cs` | 构造参数 `(int count)`（§3.4） |
+| `Assets/Scripts/Managers/CardManager.cs` | `GainCard` API；`CreateCard` 按 `IsTransient` 登记；`GainBullet` 复用 `GainCard`；`BulletCard` 查询 |
+| `Assets/Scripts/Gameplay/Card/Runtime/CardPlayer.cs` | 步骤链与装配由 entry 驱动（§4）；随机抽 `TargetCount` 个不重复 |
+| `Assets/Scripts/Test/BattleFieldTestInitiator.cs` | GA 测试按钮按新构造签名构建 |
 
 Editor 接线步骤：
 
