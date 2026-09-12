@@ -51,11 +51,11 @@ namespace Gameplay.Data
 
             _gaEntries = new (string, string, System.Func<IGameAction>)[]
             {
-                ("DamageNode", "首个选中节点", BuildDamageNode),
+                ("DamageNode", "全部选中节点", BuildDamageNode),
                 ("ScanNode", "全部选中节点", BuildScanNode),
                 ("MoveCore", "前2个选中节点", BuildMoveCore),
-                ("DrawCard", "无参数", () => new DrawCardAction()),
-                ("GainBullet", "无参数", () => new GainBulletAction()),
+                ("DrawCard", "抽 1 张", () => new DrawCardAction()),
+                ("GainCard", "子弹模板 ×1", BuildGainCard),
             };
         }
 
@@ -454,7 +454,7 @@ namespace Gameplay.Data
         private IGameAction BuildDamageNode()
         {
             if (_selectedNodeIds.Count == 0) return null;
-            return new DamageNodeAction(_selectedNodeIds.First());
+            return new DamageNodeAction(_selectedNodeIds.ToArray());
         }
 
         private IGameAction BuildScanNode()
@@ -469,8 +469,13 @@ namespace Gameplay.Data
             var ids = _selectedNodeIds.Take(2).ToArray();
             var from = _battleManager.BattlefieldModel.GetNode(ids[0]);
             if (from.TotalCoreCount == 0) return null;
-            var core = from.Cores.First();
-            return new MoveCoreAction(ids[0], ids[1], core.CoreId);
+            return new MoveCoreAction(ids[0], ids[1]);
+        }
+
+        private IGameAction BuildGainCard()
+        {
+            var template = CardManager.Instance != null ? CardManager.Instance.BulletCard : null;
+            return template != null ? new GainCardAction(template) : null;
         }
 
         private void EnqueueInsertFrontTest()
@@ -478,7 +483,7 @@ namespace Gameplay.Data
             if (_battleManager == null || _selectedNodeIds.Count < 2) return;
             var ids = _selectedNodeIds.Take(2).ToArray();
             _battleManager.ActionQueue.Enqueue(new TestCompositeAction(ids[0]));
-            _battleManager.ActionQueue.Enqueue(new DamageNodeAction(ids[1]));
+            _battleManager.ActionQueue.Enqueue(new DamageNodeAction(new[] { ids[1] }));
             _lastAction = $"插队测试: 主GA插入子Damage(节点{ids[0]})，尾Damage(节点{ids[1]})";
         }
 
@@ -509,7 +514,7 @@ namespace Gameplay.Data
 
             public override UniTask<GameActionResult> ExecuteAsync(GameContext ctx)
             {
-                ctx.Queue.InsertFront(new DamageNodeAction(_childNodeId));
+                ctx.Queue.InsertFront(new DamageNodeAction(new[] { _childNodeId }));
                 return UniTask.FromResult(new GameActionResult(
                     GameActionResult.Kind.Success,
                     $"测试主GA：已前端插入子 DamageNodeAction(节点 {_childNodeId})"));
