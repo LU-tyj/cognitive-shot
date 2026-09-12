@@ -180,7 +180,26 @@ namespace Managers
         }
 
         /// <summary>
-        /// 获得子弹：新建子弹 CardModel（瞬态，永不进牌库）→ 入手牌。
+        /// 获得卡牌：模板 → 实例 ×count → 入手牌（手牌满溢出走 AddToHand 统一路由）。
+        /// </summary>
+        public void GainCard(CardDataSo template, int count)
+        {
+            if (!EnsureReady()) return;
+            if (template == null)
+            {
+                Debug.LogError("[CardManager] GainCard 收到 null 模板", this);
+                return;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                var card = CreateCard(template);
+                AddToHand(card, CardZone.None);
+            }
+        }
+
+        /// <summary>
+        /// 获得子弹（回合开始入口）：复用 GainCard。Config 未配置 BulletCard 时报错拒绝。
         /// </summary>
         public void GainBullet()
         {
@@ -192,10 +211,11 @@ namespace Managers
                 return;
             }
 
-            var bullet = CreateCard(_config.BulletCard);
-            _transientCardIds.Add(bullet.CardId);
-            AddToHand(bullet, CardZone.None);
+            GainCard(_config.BulletCard, 1);
         }
+
+        /// <summary>Config 的子弹模板（连锁奖励 / 测试面板查询用）。</summary>
+        public CardDataSo BulletCard => _config != null ? _config.BulletCard : null;
 
         /// <summary>
         /// 打出：卡在 Deck/Hand/Discard 之一 → Played；已在 Played 或不存在则拒绝。
@@ -337,6 +357,8 @@ namespace Managers
         {
             var card = data.ToModel();
             card.CardId = _nextCardId++;
+            if (data.IsTransient)
+                _transientCardIds.Add(card.CardId);
             return card;
         }
 
