@@ -2,6 +2,7 @@ using Gameplay.Card;
 using Gameplay.Target;
 using UnityEngine;
 using System;
+using System.Collections.Generic;
 using Gameplay.Card.Zones;
 
 namespace Data.Card
@@ -46,6 +47,8 @@ namespace Data.Card
         [SerializeField] private TargetType _targetType = TargetType.None;
         [SerializeField] private SelectionMode _selectionMode = SelectionMode.None;
         [SerializeField] private int _targetCount = 1;
+        [SerializeField] private List<CardEffectEntry> _effects = new();
+        [SerializeField] private bool _isTransient;
 
         public string CardId => _cardId;
         public string CardName => _cardName;
@@ -61,6 +64,8 @@ namespace Data.Card
         public SelectionMode SelectionMode => _selectionMode;
         public int TargetCount => _targetCount;
         public bool RequiresTarget => _selectionMode == SelectionMode.Targeted;
+        public IReadOnlyList<CardEffectEntry> Effects => _effects;
+        public bool IsTransient => _isTransient;
 
         public CardModel ToModel()
         {
