@@ -49,6 +49,13 @@ namespace Utils.EventBus
         public int FailedCount;
     }
 
+    public struct AttackResolvedEvent : IEvent
+    {
+        public int TargetNodeId;
+        public bool HitCore;
+        public bool WasDetected;
+    }
+
     public struct EmberChangedEvent : IEvent
     {
         public int Ember;
