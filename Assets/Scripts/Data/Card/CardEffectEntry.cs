@@ -30,6 +30,6 @@ namespace Data.Card
         public TargetType TargetType => _targetType;
         public SelectionMode SelectionMode => _selectionMode;
         public int TargetCount => _targetCount;
-        public IReadOnlyList<ITargetFilter> Filters => _filters ?? Array.Empty<ITargetFilter>();
+        public IReadOnlyList<ITargetFilter> Filters => _filters != null ? _filters : Array.Empty<ITargetFilter>();
     }
 }
