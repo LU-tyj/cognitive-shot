@@ -1,5 +1,5 @@
-using System;
 using System.Collections.Generic;
+using Data.Card;
 using Gameplay.Target;
 
 namespace Gameplay.Card.Runtime
@@ -12,14 +12,13 @@ namespace Gameplay.Card.Runtime
         public ITargetExpander Expander { get; }
         public IReadOnlyList<ITargetFilter> Filters { get; }
 
-        public CardTargetSource(CardModel card, ITargetExpander expander = null,
-                                IReadOnlyList<ITargetFilter> filters = null)
+        public CardTargetSource(int sourcePlayerId, TargetSpec spec, ITargetExpander expander)
         {
-            SourcePlayerId = card.OwnerPlayerId;
-            TargetType = card.TargetType;
-            RequiredCount = card.TargetCount;
+            SourcePlayerId = sourcePlayerId;
+            TargetType = spec.TargetType;
+            RequiredCount = spec.TargetCount;
             Expander = expander;
-            Filters = filters ?? Array.Empty<ITargetFilter>();
+            Filters = spec.Filters;
         }
     }
 }

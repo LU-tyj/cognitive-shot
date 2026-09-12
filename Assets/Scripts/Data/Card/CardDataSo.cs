@@ -1,5 +1,4 @@
 using Gameplay.Card;
-using Gameplay.Target;
 using UnityEngine;
 using System;
 using System.Collections.Generic;
@@ -44,9 +43,6 @@ namespace Data.Card
         [SerializeField] private CardSuit _suits;
         [SerializeField] private CardRarity _rarity = CardRarity.None;
         [SerializeField] private CostData _cost = new();
-        [SerializeField] private TargetType _targetType = TargetType.None;
-        [SerializeField] private SelectionMode _selectionMode = SelectionMode.None;
-        [SerializeField] private int _targetCount = 1;
         [SerializeField] private List<CardEffectEntry> _effects = new();
         [SerializeField] private bool _isTransient;
 
@@ -60,10 +56,6 @@ namespace Data.Card
         public CardSuit Suits => _suits;
         public CardRarity Rarity => _rarity;
         public CostData Cost => _cost;
-        public TargetType TargetType => _targetType;
-        public SelectionMode SelectionMode => _selectionMode;
-        public int TargetCount => _targetCount;
-        public bool RequiresTarget => _selectionMode == SelectionMode.Targeted;
         public IReadOnlyList<CardEffectEntry> Effects => _effects;
         public bool IsTransient => _isTransient;
 

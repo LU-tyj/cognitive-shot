@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Data.Card;
-using Gameplay.Card.Runtime;
 using Gameplay.Card.Zones;
 using Gameplay.Target;
 
@@ -19,10 +18,6 @@ namespace Gameplay.Card
         public CardSuit Suits              => _data.Suits;
         public CardRarity Rarity           => _data.Rarity;
         public CostData Cost               => _data.Cost;
-        public TargetType TargetType       => _data.TargetType;
-        public SelectionMode SelectionMode => _data.SelectionMode;
-        public int TargetCount             => _data.TargetCount;
-        public bool RequiresTarget         => _data.RequiresTarget;
 
         public List<CardSuit?> CostGemOrder => _data.Cost.GetGemOrder();
 
@@ -37,7 +32,5 @@ namespace Gameplay.Card
         }
 
         public int EntityId => CardId;
-
-        public ITargetSource AsTargetSource() => new CardTargetSource(this);
     }
 }
