@@ -44,7 +44,7 @@ namespace Gameplay.Card.ActionSteps
             public int SourcePlayerId { get; }
             public TargetType TargetType => TargetType.CardInHand;
             public int RequiredCount { get; }
-            public AreaShape AreaShape => AreaShape.None;
+            public ITargetExpander Expander => null;
             public IReadOnlyList<ITargetFilter> Filters { get; }
 
             public HandCostTargetSource(int playerId, int excludeEntityId, CostData cost)

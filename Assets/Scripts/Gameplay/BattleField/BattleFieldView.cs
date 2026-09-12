@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -242,9 +243,10 @@ namespace Gameplay.Data
 
         private void UpdateAreaPreview(int anchorId)
         {
-            var newIds = anchorId >= 0 && _context.Source.AreaShape == AreaShape.Grid2x2
-                ? BoardGeometry.GetArea(anchorId, AreaShape.Grid2x2)
+            var raw = anchorId >= 0 && _context.Source.Expander != null
+                ? _context.Source.Expander.Expand(anchorId)
                 : null;
+            int[] newIds = raw == null ? null : raw.ToArray();
 
             foreach (var id in _previewIds)
                 if (newIds == null || System.Array.IndexOf(newIds, id) < 0)

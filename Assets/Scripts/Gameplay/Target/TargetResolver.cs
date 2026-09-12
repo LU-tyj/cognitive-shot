@@ -1,12 +1,11 @@
 using System.Collections.Generic;
-using Gameplay.Data;
 using Gameplay.Data.Node;
 using Gameplay.Card;
 using Managers;
 
 namespace Gameplay.Target
 {
-    /// <summary>合法性解析与区域展开（同步纯 C#，内部读领域状态）。</summary>
+    /// <summary>合法性解析与目标实体解析（同步纯 C#，内部读领域状态）。</summary>
     public static class TargetResolver
     {
         public static HashSet<int> Resolve(ITargetSource source, IReadOnlyCollection<int> selectedIds)
@@ -25,19 +24,6 @@ namespace Gameplay.Target
                 valid.Add(id);
             }
             return valid;
-        }
-
-        /// <summary>区域展开：None → 锚点自身；Grid2x2 → 2×2 收缩区域。任一节点不在 validIds 中返回 null。</summary>
-        public static List<int> ExpandSelection(ITargetSource source, int anchorId, HashSet<int> validIds)
-        {
-            var expanded = BoardGeometry.GetArea(anchorId, source.AreaShape);
-            var result = new List<int>(expanded.Length);
-            foreach (var id in expanded)
-            {
-                if (!validIds.Contains(id)) return null;
-                result.Add(id);
-            }
-            return result;
         }
 
         public static List<ITarget> ResolveTargets(ITargetSource source, IReadOnlyList<int> ids)

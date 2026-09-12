@@ -9,16 +9,16 @@ namespace Gameplay.Card.Runtime
         public int SourcePlayerId { get; }
         public TargetType TargetType { get; }
         public int RequiredCount { get; }
-        public AreaShape AreaShape { get; }
+        public ITargetExpander Expander { get; }
         public IReadOnlyList<ITargetFilter> Filters { get; }
 
-        public CardTargetSource(CardModel card, AreaShape areaShape = AreaShape.None,
+        public CardTargetSource(CardModel card, ITargetExpander expander = null,
                                 IReadOnlyList<ITargetFilter> filters = null)
         {
             SourcePlayerId = card.OwnerPlayerId;
             TargetType = card.TargetType;
             RequiredCount = card.TargetCount;
-            AreaShape = areaShape;
+            Expander = expander;
             Filters = filters ?? Array.Empty<ITargetFilter>();
         }
     }

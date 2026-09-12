@@ -14,13 +14,25 @@ namespace Gameplay.Data
         public static int RowColToId(int row, int col) => row * GridCols + col;
         public static (int row, int col) IdToRowCol(int nodeId) => (nodeId / GridCols, nodeId % GridCols);
 
-        /// <summary>区域展开：None → 锚点自身；Grid2x2 → anchor 为左上角，右/下越界收缩。</summary>
+        /// <summary>区域展开：None → 锚点自身；Cross → 锚点 + 正交邻点（越界裁剪）；
+        /// Grid2x2 → anchor 为左上角，右/下越界收缩。</summary>
         public static int[] GetArea(int anchorId, AreaShape shape)
         {
+            var (row, col) = IdToRowCol(anchorId);
+
             if (shape == AreaShape.None)
                 return new[] { anchorId };
 
-            var (row, col) = IdToRowCol(anchorId);
+            if (shape == AreaShape.Cross)
+            {
+                var cross = new List<int> { anchorId };
+                if (row > 0) cross.Add(RowColToId(row - 1, col));
+                if (row < GridRows - 1) cross.Add(RowColToId(row + 1, col));
+                if (col > 0) cross.Add(RowColToId(row, col - 1));
+                if (col < GridCols - 1) cross.Add(RowColToId(row, col + 1));
+                return cross.ToArray();
+            }
+
             int rows = Math.Min(2, GridRows - row);
             int cols = Math.Min(2, GridCols - col);
             var result = new int[rows * cols];

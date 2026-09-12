@@ -4,5 +4,6 @@ namespace Gameplay.Target
     {
         None,
         Grid2x2,
+        Cross,
     }
 }

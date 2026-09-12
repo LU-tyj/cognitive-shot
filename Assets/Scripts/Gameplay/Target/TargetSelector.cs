@@ -86,7 +86,7 @@ namespace Gameplay.Target
             }
             else
             {
-                var expanded = TargetResolver.ExpandSelection(_context.Source, entityId, _context.ValidIds);
+                var expanded = ExpandClick(entityId);
                 if (expanded == null) return;
                 if (_context.Source.RequiredCount == 1)
                     ClearGroups();
@@ -112,6 +112,23 @@ namespace Gameplay.Target
 
         public static bool ShouldEnableMask(TargetingReason reason, bool hasCost)
             => reason == TargetingReason.Cost || hasCost;
+
+        /// <summary>点击展开：无扩展器 → 单点组；有扩展器 → 输出必须全部 ⊆ ValidIds，任一不合法按无效点击处理。</summary>
+        private List<int> ExpandClick(int entityId)
+        {
+            var expander = _context.Source.Expander;
+            if (expander == null)
+                return new List<int> { entityId };
+
+            var area = expander.Expand(entityId);
+            var result = new List<int>(area.Count);
+            foreach (var id in area)
+            {
+                if (!_context.ValidIds.Contains(id)) return null;
+                result.Add(id);
+            }
+            return result;
+        }
 
         private void Revalidate()
         {

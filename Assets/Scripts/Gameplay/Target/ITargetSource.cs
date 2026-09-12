@@ -7,7 +7,7 @@ namespace Gameplay.Target
         int SourcePlayerId { get; }
         TargetType TargetType { get; }
         int RequiredCount { get; }
-        AreaShape AreaShape { get; }
+        ITargetExpander Expander { get; }
         IReadOnlyList<ITargetFilter> Filters { get; }
     }
 }
