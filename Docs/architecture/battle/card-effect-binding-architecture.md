@@ -1,7 +1,7 @@
 ---
 title: 卡牌效果装载架构（CardEffectEntry / EffectPayload → GA 装配）
 status: implemented
-last_updated: 2026-09-12
+last_updated: 2026-09-13
 last_published: null
 related:
   - effect-system-architecture.md
@@ -85,7 +85,7 @@ public class TargetSpec
 
 - TargetSpec 只承载**选择会话消费的字段**：域（TargetType）、选法（SelectionMode）、次数（TargetCount）、约束（Filters）。
 - **不含形状**：足迹是效果参数（负载字段，§2.3），选择会话经注入的 `ITargetExpander` 消费（§4.2）。会话核心不感知几何。
-- Filters 为合法性约束（`[SerializeReference]` 序列化具体类，与 `CostFilter` 同模式）；MVP 可为空——现有合法性已内置于 TargetResolver 的域枚举（如 AnyNode 排除已摧毁节点）。
+- Filters 为合法性约束（`[SerializeReference]` 序列化具体类，与 `CostFilter` 同模式）；当前无 filter 实现类，槽位留空——现有合法性已内置于 TargetResolver 的域枚举（如 AnyNode 排除已摧毁节点）。Inspector 限制：Unity 内置 Inspector 对 `[SerializeReference]` 无类型选择 UX，落地 filter 实现类时需配套自定义 PropertyDrawer 才能在 Inspector 赋值。
 - 计数归属：选择计数（点几个 / 随机抽几个目标）在 TargetCount——选择会话靠它判断完成（`RequiredCount`）；效果量（抽几张牌 / 得几张卡）在负载字段（§2.3）。两者不同源，不合并。
 
 ### 2.3 EffectPayload 层级
@@ -324,6 +324,9 @@ Editor 接线步骤：
 | StatModifier / Power 持续效果 | 新增 `StatModifierPayload` 类接入同一 entry 结构；buff 为独立系统（effect-system §9 结论不变） |
 | 数值调优（连锁奖励子弹数等，GDD §5.3） | 负载字段即调优点——改资产，不改代码 |
 | CardDatabase（模板目录 + 权重随机） | 落地后 `GainCardPayload` 模板引用换 string ID + 目录查询，`GainCardAction` 构造签名同步 |
+| Run 中卡牌效果修改（升级，GDD §7.6） | 负载参数属共享 SO 资产（只读、全实例共享），升级不得运行时改资产字段；落地时经每实例效果数据层（CardModel 实例级 Effects + 副本）承载修改，资产保持只读。升级数值语义 GDD 未定义，待设计时定 |
+
+**参数化边界**：负载维持 SO 资产模型——参数在资产字段，每数值变体（抽 1 / 抽 2）即一个新资产，与卡资产一一对应，作者期成本可接受。payload 内嵌实例（去资产化）与 Filters 槽同受 Inspector 限制：`[SerializeReference]` 在 Unity 内置 Inspector 中无法直接选择类型赋值，需自定义 PropertyDrawer；当前均未启用。
 
 ---
 
