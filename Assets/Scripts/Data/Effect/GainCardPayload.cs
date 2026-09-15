@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Data.Card;
 using Gameplay.Battle.ActionQueue;
@@ -7,8 +8,9 @@ using UnityEngine;
 namespace Data.Effect
 {
     /// <summary>获得卡牌：模板 × 数量。</summary>
-    [CreateAssetMenu(menuName = "Data/Effect/GainCardPayload", fileName = "GainCardPayload")]
-    public sealed class GainCardPayload : EffectPayloadSo
+    [Serializable]
+    [AddTypeMenu("Data/Effect/GainCard")]
+    public sealed class GainCardPayload : EffectPayload
     {
         [SerializeField] private CardDataSo _template;
         [SerializeField] private int _count = 1;

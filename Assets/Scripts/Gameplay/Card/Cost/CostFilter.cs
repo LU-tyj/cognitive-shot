@@ -20,5 +20,10 @@ namespace Gameplay.Card.Cost
         public bool IsValid(int candidateEntityId, IReadOnlyCollection<int> selectedIds)
             => CostSystem.CanCompletePayment(_cost, selectedIds, candidateEntityId,
                                              CardManager.Instance.HandModels, _excludeEntityId);
+
+        public ITargetFilter Clone()
+        {
+            return new CostFilter(_cost, _excludeEntityId);
+        }
     }
 }

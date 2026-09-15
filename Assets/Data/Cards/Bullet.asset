@@ -22,9 +22,21 @@ MonoBehaviour:
   _suits: 1
   _rarity: 0
   _cost:
-    _discardCount: 1
-    _requiredSuits: 04000000
+    _discardCount: 0
+    _requiredSuits: 
     _hpCost: 0
-  _targetType: 1
-  _selectionMode: 1
-  _targetCount: 1
+  _effects:
+  - rid: 675392912644899084
+  _isTransient: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 675392912644899084
+      type: {class: DamagePayload, ns: Data.Effect, asm: Assembly-CSharp}
+      data:
+        _targetSpec:
+          _targetType: 1
+          _selectionMode: 1
+          _targetCount: 1
+          _filters: []
+        _areaShape: 0

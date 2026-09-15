@@ -2,6 +2,7 @@ using Gameplay.Card;
 using UnityEngine;
 using System;
 using System.Collections.Generic;
+using Data.Effect;
 using Gameplay.Card.Zones;
 
 namespace Data.Card
@@ -33,7 +34,7 @@ namespace Data.Card
     [CreateAssetMenu(menuName = "Data/Card/CardData", fileName = "CardData")]
     public class CardDataSo : ScriptableObject
     {
-        [SerializeField] private string _cardId; // 模板 ID（ScriptableObject 资产级）
+        [SerializeField] private string _cardId;
         [SerializeField] private string _cardName;
         [SerializeField] private string _cardDescription;
         [SerializeField] private Sprite _cardIcon;
@@ -43,7 +44,7 @@ namespace Data.Card
         [SerializeField] private CardSuit _suits;
         [SerializeField] private CardRarity _rarity = CardRarity.None;
         [SerializeField] private CostData _cost = new();
-        [SerializeField] private List<CardEffectEntry> _effects = new();
+        [SerializeReference, SubclassSelector] private List<IEffect> _effects = new();
         [SerializeField] private bool _isTransient;
 
         public string CardId => _cardId;
@@ -56,7 +57,7 @@ namespace Data.Card
         public CardSuit Suits => _suits;
         public CardRarity Rarity => _rarity;
         public CostData Cost => _cost;
-        public IReadOnlyList<CardEffectEntry> Effects => _effects;
+        public IReadOnlyList<IEffect> Effects => _effects;
         public bool IsTransient => _isTransient;
 
         public CardModel ToModel()

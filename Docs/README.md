@@ -133,7 +133,7 @@ Docs/
 - `battlefield/battlefield-architecture.md` — BattleField 架构：NodeModel/NodeView/BattleFieldModel/BattleFieldView 四类两层设计
 - `turn/turn-system-architecture.md` — 回合系统架构：TurnFSM 五状态编排、BattleManager 门面、ActionQueue
 - `battle/effect-system-architecture.md` — 战斗效果执行系统架构：GameAction 异步接口、ActionQueue 双端队列 + 深度结算、反应链与 EventBus 分工（status: draft）
-- `battle/card-effect-binding-architecture.md` — 卡牌效果装载架构：CardEffectEntry/TargetSpec/EffectPayload 数据描述符 → GA 装配、ITargetExpander 展开注入（status: implemented）
+- `battle/card-effect-binding-architecture.md` — 卡牌效果装载架构：IEffect/EffectPayload 效果实例（SerializeReference 内嵌）→ GA 装配、CardModel 运行时副本、ITargetExpander 展开注入（status: implemented）
 
 > **关于 `csharp-naming-conventions.md` 与 `Assets/Scripts/README.md` 的关系**：
 > - `Docs/architecture/csharp-naming-conventions.md` 是**详细规范**——收录完整的九类命名与代码组织规则、反例/正例对照、团队待定项

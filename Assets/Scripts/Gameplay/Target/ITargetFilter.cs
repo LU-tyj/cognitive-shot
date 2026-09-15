@@ -7,5 +7,6 @@ namespace Gameplay.Target
     public interface ITargetFilter
     {
         bool IsValid(int candidateEntityId, IReadOnlyCollection<int> selectedIds);
+        ITargetFilter Clone();
     }
 }

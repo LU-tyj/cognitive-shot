@@ -25,6 +25,18 @@ MonoBehaviour:
     _discardCount: 1
     _requiredSuits: 04000000
     _hpCost: 0
-  _targetType: 3
-  _selectionMode: 2
-  _targetCount: 0
+  _effects:
+  - rid: 675392912644899090
+  _isTransient: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 675392912644899090
+      type: {class: DrawCardPayload, ns: Data.Effect, asm: Assembly-CSharp}
+      data:
+        _targetSpec:
+          _targetType: 0
+          _selectionMode: 0
+          _targetCount: 0
+          _filters: []
+        _count: 2
