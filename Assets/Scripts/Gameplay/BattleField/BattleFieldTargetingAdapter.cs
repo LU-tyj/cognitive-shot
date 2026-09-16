@@ -14,6 +14,7 @@ namespace Gameplay.Data
         private EventBinding<TargetingSessionEnded> _onSessionEnded;
         private bool _registered;
 
+        #region Unity Lifecycle
         private void Awake()
         {
             _onSessionStarted = new EventBinding<TargetingSessionStarted>(OnSessionStarted);
@@ -29,8 +30,6 @@ namespace Gameplay.Data
             TryRegister();
         }
 
-        // 场景加载时 Awake/OnEnable 按层级顺序执行，TargetSelector 可能尚未 Awake（Instance 为 null）；
-        // Start 在所有对象 Awake 之后运行，补注册一次使挂载顺序无关。
         private void Start()
         {
             TryRegister();
@@ -42,7 +41,8 @@ namespace Gameplay.Data
             EventBus<TargetingSessionStarted>.Unsubscribe(_onSessionStarted);
             EventBus<TargetingSessionEnded>.Unsubscribe(_onSessionEnded);
         }
-
+        #endregion
+        
         private void TryRegister()
         {
             if (_registered || TargetSelector.Instance == null)
@@ -65,7 +65,6 @@ namespace Gameplay.Data
         private void OnSessionEnded()
             => _battleFieldView?.ExitTargetMode();
 
-        // 战场静态会话 ValidIds 不随选择变化，无需重设
         public void OnValidSetChanged(TargetingSessionContext context) { }
     }
 }

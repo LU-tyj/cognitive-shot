@@ -1,7 +1,7 @@
 ---
 title: TargetSystem 目标选择系统架构设计
 status: reviewing
-last_updated: 2026-08-28
+last_updated: 2026-09-16
 last_published: null
 related:
   - ../card/card-play-targeting-design.md
@@ -174,11 +174,11 @@ public interface ITargetView
 
 BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中用 `ScreenPointGridMapper.TryMapToCell`（O(1) 反算）判定鼠标所在 Node，然后进行对应的 UI 显示：
 
-- 命中合法节点 → 写 `Context.FocusedId` + 该节点悬停视觉；
-- 扫视（Grid2x2）→ 读 `Context.FocusedId` 作锚点 → `BoardGeometry.GetArea` → 区域节点 `ShowGroupOutline(true)`（复用现有机制），旧区域清除；
-- 无命中 → `Context.FocusedId = -1`。
+- 命中合法节点 → 写 `Context.FocusedId`；
+- 区域焦点预览：以 `FocusedId` 为锚点经会话注入的 `ITargetExpander` 展开（`AreaExpander` → `BoardGeometry.GetArea`），整个扩展集 `SetFocused(true)`、旧扩展集熄灭；无 expander 时仅锚点单点焦点。焦点集由预览 diff 单一维护（唯一写入者），悬停轮询只写 `FocusedId`；
+- 无命中 → `Context.FocusedId = -1`，预览清空。
 
-轮询直读鼠标屏幕位置，不受 Mask 拦截与视图吞点击影响，无悬停残留。Core 会话（SelfCore）的悬停由 CoreView 自身指针事件承担（Highlighted 态下事件天然到达，与 CardViewController 同理）。
+扩展集按锚点缓存：锚点未变时帧间复用（会话内 Expander 固定，`EnterTargetMode` 时失效重置），悬停静止时无每帧数组分配。轮询直读鼠标屏幕位置，不受 Mask 拦截与视图吞点击影响，无悬停残留。Core 会话（SelfCore）的悬停由 CoreView 自身指针事件承担（Highlighted 态下事件天然到达，与 CardViewController 同理）。
 
 ### 3.6 手牌可打出预显示（Playable 轴）
 
@@ -243,7 +243,7 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
           · SetInteractState 内自行完成暗化/高亮 + 交互开关（Dimmed 吞点击）
           · 读会话上下文自渲染悬停/选中细节（Focused/Selected 为视图内部词汇）
           · CardViewController 复用既有输入 FSM（Playable 门 + 会话门，§3.6；非法 = Disabled）+ Choosing 手势轮询（UpdateChoosing：右键取消 / 左键 + PlayZoneMask 内提交）；CardView 承担渲染（灰化/描边/动画，无静态操作锁）
-          · BattleFieldView：整体高亮（外框光效）+ Update 轮询判定节点 + 扫视区域预览（ShowGroupOutline）
+          · BattleFieldView：整体高亮（外框光效）+ Update 轮询判定节点 + 区域焦点预览（SetFocused，扩展集单写入者 + 锚点缓存）
           · 仅上报点击；不被外部每帧驱动高亮
       ┌──────────┼──────────────────┐
       │ ⑦调用解析/几何层                │
@@ -270,7 +270,7 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
 | 视图层 | NodeView / CoreView | InteractState 自渲染（暗化/高亮、Dimmed 吞点击、Highlighted 点击上报）；CoreView 承担 SelfCore 会话悬停反馈 |
 | 视图层 | CardViewController | 持输入 FSM：Playable 门 + 会话门拦截 Drag/Choosing（§3.6），合法 = 常态运转（Hover 动画即悬停反馈），非法 = Disabled（仅灰化归位）；点击分支（Highlighted 上报 / Dimmed 吞掉 / 会话外翻转 IsSelected）；Choosing 手势轮询（UpdateChoosing：右键取消 / 左键 + 鼠标在 PlayZoneMask 内提交，!IsPointerOver 守卫防点卡误提交）；出牌意图经 PlayedState.OnEnter 直调 CardPlayer.OnPlayRequested（手势统一，分流交给 CardPlayer） |
 | 视图层 | PlayZoneMask | 合法打出区域纯几何查询（覆盖屏幕上方 3/4，与战场无关）：raycast 恒关、无事件，ContainsScreenPoint 供 Choosing 轮询提交与 Drag 松手判定；不参与目标选择会话（区别于 §3.2 SelectionMask） |
-| 视图层 | BattleFieldView | 会话整体高亮（外框光效）+ Update 轮询判定悬停节点（FocusedId）+ 扫视区域预览（GetArea → ShowGroupOutline）；NodeView/CoreView 生命周期管理 |
+| 视图层 | BattleFieldView | 会话整体高亮（外框光效）+ Update 轮询判定悬停节点（FocusedId）+ 区域焦点预览（Expander 展开 → SetFocused，锚点缓存）；NodeView/CoreView 生命周期管理 |
 | 视图层 | HandView | 手牌布局；SyncHand 末尾逐牌 CanPlay → SetPlayable；EnterTargetMode 全部 SetPlayable(false)、ExitTargetMode 重算恢复；OnValidSetChanged 分发会话上下文（手牌卡唯一写入者，发起卡豁免）；向 adapter 暴露 CardViewController 列表 |
 | 视图层 | CardView | 纯渲染：灰化/描边（含 Playable 绿色描边）/动画；无状态机、无输入处理、无静态操作锁（D3） |
 | 解析 L2 | TargetResolver | 候选宇宙枚举（TargetType switch）+ ITargetFilter 链过滤 + ResolveTargets；重解析复用同一 Resolve；纯 C# 无 View 依赖，内部读领域状态 |

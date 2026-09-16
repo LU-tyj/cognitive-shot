@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 84499977c041482fb682a68fbc7f1398, type: 3}
-  m_Name: TestCard
+  m_Name: TestDamageCard
   m_EditorClassIdentifier: Assembly-CSharp::Data.Card.CardDataSo
   _cardId: c1
   _cardName: Test
@@ -27,6 +27,7 @@ MonoBehaviour:
     _hpCost: 0
   _effects:
   - rid: 675392912644899090
+  - rid: 675392912644899108
   _isTransient: 0
   references:
     version: 2
@@ -40,3 +41,12 @@ MonoBehaviour:
           _targetCount: 0
           _filters: []
         _count: 2
+    - rid: 675392912644899108
+      type: {class: DamagePayload, ns: Data.Effect, asm: Assembly-CSharp}
+      data:
+        _targetSpec:
+          _targetType: 1
+          _selectionMode: 1
+          _targetCount: 1
+          _filters: []
+        _areaShape: 0

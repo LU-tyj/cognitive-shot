@@ -1,7 +1,7 @@
 ---
 title: 卡牌效果装载架构（IEffect / EffectPayload → GA 装配）
 status: implemented
-last_updated: 2026-09-14
+last_updated: 2026-09-16
 last_published: null
 related:
   - effect-system-architecture.md
@@ -241,32 +241,37 @@ public class DrawCardAction : GameAction
 ### 4.2 装配逻辑
 
 ```csharp
-// CardPlayAssembler.BuildSteps（MVP 单效果）：目标规格与展开器在此组装
-var spec = effect.TargetSpec;
-ITargetExpander expander = effect is NodeAreaPayload area
-    ? new AreaExpander(area.AreaShape)
-    : null;
-steps.Add(new SelectTargetStep(
-    new CardTargetSource(card.OwnerPlayerId, spec, expander), arrowOrigin, hasCost));
+// CardPlayAssembler.BuildSteps：代价步骤 + 按效果实例逐个生成目标步骤
+bool hasCost = card.Cost.DiscardCount > 0;
+if (hasCost)
+    steps.Add(new SelectCostStep(card.Cost, card.CardId));
+foreach (var effect in card.Effects)
+{
+    if (effect.TargetSpec.SelectionMode != SelectionMode.Targeted) continue;  // 非定向效果不产生步骤
+    ITargetExpander expander = effect is NodeAreaPayload area
+        ? new AreaExpander(area.AreaShape)
+        : null;
+    steps.Add(new SelectTargetStep(
+        new CardTargetSource(card.OwnerPlayerId, effect.TargetSpec, expander), arrowOrigin, hasCost));
+}
 
 // CardPlayAssembler.AssembleEffects：返回 GA 列表，不入队
-public IReadOnlyList<IGameAction> AssembleEffects(CardModel card, ActionContext ctx)
+// 装配时按定向效果序数索引 StepResults：代价结果进 Payment、非定向效果无步骤，
+// 因此效果序号 ≠ 步骤结果序号（targetStepIndex 只对定向效果递增）
+foreach (var effect in card.Effects)          // 运行时副本（§2.5）
 {
-    foreach (var effect in card.Effects)          // 运行时副本（§2.5），MVP 单条目
-    {
-        var ids = ResolveEffectTargets(card, effect, ctx);
-        IGameAction ga = effect.Build(ids);
-    }
+    var ids = ResolveEffectTargets(card, effect, ctx, targetStepIndex);
+    IGameAction ga = effect.Build(ids);
 }
 
 // CardPlayer 提交边界后：PlayCard → 装配 → 入队
 foreach (var ga in assembler.AssembleEffects(card, ctx))
     BattleManager.Instance.ActionQueue.Enqueue(ga);
 
-private IReadOnlyList<int> ResolveEffectTargets(CardModel card, IEffect effect, ActionContext ctx)
+private IReadOnlyList<int> ResolveEffectTargets(CardModel card, IEffect effect, ActionContext ctx, int targetStepIndex)
 {
     // 目标规格：effect.TargetSpec
-    // 选定卡：取对应步骤的 StepResults[0]（点击时经注入的 expander 展开成组）
+    // 选定卡：取 StepResults[targetStepIndex]（点击时经注入的 expander 展开成组）
     // 随机卡（不经步骤链）：TargetResolver.Resolve 合法集 → RandomManager（RngSystem.CardTarget）
     //                        抽 TargetCount 个不重复 → 返回
     // 派生目标（烟雾的随机相邻）：效果 AreaShape（Cross）锚定已选目标经 BoardGeometry 展开
@@ -340,7 +345,7 @@ Inspector 配置步骤：
 
 | 方向 | 落地方式 |
 |------|---------|
-| 多效果卡（瞄准 = 探查 + 攻击） | `_effects` 多效果实例 + 每实例独立 `TargetSpec`；步骤链按效果实例生成（MVP 单效果已按此驱动），`StepResults[i]` 对应 `effects[i]` |
+| 多效果卡（瞄准 = 探查 + 攻击） | `_effects` 多效果实例 + 每实例独立 `TargetSpec`；步骤链按效果实例生成（已落地）；`StepResults` 按定向效果序数索引，与效果序号不对齐（代价结果进 Payment、非定向效果无步骤） |
 | 范围攻击卡 | `DamagePayload` 挂 `NodeAreaPayload` 基类（`_areaShape`），选择会话经扩展器自动展开成组 |
 | 触发条件（弃牌触发 / 假核心死亡触发） | `CardDataSo` 增 `CardTriggerEntry { EventType, effects }`；触发系统订阅事件后复用装配层（解析 + Build）经 `InsertFront` 入队（§4.3）。零代价弃牌触发必须随机目标（GDD §4.6 约束）由数据配置保证 |
 | StatModifier / Power 持续效果 | 新增效果类接入同一 IEffect 结构；buff 为独立系统（effect-system §9 结论不变） |

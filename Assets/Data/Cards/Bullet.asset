@@ -22,11 +22,12 @@ MonoBehaviour:
   _suits: 1
   _rarity: 0
   _cost:
-    _discardCount: 0
-    _requiredSuits: 
+    _discardCount: 1
+    _requiredSuits: 04000000
     _hpCost: 0
   _effects:
   - rid: 675392912644899084
+  - rid: 675392912644899100
   _isTransient: 0
   references:
     version: 2
@@ -40,3 +41,12 @@ MonoBehaviour:
           _targetCount: 1
           _filters: []
         _areaShape: 0
+    - rid: 675392912644899100
+      type: {class: DrawCardPayload, ns: Data.Effect, asm: Assembly-CSharp}
+      data:
+        _targetSpec:
+          _targetType: 0
+          _selectionMode: 0
+          _targetCount: 0
+          _filters: []
+        _count: 1

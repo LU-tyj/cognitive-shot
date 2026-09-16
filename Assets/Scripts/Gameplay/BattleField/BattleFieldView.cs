@@ -24,8 +24,9 @@ namespace Gameplay.Data
         private int _localPlayerId;
 
         private TargetingSessionContext _context;
-        private int _focusedNodeId = -1;
         private readonly List<int> _previewIds = new();
+        private int _cachedExpandAnchor = int.MinValue;
+        private int[] _cachedExpandIds;
 
         private readonly Dictionary<int, GameObject> _scanGroupToBadge = new();
         private readonly Queue<GameObject> _badgePool = new();
@@ -175,10 +176,10 @@ namespace Gameplay.Data
         #endregion
 
         #region 选择会话模式
-        /// <summary>由 BattleFieldTargetingAdapter 在 SessionStarted 时调用。整体高亮（外框光效）+ 按 ValidIds 分发交互态。</summary>
         public void EnterTargetMode(TargetingSessionContext context)
         {
             _context = context;
+            _cachedExpandAnchor = int.MinValue;
 
             foreach (var nodeView in NodeViews)
             {
@@ -202,13 +203,6 @@ namespace Gameplay.Data
                 nodeView.SetTargetingContext(null);
             }
 
-            if (_focusedNodeId >= 0)
-            {
-                NodeViews[_focusedNodeId].SetFocused(false);
-                _focusedNodeId = -1;
-            }
-            foreach (var id in _previewIds)
-                NodeViews[id].ShowGroupOutline(false);
             _previewIds.Clear();
 
             _context = null;
@@ -230,12 +224,6 @@ namespace Gameplay.Data
                 _context.ValidIds.Contains(mapped))
                 nodeId = mapped;
 
-            if (nodeId != _focusedNodeId)
-            {
-                if (_focusedNodeId >= 0) NodeViews[_focusedNodeId].SetFocused(false);
-                _focusedNodeId = nodeId;
-                if (nodeId >= 0) NodeViews[nodeId].SetFocused(true);
-            }
             _context.FocusedId = nodeId;
 
             UpdateAreaPreview(nodeId);
@@ -243,22 +231,38 @@ namespace Gameplay.Data
 
         private void UpdateAreaPreview(int anchorId)
         {
-            var raw = anchorId >= 0 && _context.Source.Expander != null
-                ? _context.Source.Expander.Expand(anchorId)
-                : null;
-            int[] newIds = raw == null ? null : raw.ToArray();
+            int[] newIds = GetExpandedIds(anchorId);
 
             foreach (var id in _previewIds)
                 if (newIds == null || System.Array.IndexOf(newIds, id) < 0)
-                    NodeViews[id].ShowGroupOutline(false);
+                    NodeViews[id].SetFocused(false);
             if (newIds != null)
                 foreach (var id in newIds)
                     if (!_previewIds.Contains(id))
-                        NodeViews[id].ShowGroupOutline(true);
+                        NodeViews[id].SetFocused(true);
 
             _previewIds.Clear();
             if (newIds != null)
                 _previewIds.AddRange(newIds);
+        }
+
+        // 扩展集只依赖锚点与本次会话的 Expander：锚点未变时复用缓存，避免每帧 GetArea 的数组分配
+        private int[] GetExpandedIds(int anchorId)
+        {
+            if (anchorId < 0) return null;
+            if (anchorId == _cachedExpandAnchor) return _cachedExpandIds;
+
+            _cachedExpandAnchor = anchorId;
+            var expander = _context.Source.Expander;
+            if (expander == null)
+            {
+                _cachedExpandIds = new[] { anchorId };
+                return _cachedExpandIds;
+            }
+
+            var raw = expander.Expand(anchorId);
+            _cachedExpandIds = raw as int[] ?? raw.ToArray();
+            return _cachedExpandIds;
         }
         #endregion
 

@@ -25,17 +25,12 @@ namespace Gameplay.Card.Runtime
             var effects = card.Effects;
             if (effects.Count == 0) return steps;
 
-            // MVP 单效果：仅为首条效果装配目标步骤
-            var effect = effects[0];
-            var spec = effect.TargetSpec;
-            if (spec.SelectionMode != SelectionMode.Targeted) return steps;
-
-            ITargetExpander expander = null;
-            if (spec.TargetType == TargetType.AnyNode && effect is NodeAreaPayload area)
-                expander = new AreaExpander(area.AreaShape);
-
-            steps.Add(new SelectTargetStep(
-                new CardTargetSource(card.OwnerPlayerId, spec, expander), arrowOrigin, hasCost));
+            foreach (var effect in effects)
+            {
+                var step = ResolveEffectTargetStep(card, effect, arrowOrigin);
+                if (step != null)
+                    steps.Add(step);
+            }
             return steps;
         }
 
@@ -43,6 +38,7 @@ namespace Gameplay.Card.Runtime
         {
             var result = new List<IGameAction>();
             var effects = card.Effects;
+            int targetStepIndex = 0;
             for (int i = 0; i < effects.Count; i++)
             {
                 var effect = effects[i];
@@ -52,7 +48,10 @@ namespace Gameplay.Card.Runtime
                     continue;
                 }
 
-                var ids = ResolveEffectTargets(card, effect, ctx, i);
+                bool isTargeted = effect.TargetSpec.SelectionMode == SelectionMode.Targeted;
+                var ids = ResolveEffectTargets(card, effect, ctx, isTargeted ? targetStepIndex : -1);
+                if (isTargeted)
+                    targetStepIndex++;
                 IGameAction ga = effect.Build(ids);
                 if (ga == null)
                 {
@@ -65,7 +64,7 @@ namespace Gameplay.Card.Runtime
             return result;
         }
 
-        private IReadOnlyList<int> ResolveEffectTargets(CardModel card, IEffect effect, ActionContext ctx, int stepIndex)
+        private IReadOnlyList<int> ResolveEffectTargets(CardModel card, IEffect effect, ActionContext ctx, int targetStepIndex)
         {
             var spec = effect.TargetSpec;
             if (spec.TargetType == TargetType.None)
@@ -75,12 +74,12 @@ namespace Gameplay.Card.Runtime
             {
                 case SelectionMode.Targeted:
                 {
-                    if (stepIndex >= ctx.StepResults.Count)
+                    if (targetStepIndex < 0 || targetStepIndex >= ctx.StepResults.Count)
                     {
                         Debug.LogWarning($"[CardPlayAssembler] {card.CardName} 缺少步骤结果，目标解析失败");
                         return Array.Empty<int>();
                     }
-                    var selected = ctx.StepResults[stepIndex].TargetIds;
+                    var selected = ctx.StepResults[targetStepIndex].TargetIds;
                     return effect is MoveCorePayload move
                         ? ResolveMoveCoreTargets(move, selected)
                         : selected;
@@ -91,6 +90,19 @@ namespace Gameplay.Card.Runtime
                     Debug.LogWarning($"[CardPlayAssembler] {card.CardName} 的选择模式 {spec.SelectionMode} 未支持，目标解析为空");
                     return Array.Empty<int>();
             }
+        }
+
+        private SelectTargetStep ResolveEffectTargetStep(CardModel card, IEffect effect, Transform arrowOrigin)
+        {
+            var spec = effect.TargetSpec;
+            if (spec.SelectionMode != SelectionMode.Targeted) return null;
+
+            ITargetExpander expander = null;
+            if (spec.TargetType == TargetType.AnyNode && effect is NodeAreaPayload area)
+                expander = new AreaExpander(area.AreaShape);
+
+            return new SelectTargetStep(
+                new CardTargetSource(card.OwnerPlayerId, spec, expander), arrowOrigin, card.Cost.DiscardCount > 0);
         }
 
         private static IReadOnlyList<int> ResolveRandomTargets(CardModel card, TargetSpec spec)
