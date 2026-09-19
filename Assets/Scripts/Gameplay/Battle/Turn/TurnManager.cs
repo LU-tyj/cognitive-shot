@@ -3,15 +3,6 @@ using Managers;
 
 namespace Gameplay.Battle.Turn
 {
-    public enum TurnPhase
-    {
-        CombatInit,
-        Intent,
-        PlayerTurn,
-        EnemyTurn,
-        BattleEnd
-    }
-    
     public class TurnManager
     {
         private readonly TurnFSM _fsm;

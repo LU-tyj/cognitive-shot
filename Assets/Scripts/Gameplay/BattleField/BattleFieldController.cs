@@ -12,7 +12,8 @@ namespace Gameplay.Data
         public BattleFieldModel Model { get; private set; }
         public int LocalPlayerId => _localPlayerId;
 
-        private void Awake()
+        /// <summary>初始化时机由 BattleManager.Start 驱动（组合根顺序），Awake 不再自初始化。</summary>
+        public void Initialize()
         {
             Model = new BattleFieldModel(_config);
 

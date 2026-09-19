@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Data.Card;
-using Gameplay.Battle.Turn;
 using Gameplay.Card;
 using Gameplay.Card.Zones;
 using UnityEngine;
@@ -17,7 +16,7 @@ namespace Managers
         [SerializeField] private CardManagerConfig _config;
 
         private EventBinding<CoresDeployedEvent> _onCoresDeployed;
-        private EventBinding<TurnPhaseEvent> _onTurnPhase;
+        private EventBinding<PlayerTurnStartedEvent> _onPlayerTurnStarted;
 
         private readonly List<CardModel> _hand = new();
         private readonly List<CardModel> _discard = new();
@@ -49,7 +48,7 @@ namespace Managers
             base.Awake();
 
             _onCoresDeployed = new EventBinding<CoresDeployedEvent>(OnCoresDeployed);
-            _onTurnPhase = new EventBinding<TurnPhaseEvent>(OnTurnPhase);
+            _onPlayerTurnStarted = new EventBinding<PlayerTurnStartedEvent>(OnPlayerTurnStarted);
 
             if (_config == null)
             {
@@ -87,13 +86,13 @@ namespace Managers
             Debug.Log($"[CardManager] 初始牌库已加载 {loaded} 张卡");
 
             EventBus<CoresDeployedEvent>.Subscribe(_onCoresDeployed);
-            EventBus<TurnPhaseEvent>.Subscribe(_onTurnPhase);
+            EventBus<PlayerTurnStartedEvent>.Subscribe(_onPlayerTurnStarted);
         }
 
         protected override void OnDestroy()
         {
             EventBus<CoresDeployedEvent>.Unsubscribe(_onCoresDeployed);
-            EventBus<TurnPhaseEvent>.Unsubscribe(_onTurnPhase);
+            EventBus<PlayerTurnStartedEvent>.Unsubscribe(_onPlayerTurnStarted);
             base.OnDestroy();
         }
 
@@ -106,9 +105,8 @@ namespace Managers
             InitBattle();
         }
 
-        private void OnTurnPhase(TurnPhaseEvent e)
+        private void OnPlayerTurnStarted(PlayerTurnStartedEvent _)
         {
-            if (e.Phase != TurnPhase.PlayerTurn) return;
             DrawCard();
             GainBullet();
         }

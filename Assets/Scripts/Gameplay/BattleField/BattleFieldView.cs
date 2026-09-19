@@ -182,17 +182,28 @@ namespace Gameplay.Data
             _cachedExpandAnchor = int.MinValue;
 
             foreach (var nodeView in NodeViews)
-            {
                 nodeView.SetTargetingContext(context);
-                nodeView.SetInteractState(InteractState.Dimmed);
-            }
 
-            if (context.Source.TargetType == TargetType.AnyNode)
-                foreach (var id in context.ValidIds)
-                    NodeViews[id].SetInteractState(InteractState.Highlighted);
+            OnValidSetChanged(context);
 
             if (_frameGlowImage != null)
                 _frameGlowImage.gameObject.SetActive(true);
+        }
+
+        /// <summary>合法集变化后刷新交互态与选中着色（TargetSelector.Revalidate → 适配器转发）。
+        /// SetInteractState 内部重绘，选中节点据此立即切换为选中色。</summary>
+        public void OnValidSetChanged(TargetingSessionContext context)
+        {
+            if (context == null) return;
+            bool highlightValid = context.Source.TargetType == TargetType.AnyNode;
+
+            foreach (var nodeView in NodeViews)
+            {
+                var state = highlightValid && context.ValidIds.Contains(nodeView.Model.NodeId)
+                    ? InteractState.Highlighted
+                    : InteractState.Dimmed;
+                nodeView.SetInteractState(state);
+            }
         }
 
         public void ExitTargetMode()

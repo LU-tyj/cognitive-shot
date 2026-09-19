@@ -2,7 +2,7 @@
 title: "第二章 · 核心规则"
 chapter_id: ch2
 status: approved
-last_updated: 2026-08-19
+last_updated: 2026-09-18
 last_published: 2026-08-19
 related: []
 ---
@@ -62,7 +62,7 @@ CombatInit（一次性）──▶ Intent ──▶ PlayerTurn ──▶ EnemyTu
 
 <table>
   <tr><th>阶段</th><th>说明</th><th>转换条件</th></tr>
-  <tr><td><strong>CombatInit（战斗初始化）</strong></td><td>生成 25 节点。玩家将 3 个核心<strong>拖拽至节点</strong>手动部署（双方均不重复分布）。敌方 3 个核心由<strong>固定种子随机分配</strong>（不重复）。概率系统初始化。玩家点击<strong>"开始战斗"</strong>；若直接点击则弹窗询问"是否随机分配剩下的核心？" [v2.8]</td><td>玩家点击"开始战斗"</td></tr>
+  <tr><td><strong>CombatInit（战斗初始化）</strong></td><td>生成 25 节点。玩家将 3 个核心<strong>拖拽至节点</strong>手动部署（己方核心互不重复分布）。敌方 3 个核心由<strong>固定种子随机分配</strong>（不重复）。概率系统初始化。玩家点击<strong>"开始战斗"</strong>；若直接点击则弹窗询问"是否随机分配剩下的核心？" [v2.8]</td><td>玩家点击"开始战斗"</td></tr>
   <tr><td><strong>Intent（意图揭示）</strong></td><td>AI 锁定决策，暴露意图（<strong>始终精确节点</strong>，诚实不虚晃）。<strong>玩家在抽牌前已知晓敌方本回合行动</strong></td><td>玩家确认</td></tr>
   <tr><td><strong>PlayerTurn（玩家回合）</strong></td><td><strong>抽牌子步骤</strong>：抽 <strong>1 张</strong>牌，获得 1 发<strong>子弹（Bullet）</strong>（加入手牌 [v2.10 修订]）。若牌库无牌可抽，触发<strong>加速终结</strong>（见 §5.7）。若手牌已满（上限 10），新抽到的牌<strong>自动弃入弃牌堆并获余烬</strong>。→ <strong>行动子步骤</strong>：自由出牌（需支付代价）+ 使用子弹（免费）。无出牌数量硬上限。→ 玩家点击<strong>"回合结束"</strong>：清除 Ephemeral 扫描约束及临时效果。子弹**不清零**，可跨回合积攒 [v2.10 修订]</td><td>玩家点击"回合结束"</td></tr>
   <tr><td><strong>Enemy Turn（敌方回合）</strong></td><td><strong>回合开始</strong>：触发敌方效果。→ AI 执行行动循环（原子操作序列）。→ AI 侦察结果揭示。→ 检查胜负。→ <strong>回合结束</strong>：清除敌方临时效果 [v2.8]</td><td>所有敌方行动结算完成</td></tr>

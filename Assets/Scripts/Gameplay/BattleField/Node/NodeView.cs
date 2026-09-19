@@ -21,6 +21,7 @@ namespace Gameplay.Data.Node
 
         [Header("Highlight Colors")]
         [SerializeField] private Color _validHighlightColor = Color.green;
+        [SerializeField] private Color _selectedColor = new Color(1f, 0.65f, 0.2f);
         [SerializeField] private Color _focusedHighlightColor = Color.yellow;
         [SerializeField] private Color _groupOutlineColor = Color.yellow;
         [SerializeField] private Color _dimmedColor = new Color(0.55f, 0.55f, 0.6f);
@@ -76,13 +77,7 @@ namespace Gameplay.Data.Node
                 randomness: 90f
                 );
             
-            if (_context != null)
-            {
-                // 会话内：仅 Highlighted 上报选择，Dimmed 吞点击
-                if (_interactState == InteractState.Highlighted)
-                    TargetSelector.Instance?.OnTargetClicked(Model.NodeId);
-                return;
-            }
+            // 点击一律发布事件：会话内由 BattleFieldTargetingAdapter 转发至 TargetSelector（合法性经 ValidIds 校验）
             EventBus<NodeClickedEvent>.Publish(new NodeClickedEvent { NodeId = Model.NodeId });
         }
 
@@ -120,8 +115,9 @@ namespace Gameplay.Data.Node
         {
             if (_interactState == InteractState.Dimmed)
                 _baseImage.color = _dimmedColor;
+            // 已选中：优先级高于 Focused，悬浮不覆盖选中色
             else if (_context != null && _context.SelectedIds.Contains(Model.NodeId))
-                _baseImage.color = _validHighlightColor;
+                _baseImage.color = _selectedColor;
             else if (_focused)
                 _baseImage.color = _focusedHighlightColor;
             else if (_interactState == InteractState.Highlighted)

@@ -22,8 +22,8 @@ MonoBehaviour:
   _suits: 1
   _rarity: 0
   _cost:
-    _discardCount: 1
-    _requiredSuits: 04000000
+    _discardCount: 0
+    _requiredSuits: 
     _hpCost: 0
   _effects:
   - rid: 675392912644899084
@@ -38,7 +38,7 @@ MonoBehaviour:
         _targetSpec:
           _targetType: 1
           _selectionMode: 1
-          _targetCount: 1
+          _targetCount: 2
           _filters: []
         _areaShape: 0
     - rid: 675392912644899100

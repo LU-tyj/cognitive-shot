@@ -1,7 +1,7 @@
 ---
 title: TargetSystem 目标选择系统架构设计
 status: reviewing
-last_updated: 2026-09-16
+last_updated: 2026-09-19
 last_published: null
 related:
   - ../card/card-play-targeting-design.md
@@ -157,9 +157,9 @@ public interface ITargetView
 
 - 视图不接受 `SetHighlight(HighlightState)` 外部驱动；`HighlightState` 仅作视图内部渲染词汇（Focused/Selected 等由视图读上下文推导）。
 - **CardViewController**（持 FSM，CardView 仅承担渲染）：`Dimmed` → 暗化 + FSM 进入 Disabled（SetDisabled 仅灰化 + 归位动画）+ 吞点击（点击分支无操作；会话期间不翻转 raycastTarget，会话外保留操作锁防穿透）；`Highlighted` → Valid 描边 + 点击经 EventBus 上报（TargetCardClickedEvent，§5.4），Hover 动画天然提供悬停反馈，但 Drag/Choosing 过渡被会话门拦截（会话中 Playable 轴统一关闭，§3.6）；点选视觉走 selected 描边通道（由会话点击分支翻转）。发起卡豁免见 §5.6。
-- **NodeView / CoreView**：`Dimmed` → 暗化 + 吞点击（保持 raycastTarget）；`Highlighted` → 高亮描边 + 点击上报。战场侧悬停反馈不依赖 per-view 指针事件（§3.5 轮询）。
+- **NodeView / CoreView**：`Dimmed` → 暗化；`Highlighted` → 绿色高亮。点击一律发布 `NodeClickedEvent`（会话内外），由 BattleFieldTargetingAdapter 转发至 `TargetSelector.OnTargetClicked`，合法性经 ValidIds 校验（Dimmed 节点点击被丢弃）。已选中节点显示独立选中色，优先级高于悬停色（悬浮不覆盖选中色）。战场侧悬停反馈不依赖 per-view 指针事件（§3.5 轮询）。
 - **BattleFieldView**：会话开始时**整体进入 Highlighted**（整体高亮 = **外框光效**），内部按 ValidIds 对节点分发 Dimmed/Highlighted。
-- 交互开关（Dimmed 吞点击 / Highlighted 上报）在 `SetInteractState` 内由视图自己完成——adapter 不直接操作视图的 raycastTarget（Dimmed 保持 raycastTarget 以吞点击）。
+- 交互开关（Dimmed 吞点击 / Highlighted 上报）在 `SetInteractState` 内由视图自己完成——adapter 不直接操作视图的 raycastTarget（Dimmed 保持 raycastTarget）。手牌卡点击分支按交互态分流（Highlighted 上报 / Dimmed 吞掉）；节点点击不分流（一律发布 `NodeClickedEvent`），吞点击语义由 TargetSelector 的 ValidIds 校验承担。
 - **写入者约定（每容器单写入者）**：战场视图（NodeView/CoreView）的 InteractState 只经 BattleFieldView 分发；手牌卡的 SetInteractState 与 SetPlayable 只经 HandView 分发——adapter 不直接调用视图的 ITargetView 方法（§5.6）。
 
 ### 3.4 Core 位移规则
@@ -226,9 +226,10 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
                · TargetingViewAdapterRegistry（运行时注册）——仅会话适配定位（无放行查询通道）
                · 舞台开关：Mask（有代价会话）/ 箭头（Effect 单目标）/ 右键取消轮询
       ┌───────────┼──────────────────┐
-      │ ④EventBus 2 事件              │ ⑤方法调用（注册 / 点击上报）
+      │ ④EventBus 3 事件              │ ⑤方法调用（注册 / OnTargetClicked 转发）
       │  TargetingSessionStarted{Context}
       │  TargetingSessionEnded
+      │  NodeClickedEvent
       ▼                              ▼
 【适配层 L6】 BattleFieldTargetingAdapter / HandTargetingAdapter（输入/交互态桥接）
              （其他场景：注册新适配器，TargetSelector 零修改）
@@ -265,9 +266,9 @@ BattleFieldView 作为一个整体响应鼠标输入：会话期间 `Update` 中
 | 指挥 L3 | TargetSelector | 目标选择会话的发起者与管理者：唯一入口 BeginTargetingAsync、会话状态机（Begin → 点满自动确认 / Cancel / Finish）、显示方案判定（ShouldShowArrow / ShouldEnableMask）、广播 SessionStarted/Ended、开闭 Mask 与箭头、右键取消轮询、选择变化后重解析 ValidIds 并经 adapter 通知（§3.7）；会话上下文为唯一数据源；不计算合法性、不含渲染代码 |
 | 指挥 L3 | SelectionMask | 背景暗化层（位于背景与 View 之间）；空白区域点击 = 取消会话 |
 | 指挥 L3 | Arrow | 箭头渲染：Effect 单目标会话时从发动物指向鼠标 |
-| 适配 L6 | BattleFieldTargetingAdapter | 战场会话交互态桥接：SessionStarted 按 ValidIds 对 NodeView/CoreView 分发 InteractState + 启动 BattleFieldView 悬停轮询；SessionEnded 恢复 Normal 并停轮询；自注册到 TargetSelector |
+| 适配 L6 | BattleFieldTargetingAdapter | 战场会话交互态桥接：SessionStarted/Ended 经 BattleFieldView 容器级入口分发（Enter/ExitTargetMode）；订阅 NodeClickedEvent → 转发 TargetSelector.OnTargetClicked；OnValidSetChanged 经 BattleFieldView 按 ValidIds 刷新节点交互态；自注册到 TargetSelector |
 | 适配 L6 | HandTargetingAdapter | 手牌会话交互态桥接：经 HandView 分发（Cost 会话候选卡 Highlighted、非候选卡 Dimmed；Effect 会话非发起卡全 Dimmed；发起卡豁免）；OnValidSetChanged 对变化卡重设；订阅 TargetCardClickedEvent → 转发 TargetSelector.OnTargetClicked；SessionEnded 恢复；自注册到 TargetSelector |
-| 视图层 | NodeView / CoreView | InteractState 自渲染（暗化/高亮、Dimmed 吞点击、Highlighted 点击上报）；CoreView 承担 SelfCore 会话悬停反馈 |
+| 视图层 | NodeView / CoreView | InteractState 自渲染（暗化/绿色高亮/选中色，优先级：Dimmed > Selected > Focused > Highlighted）；点击一律发布 NodeClickedEvent（合法性由 TargetSelector 校验）；CoreView 承担 SelfCore 会话悬停反馈 |
 | 视图层 | CardViewController | 持输入 FSM：Playable 门 + 会话门拦截 Drag/Choosing（§3.6），合法 = 常态运转（Hover 动画即悬停反馈），非法 = Disabled（仅灰化归位）；点击分支（Highlighted 上报 / Dimmed 吞掉 / 会话外翻转 IsSelected）；Choosing 手势轮询（UpdateChoosing：右键取消 / 左键 + 鼠标在 PlayZoneMask 内提交，!IsPointerOver 守卫防点卡误提交）；出牌意图经 PlayedState.OnEnter 直调 CardPlayer.OnPlayRequested（手势统一，分流交给 CardPlayer） |
 | 视图层 | PlayZoneMask | 合法打出区域纯几何查询（覆盖屏幕上方 3/4，与战场无关）：raycast 恒关、无事件，ContainsScreenPoint 供 Choosing 轮询提交与 Drag 松手判定；不参与目标选择会话（区别于 §3.2 SelectionMask） |
 | 视图层 | BattleFieldView | 会话整体高亮（外框光效）+ Update 轮询判定悬停节点（FocusedId）+ 区域焦点预览（Expander 展开 → SetFocused，锚点缓存）；NodeView/CoreView 生命周期管理 |
@@ -376,12 +377,15 @@ public class TargetSelector : SceneSingleton<TargetSelector>   // Managers.Scene
 public struct TargetingSessionStarted : IEvent { public TargetingSessionContext Context; }
 public struct TargetingSessionEnded : IEvent { }
 public struct TargetCardClickedEvent : IEvent { public int CardId; }   // ✅ 已落地
+public struct NodeClickedEvent : IEvent { public int NodeId; }        // ✅ 已落地
 // TargetingSelectionChanged 不存在（SelectedIds 在上下文中，视图自读）
 // ValidIds 重解析后经活动 adapter 直调 OnValidSetChanged 通知（不经事件，§5.6）
 // EnterTargetMode / ExitTargetMode 不引入——出牌意图改直调（CardViewController FSM → CardPlayer，§6）
 ```
 
 `TargetCardClickedEvent`：会话中 Highlighted 卡点击由视图经 EventBus 上报（视图交互态即合法性，不回调 TargetSelector）；HandTargetingAdapter 订阅并转发 `TargetSelector.OnTargetClicked`（§5.6）。
+
+`NodeClickedEvent`：节点点击由 NodeView 一律发布（会话内外）；BattleFieldTargetingAdapter 订阅并转发 `TargetSelector.OnTargetClicked`，合法性由 TargetSelector 经 ValidIds 校验（Dimmed 节点点击被丢弃，§5.6）。
 
 ### 5.5 SelectionMask
 
@@ -412,12 +416,13 @@ public interface ITargetingViewAdapter
 }
 ```
 
-**BattleFieldTargetingAdapter**（MonoBehaviour，并列挂于战场场景，持 BattleFieldView 单向引用；OnEnable 注册 `AnyNode`（SelfCore/AnyCore 待 CoreView 落地后接入）+ 订阅 2 个 Targeting 事件）：
+**BattleFieldTargetingAdapter**（MonoBehaviour，并列挂于战场场景，持 BattleFieldView 单向引用；OnEnable 注册 `AnyNode`（SelfCore/AnyCore 待 CoreView 落地后接入）+ 订阅 2 个 Targeting 事件 + `NodeClickedEvent`）：
 
 | 会话职责 | 细节 |
 |---------|------|
-| SessionStarted | `Context.ValidIds` 已由 TargetSelector 填充——adapter 不计算合法集；**经 BattleFieldView（战场视图唯一写入者）分发**：按 ValidIds 分发 Dimmed/Highlighted → `BattleFieldView.EnterTargetMode(context)`（视图层整体高亮（外框光效）+ 启动 Update 轮询） |
-| OnValidSetChanged | 战场静态会话 ValidIds 不随选择变化——空实现（重解析由 TargetSelector 统一执行，幂等） |
+| SessionStarted | `Context.ValidIds` 已由 TargetSelector 填充——adapter 不计算合法集；**经 BattleFieldView（战场视图唯一写入者）分发**：`BattleFieldView.EnterTargetMode(context)`（视图层整体高亮（外框光效）+ 按 ValidIds 分发 Dimmed/Highlighted + 启动 Update 轮询） |
+| OnValidSetChanged | 经 `BattleFieldView.OnValidSetChanged(context)` 按 ValidIds 重设全部节点 InteractState（SetInteractState 内部重绘——选中节点即时切换选中色，交互态随合法集刷新） |
+| 点击转发 | 订阅 `NodeClickedEvent` → `TargetSelector.OnTargetClicked(nodeId)`（NodeView 会话内外一律发布该事件；合法性由 TargetSelector 经 ValidIds 校验） |
 | SessionEnded | `BattleFieldView.ExitTargetMode()` + 全部视图 SetInteractState(Normal)（视图自行恢复常态视觉与交互） |
 | （无悬停轮询职责） | 战场悬停轮询在 **BattleFieldView.Update** 内执行（§3.5），adapter 不每帧参与 |
 
@@ -531,7 +536,7 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 | `Assets/Scripts/Gameplay/Card/CardViewFSM/CardViewStates/PlayedState.cs` | 打出后等待态：OnEnter 直调 CardPlayer.OnPlayRequested（§6.2）✅ 已落地 |
 | `Assets/Scripts/Gameplay/Target/TargetingSessionRequest.cs` | 会话请求 DTO（Source/Reason/HasCost/ArrowOrigin） |
 | `Assets/Scripts/Gameplay/BattleField/ScreenPointGridMapper.cs` | 网格坐标反算（O(1)，战场轮询用） |
-| `Assets/Scripts/Gameplay/BattleField/BattleFieldTargetingAdapter.cs` | 战场交互态桥接（经 BattleFieldView 分发 Enter/ExitTargetMode；仅注册 AnyNode——SelfCore/AnyCore 待 CoreView 落地） |
+| `Assets/Scripts/Gameplay/BattleField/BattleFieldTargetingAdapter.cs` | 战场交互态桥接（经 BattleFieldView 分发 Enter/ExitTargetMode/OnValidSetChanged；订阅 NodeClickedEvent 转发 OnTargetClicked；仅注册 AnyNode——SelfCore/AnyCore 待 CoreView 落地） |
 | `Assets/Scripts/Gameplay/Hand/HandTargetingAdapter.cs` | 手牌交互态桥接（SetInteractState 分发 + TargetCardClickedEvent 转发，§5.6） |
 | `Assets/Scripts/Gameplay/BattleField/Core/CoreView.cs` | 核心 UIGO：图标 + InteractState 渲染 + 指针事件（⏸ 暂缓：核心位移未实施） |
 | `Assets/Scripts/Gameplay/Card/CostSystem.cs` | 静态代价判定：CanPlay / CanCompletePayment + `CostData` + `CostFilter`（规格见 cost-system-architecture.md）✅ 已落地 |
@@ -545,9 +550,9 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 | `ITargetView.cs` | ✅ 已落地（SetInteractState + SetTargetingContext），无待办 |
 | `ITargetSource.cs` | `Filters`（`IReadOnlyList<ITargetFilter>`，默认空，§5.1）；`Constraint` 已移除（TargetConstraint 删除） |
 | `TargetType.cs` | ✅ 已落地（HighlightState 保留为视图内部词汇）；**TargetingMode 枚举不引入**（代码中不存在） |
-| `NodeView.cs` | SetInteractState 渲染（暗化/高亮 + 交互开关：Dimmed 吞点击 / Highlighted 上报）；OnPointerClick 加会话守卫（会话期间仅上报选择、不发布 NodeClickedEvent）；移除 OnPointerEnter/Exit 的 TargetSelector 上报与 RegisterView |
+| `NodeView.cs` | SetInteractState 渲染（暗化/绿色高亮/选中色 `_selectedColor`，优先级：Dimmed > Selected > Focused > Highlighted，悬浮不覆盖选中色）；OnPointerClick 一律发布 NodeClickedEvent（会话内由 BattleFieldTargetingAdapter 转发）；无 TargetSelector 直调、无 RegisterView、无 OnPointerEnter/Exit 上报 |
 | `CoreInfo`（所在文件） | 实现 ITarget（EntityId = CoreId，纯身份） |
-| `BattleFieldView.cs` | Enter/ExitTargetMode（全 NodeView 分发 InteractState + 外框光效 `_frameGlowImage`）+ Update 轮询判定节点（§3.5）+ 扫视区域预览（FocusedId → GetArea → ShowGroupOutline）+ 暴露 NodeViews（CoreView 生命周期暂缓） |
+| `BattleFieldView.cs` | Enter/ExitTargetMode（SetTargetingContext 分发 + OnValidSetChanged 按 ValidIds 分发 InteractState + 外框光效 `_frameGlowImage`）+ Update 轮询判定节点（§3.5）+ 区域焦点预览（FocusedId → Expander 展开 → SetFocused 预览 diff，锚点缓存）+ 叠层/Badge 视觉管理 + 暴露 NodeViews（CoreView 生命周期暂缓） |
 | `HandView.cs` | SyncHand 末尾逐牌 CanPlay → SetPlayable；EnterTargetMode 全部 SetPlayable(false)、ExitTargetMode 逐牌重算恢复；OnValidSetChanged 上下文分发（手牌卡唯一写入者，发起卡豁免（跳过 IsPlayed））；暴露 CardViewController 列表给 HandTargetingAdapter |
 | `CardViewController.cs` | ✅ 已落地：ITargetView 实现（SetInteractState/SetTargetingContext/EnterDisabled/ExitDisabled/ClearSessionSelection）；IsPlayable 轴（SetPlayable 仅 HandView 写，§3.6）；IsPlayed + Play/CancelChoosing/NotifyCancelled（PlayedState 打出后等待）；UpdateChoosing（Choosing 手势轮询：右键取消 / 左键 + !IsPointerOver + PlayZoneMask 内提交，§6.1）；点击分支（Highlighted 经 TargetCardClickedEvent 上报 / Dimmed 吞掉 / 会话外翻转 IsSelected，不可交互时不翻转）；输入隔断守卫（IsDisabled/IsPlayed）；防穿透翻转仅会话外生效（§3.3）；TargetSelector 事件订阅与 CurrentChoosingCard 静态已删除；PlayedState.OnEnter 经 CardPlayer.Instance（SceneSingleton）直调 OnPlayRequested |
 | `CardView.cs` | ✅ 已落地：描边三通道（playable 绿 / valid / selected 金 16 宽，ApplyOutline 优先级收敛，§3.3/§3.6）；操作锁（`IsOperating`/`IsThisOperating`/`SetOperating`）**保留**——仅由 CardViewController.Update 在会话外用于防穿透翻转（§3.3） |
@@ -556,7 +561,7 @@ Play() → IsPlayed=true → FSM 进入 PlayedState（视觉同 Hover：1.25 放
 | `ChoosingState.cs` | ✅ 已落地：无 TargetSelector 直调、无 Mask 开关；OnUpdate 轮询提交/取消（Owner.UpdateChoosing，§6.1）；出牌请求改由 PlayedState.OnEnter 发出 |
 | `DragState.cs` | ✅ 已落地：拖拽跟手不变；松手合法区域判定在 OnEndDrag（Mask containment），提交打出经 PlayedState（不再从 DragState 直调 OnPlayRequested；OnPlayCancelled 已废除） |
 | `CardPlayer.cs` | ✅ 已落地（SceneSingleton）：OnPlayRequested（CanPlay 校验 → Random 卡直连 RngSystem.CardTarget / 其余走 ActionStep 链）；PlayCardAsync（try/finally 对称 OnExit；catch OperationCanceledException → Payment.Cancel + NotifyCancelled）；提交边界 Payment.Commit → 动画 → PlayCard；无输入职责（Choosing 手势归 CardViewController.UpdateChoosing） |
-| `Events.cs` | TargetingSessionStarted{Context}/SessionEnded ✅ 已落地；TargetCardClickedEvent{CardId} ✅ 已落地（§5.4）；EnterTargetMode/ExitTargetMode 不引入（出牌意图改直调，§6） |
+| `Events.cs` | TargetingSessionStarted{Context}/SessionEnded ✅ 已落地；TargetCardClickedEvent{CardId} ✅ 已落地；NodeClickedEvent{NodeId} ✅ 已落地（节点点击上报，BattleFieldTargetingAdapter 转发，§5.4）；EnterTargetMode/ExitTargetMode 不引入（出牌意图改直调，§6） |
 | `CardManager.cs` | `ConsumeCards`（原子 Hand→Discard + CardDiscardedEvent）与 `PlayCard`（Hand→Played），按 card-manager-architecture.md |
 | `BoardGeometry.cs` | `GetArea(anchorId, AreaShape)`（None 锚点自身 / Cross 锚点+正交邻点越界裁剪 / Grid2x2 边缘收缩） |
 | `RandomManager`（相关） | `CardTarget` 与 `CoreMove` 随机流（核心随机位移） |

@@ -17,19 +17,13 @@ namespace Utils.EventBus
         public bool HitCore;
     }
 
-    public struct TurnPhaseEvent : IEvent
-    {
-        public Gameplay.Battle.Turn.TurnPhase Phase;
-    }
-
     public struct CoresDeployedEvent : IEvent { }
+
+    public struct PlayerTurnStartedEvent : IEvent { }
 
     public struct PlayerTurnEndRequestedEvent : IEvent { }
 
-    public struct BattleEndedEvent : IEvent
-    {
-        public bool PlayerWin;
-    }
+    public struct PlayerTurnEndedEvent : IEvent { }
 
     public struct CardZoneChangedEvent : IEvent
     {

@@ -20,6 +20,7 @@ namespace Gameplay.Battle.Turn.States
 
         public override void OnExit()
         {
+            BM.OnPlayerTurnExited();
             EventBus<PlayerTurnEndRequestedEvent>.Unsubscribe(_binding);
             base.OnExit();
         }

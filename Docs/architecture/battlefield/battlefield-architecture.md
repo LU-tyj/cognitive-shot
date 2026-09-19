@@ -1,7 +1,7 @@
 ---
 title: BattleField 架构设计文档
 status: draft
-last_updated: 2026-08-15
+last_updated: 2026-09-19
 last_published: null
 related:
   - Docs/gdd/systems/03-battlefield-node-system.md
@@ -27,7 +27,7 @@ related:
 - **BattleFieldModel（纯 C#）** 集中管理 ScanAreaData、NodeModel[]、扫描区域计算、核心操作
 - **BattleFieldView（Mono）** 纯被动视觉层：网格创建、叠层绘制（通过 `ScanAreaOverlay` 逐节点实例化 + 对象池）、Badge 实例化与对象池、Badge hover 高亮
 - **BattleFieldConfig（ScriptableObject）** 集中管理所有可配置参数：Grid 尺寸、Cell 大小/间距、GridOrigin、Overlay Sprite/Color
-- **ScanAreaOverlay（Mono）** 单个节点叠层的视觉组件：持有 Image + CanvasGroup，由 BattleFieldView 对象池管理
+- **ScanAreaOverlay（Mono）** 单个节点叠层的视觉组件：持有 Image + CanvasGroup，由 BattleFieldView 对象池管理。Image raycastTarget 恒关（纯视觉层，点击穿透至节点）
 - **BattleFieldController（Mono）** 事件驱动协调层：创建 Model、订阅 Model 变更事件、驱动 View 刷新（Model 写操作由 BattleManager / ActionQueue 完成）
 - **BoardGeometry（静态类）** 棋盘几何计算（GetNeighborhood、GetCross 等），独立于 Model 和 View
 
@@ -233,7 +233,7 @@ namespace Gameplay.BattleField
 }
 ```
 
-`InteractionMode` 枚举已移除。当前阶段 NodeView 输入直接委托给 `TargetSelector.Instance`，无需模式切换。
+`InteractionMode` 枚举已移除。节点点击由 NodeView 发布 `NodeClickedEvent`，会话内由 BattleFieldTargetingAdapter 转发至 `TargetSelector.OnTargetClicked`。
 
 ### 4.2 结构体（定义在 `OverlayType.cs`）
 
@@ -362,8 +362,10 @@ NodeView (RectTransform + Image + NodeView脚本)
 
 [Header("Highlight Colors")]
 [SerializeField] private Color _validHighlightColor = Color.green;
+[SerializeField] private Color _selectedColor = new Color(1f, 0.65f, 0.2f);
 [SerializeField] private Color _focusedHighlightColor = Color.yellow;
 [SerializeField] private Color _groupOutlineColor = Color.yellow;
+[SerializeField] private Color _dimmedColor = new Color(0.55f, 0.55f, 0.6f);
 
 [Header("Icon Sprites")]
 [SerializeField] private Sprite _coreSprite;
@@ -382,31 +384,18 @@ public void SetViewingPlayerId(int id) => _viewingPlayerId = id;
 
 ### 6.4 输入处理
 
-实现 `IPointerEnterHandler`, `IPointerExitHandler`, `IPointerClickHandler`。直接委托给 `TargetSelector.Instance`：
+实现 `IPointerClickHandler`。点击一律发布 `NodeClickedEvent`（会话内外）——不直调 TargetSelector、无会话守卫：
 
 ```csharp
-public void OnPointerEnter(PointerEventData e)
-{
-    TargetSelector.Instance?.OnTargetHovered(Model.NodeId);
-}
-
-public void OnPointerExit(PointerEventData e)
-{
-    TargetSelector.Instance?.OnTargetExited(Model.NodeId);
-}
-
 public void OnPointerClick(PointerEventData e)
 {
     if (e.button != PointerEventData.InputButton.Left) return;
+    // 抖动动画（DOTween.Shake）
     EventBus<NodeClickedEvent>.Publish(new NodeClickedEvent { NodeId = Model.NodeId });
-    TargetSelector.Instance?.OnTargetClicked(Model.NodeId);
-}
-
-public void SetInteractable(bool interactable)
-{
-    GetComponent<Image>().raycastTarget = interactable;
 }
 ```
+
+会话内由 `BattleFieldTargetingAdapter` 订阅该事件并转发至 `TargetSelector.OnTargetClicked`，合法性经 ValidIds 校验（Dimmed 节点点击被丢弃）。
 
 ### 6.5 生命周期
 
@@ -415,44 +404,31 @@ private void Start()
 {
     _overlayImage.gameObject.SetActive(false);
     _coreIconImage.gameObject.SetActive(false);
-}
-
-private void OnEnable()
-{
-    TargetSelector.Instance?.RegisterView(Model.NodeId, this);
-}
-
-private void OnDisable()
-{
-    TargetSelector.Instance?.UnregisterView(Model.NodeId);
+    // 击杀残留抖动动画
 }
 ```
 
+无 OnEnable/OnDisable 的视图注册（RegisterView 机制已废除）。
+
 ### 6.6 ITargetView — 优先级高亮
 
-高亮按优先级应用：Focused > Valid > GroupOutline > 默认底色。
+高亮按优先级应用：**Dimmed > Selected > Focused > Highlighted > GroupOutline > 默认底色**。已选中节点的选中色优先级高于悬停色——悬浮不覆盖选中色。
 
 ```csharp
-private HighlightState _currentHighlightState = HighlightState.None;
-private bool _showGroupOutline;
-
-public void SetHighlight(HighlightState state)
-{
-    _currentHighlightState = state;
-    ApplyHighlightColor();
-}
-
-public void ShowGroupOutline(bool show)
-{
-    _showGroupOutline = show;
-    ApplyHighlightColor();
-}
+public void SetInteractState(InteractState state)      // ITargetView：adapter/容器分发，内部重绘
+public void SetTargetingContext(TargetingSessionContext context)  // ITargetView：null = 退出会话
+public void SetFocused(bool focused)                   // 悬停视觉（BattleFieldView 轮询驱动）
+public void ShowGroupOutline(bool show)                // Badge hover 同组高亮
 
 private void ApplyHighlightColor()
 {
-    if (_currentHighlightState == HighlightState.Focused)
+    if (_interactState == InteractState.Dimmed)
+        _baseImage.color = _dimmedColor;
+    else if (_context != null && _context.SelectedIds.Contains(Model.NodeId))
+        _baseImage.color = _selectedColor;             // 已选中：高于 Focused
+    else if (_focused)
         _baseImage.color = _focusedHighlightColor;
-    else if (_currentHighlightState == HighlightState.Valid)
+    else if (_interactState == InteractState.Highlighted)
         _baseImage.color = _validHighlightColor;
     else if (_showGroupOutline)
         _baseImage.color = _groupOutlineColor;
@@ -498,9 +474,9 @@ public void RefreshVisuals()
 
 ### 6.9 职责边界
 
-**做：** 渲染 3 层 Image；处理 IPointer* 输入并委托 TargetSelector；实现 ITargetView；注册到 TargetSelector
+**做：** 渲染 3 层 Image；点击发布 NodeClickedEvent（会话内由 BattleFieldTargetingAdapter 转发 TargetSelector）；实现 ITargetView（InteractState/会话上下文/悬停/选中自渲染）
 
-**不做：** 不判断叠层含义（只接受 sprite/color）；不持有其他 NodeView 引用；不修改 NodeModel
+**不做：** 不判断叠层含义（只接受 sprite/color）；不持有其他 NodeView 引用；不修改 NodeModel；不直调 TargetSelector
 
 ---
 
@@ -1291,12 +1267,12 @@ CorePlacement（部署系统，未实现）
 ### 14.3 与 TargetSelector
 
 ```
-NodeView.OnEnable  → TargetSelector.Instance.RegisterView(nodeId, this)
-NodeView.OnDisable → TargetSelector.Instance.UnregisterView(nodeId)
-NodeView.OnPointerEnter/Click → TargetSelector.Instance.OnTargetHovered/Clicked(nodeId)
+NodeView.OnPointerClick → EventBus<NodeClickedEvent>（会话内外一律发布，无 TargetSelector 直调）
+    → BattleFieldTargetingAdapter.OnNodeClicked → TargetSelector.OnTargetClicked(nodeId)
+        （会话内转发；合法性经 ValidIds 校验，Dimmed 节点点击被丢弃）
 ```
 
-此路径不受 Controller 影响——它是节点级别的输入处理，NodeView 自行管理。
+此路径不受 Controller 影响——它是节点级别的输入处理，点击经事件上报，会话桥接由适配器承担。
 
 ---
 

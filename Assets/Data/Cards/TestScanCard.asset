@@ -39,5 +39,5 @@ MonoBehaviour:
           _selectionMode: 1
           _targetCount: 1
           _filters: []
-        _areaShape: 1
+        _areaShape: 2
         _overlayType: 0

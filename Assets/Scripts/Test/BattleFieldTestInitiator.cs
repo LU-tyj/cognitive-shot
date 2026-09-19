@@ -37,7 +37,8 @@ namespace Gameplay.Data
         // ── Turn system state ──
         private BattleManager _battleManager;
         private string _currentPhaseLabel = "—";
-        private EventBinding<TurnPhaseEvent> _turnPhaseBinding;
+        private EventBinding<PlayerTurnStartedEvent> _onPlayerTurnStarted;
+        private EventBinding<PlayerTurnEndedEvent> _onPlayerTurnEnded;
 
         // ── GA 入队测试 ──
         private (string Name, string Hint, System.Func<IGameAction> Build)[] _gaEntries;
@@ -46,8 +47,10 @@ namespace Gameplay.Data
         {
             _rng = new System.Random();
             _overlayTypeNames = new[] { "Ephemeral (黄/临时)", "Persistent (绿/持续)", "Destroyed (红/摧毁)" };
-            _turnPhaseBinding = new EventBinding<TurnPhaseEvent>(OnTurnPhaseChanged);
-            EventBus<TurnPhaseEvent>.Subscribe(_turnPhaseBinding);
+            _onPlayerTurnStarted = new EventBinding<PlayerTurnStartedEvent>(_ => _currentPhaseLabel = "玩家回合");
+            _onPlayerTurnEnded = new EventBinding<PlayerTurnEndedEvent>(_ => _currentPhaseLabel = "非玩家回合");
+            EventBus<PlayerTurnStartedEvent>.Subscribe(_onPlayerTurnStarted);
+            EventBus<PlayerTurnEndedEvent>.Subscribe(_onPlayerTurnEnded);
 
             _gaEntries = new (string, string, System.Func<IGameAction>)[]
             {
@@ -66,21 +69,14 @@ namespace Gameplay.Data
 
         private void OnDestroy()
         {
-            EventBus<TurnPhaseEvent>.Unsubscribe(_turnPhaseBinding);
-        }
-
-        private void OnTurnPhaseChanged(TurnPhaseEvent e)
-        {
-            _currentPhaseLabel = e.Phase.ToString();
+            EventBus<PlayerTurnStartedEvent>.Unsubscribe(_onPlayerTurnStarted);
+            EventBus<PlayerTurnEndedEvent>.Unsubscribe(_onPlayerTurnEnded);
         }
 
         private void OnGUI()
         {
-            if (_battleFieldController == null || _battleFieldView == null)
-            {
-                GUILayout.Label("BattleFieldController / BattleFieldView 未绑定");
+            if (_battleFieldController == null || _battleFieldView == null || _battleFieldController.Model == null)
                 return;
-            }
 
             _overlayPanelRect = GUILayout.Window(0, _overlayPanelRect, DrawOverlayPanel, "叠层 / 回合控制");
             _corePanelRect = GUILayout.Window(1, _corePanelRect, DrawCorePanel, "棋盘");
@@ -133,11 +129,8 @@ namespace Gameplay.Data
 
             GUILayout.Space(10);
 
-            // ── Turn / Reset ──
-            GUILayout.Label("── 回合控制 ──");
-            GUI.backgroundColor = Color.cyan;
-            if (GUILayout.Button("回合结束 (清除Ephemeral)", GUILayout.Height(28)))
-                EndTurn();
+            // ── Reset ──
+            GUILayout.Label("── 重置 ──");
             GUI.backgroundColor = Color.red;
             if (GUILayout.Button("清零初始化", GUILayout.Height(28)))
                 ResetAll();
@@ -149,8 +142,6 @@ namespace Gameplay.Data
             GUILayout.Label("── 回合系统 ──");
             GUILayout.Label($"当前阶段: {_currentPhaseLabel}");
             GUI.backgroundColor = Color.cyan;
-            if (GUILayout.Button("部署完成 → Intent", GUILayout.Height(28)))
-                _battleManager?.OnCoresDeployed();
             if (GUILayout.Button("玩家回合结束 → EnemyTurn", GUILayout.Height(28)))
                 _battleManager?.EndPlayerTurn();
             GUI.backgroundColor = oldBg;
@@ -485,12 +476,6 @@ namespace Gameplay.Data
             _battleManager.ActionQueue.Enqueue(new TestCompositeAction(ids[0]));
             _battleManager.ActionQueue.Enqueue(new DamageNodeAction(new[] { ids[1] }));
             _lastAction = $"插队测试: 主GA插入子Damage(节点{ids[0]})，尾Damage(节点{ids[1]})";
-        }
-
-        private void EndTurn()
-        {
-            _battleManager?.EndPlayerTurn();
-            _lastAction = "请求回合结束";
         }
 
         private void ResetAll()

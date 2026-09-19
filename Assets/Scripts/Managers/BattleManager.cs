@@ -1,7 +1,11 @@
+using System;
+using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using Gameplay.Battle;
 using Gameplay.Battle.ActionQueue;
 using Gameplay.Battle.Turn;
 using Gameplay.Data;
+using Gameplay.Target;
 using UnityEngine;
 using Utils.EventBus;
 
@@ -15,6 +19,9 @@ namespace Managers
         public int LocalPlayerId { get; private set; }
 
         public int Ember => _emberManager != null ? _emberManager.Ember : 0;
+
+        private const int CoreCountPerSide = 3;   // 本次战斗双方核心数（精英/BOSS 战改动入口）
+        private int _nextCoreId = 1;
 
         private TurnManager _turnManager;
         private EmberManager _emberManager;
@@ -52,6 +59,7 @@ namespace Managers
                 return;
             }
 
+            controller.Initialize();
             BattlefieldModel = controller.Model;
             _context.BattleField = controller.Model;
             LocalPlayerId = controller.LocalPlayerId;
@@ -69,8 +77,8 @@ namespace Managers
 
         public void InitBattle()
         {
-            EventBus<TurnPhaseEvent>.Publish(new TurnPhaseEvent { Phase = TurnPhase.CombatInit });
-            Debug.Log("[BattleManager] CombatInit: 请部署双方核心后点击「部署完成」");
+            InitCore(CoreCountPerSide);
+            Debug.Log("[BattleManager] CombatInit: 敌方核心已放置，等待玩家部署");
         }
 
         public void OnCoresDeployed()
@@ -91,36 +99,109 @@ namespace Managers
 
         public void RevealEnemyIntent()
         {
-            EventBus<TurnPhaseEvent>.Publish(new TurnPhaseEvent { Phase = TurnPhase.Intent });
             Debug.Log("[BattleManager] Intent: AI 意图已锁定（AIManager 未实现，占位）");
         }
 
         public void StartPlayerTurn()
         {
-            EventBus<TurnPhaseEvent>.Publish(new TurnPhaseEvent { Phase = TurnPhase.PlayerTurn });
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent());
             Debug.Log("[BattleManager] PlayerTurn: 抽牌 + 子弹（CardManager 订阅事件处理）");
         }
 
+        /// <summary>纯广播。非 PlayerTurn 时该事件无监听者，天然无操作。</summary>
         public void EndPlayerTurn()
         {
-            BattlefieldModel?.ClearEphemeralAreas();
             EventBus<PlayerTurnEndRequestedEvent>.Publish(new PlayerTurnEndRequestedEvent());
-            Debug.Log("[BattleManager] 玩家回合结束");
+            Debug.Log("[BattleManager] 玩家回合结束请求已广播");
+        }
+
+        /// <summary>玩家回合出口（PlayerTurnState.OnExit 调用）：清理回合级 Ephemeral + 广播回合结束事实。</summary>
+        public void OnPlayerTurnExited()
+        {
+            BattlefieldModel?.ClearEphemeralAreas();
+            EventBus<PlayerTurnEndedEvent>.Publish(new PlayerTurnEndedEvent());
         }
 
         public void ExecuteEnemyTurn()
         {
-            EventBus<TurnPhaseEvent>.Publish(new TurnPhaseEvent { Phase = TurnPhase.EnemyTurn });
             Debug.Log("[BattleManager] EnemyTurn: AI 行动序列（AIManager 未实现，占位）");
         }
 
         public void EndBattle()
         {
             bool playerWin = CountAliveRealCores(1) == 0;
-            EventBus<TurnPhaseEvent>.Publish(new TurnPhaseEvent { Phase = TurnPhase.BattleEnd });
-            EventBus<BattleEndedEvent>.Publish(new BattleEndedEvent { PlayerWin = playerWin });
             Debug.Log($"[BattleManager] BattleEnd: {(playerWin ? "胜利" : "失败")}");
         }
+
+        #endregion
+
+        #region 核心部署（CombatInit）
+
+        private void InitCore(int count)
+        {
+            PlaceEnemyCores(count);
+            RunPlayerDeploymentAsync(count).Forget();
+        }
+
+        private void PlaceEnemyCores(int count)
+        {
+            int enemyId = 1 - LocalPlayerId;
+            foreach (var nodeId in PickDistinctEmptyNodes(count))
+                BattlefieldModel.PlaceCore(nodeId, new CoreInfo
+                    { OwnerPlayerId = enemyId, CoreId = _nextCoreId++, IsReal = true });
+        }
+
+        private async UniTask RunPlayerDeploymentAsync(int count)
+        {
+            int placed = 0;
+            try
+            {
+                TargetResult result;
+                if (TargetSelector.Instance == null)
+                    throw new OperationCanceledException();   // 会话不可用 → 走随机兜底
+                result = await TargetSelector.Instance.BeginTargetingAsync(new TargetingSessionRequest
+                {
+                    Source = new CoreDeploymentSource(LocalPlayerId, count),
+                    Reason = TargetingReason.Deploy,
+                    HasCost = false,
+                    ArrowOrigin = null,
+                });
+                foreach (var target in result.Targets)
+                {
+                    BattlefieldModel.PlaceCore(target.EntityId, new CoreInfo
+                        { OwnerPlayerId = LocalPlayerId, CoreId = _nextCoreId++, IsReal = true });
+                    placed++;
+                }
+            }
+            catch (OperationCanceledException) { }   // 右键取消 → 随机补足
+
+            if (placed < count)
+                foreach (var nodeId in PickDistinctEmptyNodes(count - placed))
+                    BattlefieldModel.PlaceCore(nodeId, new CoreInfo
+                        { OwnerPlayerId = LocalPlayerId, CoreId = _nextCoreId++, IsReal = true });
+
+            OnCoresDeployed();
+        }
+
+        /// <summary>Fisher-Yates 洗牌空节点索引后取前 count 个。纯随机，不可重放。</summary>
+        private List<int> PickDistinctEmptyNodes(int count)
+        {
+            var pool = new List<int>();
+            foreach (var node in BattlefieldModel.NodeModels)
+                if (!node.IsDestroyed && !node.HasAnyCore)
+                    pool.Add(node.NodeId);
+            for (int i = pool.Count - 1; i > 0; i--)
+            {
+                int j = RandomInt(0, i + 1);
+                (pool[i], pool[j]) = (pool[j], pool[i]);
+            }
+            return pool.GetRange(0, count);
+        }
+
+        private static int RandomInt(int min, int max)
+            => RandomManager.Instance != null
+                ? RandomManager.Instance.GetPureInt(min, max)
+                : UnityEngine.Random.Range(min, max);
 
         #endregion
 

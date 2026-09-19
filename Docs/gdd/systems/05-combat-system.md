@@ -2,7 +2,7 @@
 title: "第五章 · 战斗系统"
 chapter_id: ch5
 status: approved
-last_updated: 2026-08-19
+last_updated: 2026-09-18
 last_published: 2026-08-19
 related: []
 ---
@@ -24,7 +24,7 @@ CombatInit（一次性）──▶ Intent ──▶ PlayerTurn ──▶ EnemyTu
 
 <table>
   <tr><th>阶段</th><th>说明</th><th>转换条件</th></tr>
-  <tr><td><strong>CombatInit（战斗初始化）</strong></td><td>生成 25 节点。玩家在左侧栏将 3 个核心<strong>拖拽至节点</strong>（手动部署，双方均不重复分布——战中通过位移牌制造堆核局面）。敌方 3 个核心由<strong>固定种子随机分配</strong>（不重复）。概率系统初始化。拖完后点击<strong>"开始战斗"</strong>图标；若直接点击则弹窗询问"是否随机分配剩下的核心？"（确定/取消） [v2.8]</td><td>玩家点击"开始战斗"</td></tr>
+  <tr><td><strong>CombatInit（战斗初始化）</strong></td><td>生成 25 节点。玩家在左侧栏将 3 个核心<strong>拖拽至节点</strong>（手动部署，己方核心互不重复分布——战中通过位移牌制造堆核局面）。敌方 3 个核心由<strong>固定种子随机分配</strong>（不重复）。概率系统初始化。拖完后点击<strong>"开始战斗"</strong>图标；若直接点击则弹窗询问"是否随机分配剩下的核心？"（确定/取消） [v2.8]</td><td>玩家点击"开始战斗"</td></tr>
   <tr><td><strong>Intent（意图揭示）</strong></td><td>AI 锁定行动决策，暴露意图（<strong>始终精确节点</strong>，诚实不虚晃）。<strong>玩家在抽牌前已知晓敌方本回合行动</strong> [v2.2]</td><td>玩家确认</td></tr>
   <tr><td><strong>PlayerTurn（玩家回合）</strong></td><td><strong>抽牌子步骤</strong>：抽 <strong>1 张</strong>牌，获得 <strong>1 发子弹</strong>（加入手牌 [v2.10 修订]）。若牌库无牌可抽，触发<strong>加速终结</strong>（见 §5.7）。若手牌已满（上限 10），新抽到的牌<strong>自动弃入弃牌堆并获余烬</strong>。→ <strong>行动子步骤</strong>：显示回合开始 UI，触发回合开始效果 → 自由出牌（需支付<strong>代价</strong>）+ 使用子弹（免费），无出牌数量硬上限，卡牌效果<strong>即时结算</strong>。→ 玩家按下<strong>"回合结束"按钮</strong>：清除<strong>Ephemeral 扫描约束</strong>（黄色叠层淡出）、清除临时效果。子弹**不清零**，可跨回合积攒 [v2.10 修订] [v2.1] [v2.2] [v2.8] [v2.9]</td><td>玩家点击"回合结束"</td></tr>
   <tr><td><strong>Enemy Turn（敌方回合）</strong></td><td><strong>回合开始</strong>：触发敌方回合开始效果。→ AI 按行动循环执行原子操作序列（侦察/攻击/移动）。→ AI 侦察结果揭示（节点概率更新）。→ 检查胜负。→ <strong>回合结束</strong>：清除敌方临时效果 [v2.8]</td><td>所有敌方行动结算完成</td></tr>
@@ -32,7 +32,7 @@ CombatInit（一次性）──▶ Intent ──▶ PlayerTurn ──▶ EnemyTu
 
 > **v2.8 关键变化：**
 >
-> (1) **CombatInit 手动部署**：玩家核心改为手动拖拽至节点，双方均不重复分布（战中通过位移牌制造堆核）。
+> (1) **CombatInit 手动部署**：玩家核心改为手动拖拽至节点，己方核心互不重复分布（战中通过位移牌制造堆核）。
 >
 > (2) **Resolve → Enemy Turn**：明确为敌方独立回合，含回合开始/结束子阶段。
 >

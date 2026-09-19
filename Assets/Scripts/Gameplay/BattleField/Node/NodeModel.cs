@@ -37,6 +37,13 @@ namespace Gameplay.Data.Node
 
         public bool HasAnyCore => _cores.Count > 0;
         
+        public bool HasSelfCore(int playerId)
+        {
+            foreach (var c in _cores)
+                if (c.OwnerPlayerId == playerId) return true;
+            return false;
+        }
+        
         public void AddCore(CoreInfo core) => _cores.Add(core);
 
         public bool RemoveCore(int coreId)

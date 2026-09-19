@@ -1,5 +1,4 @@
 using System;
-using Gameplay.Battle.Turn;
 using Managers;
 using UnityEngine;
 using Utils.EventBus;
@@ -15,7 +14,8 @@ namespace Gameplay.Battle
         public const int RetrieveCost = 4;
 
         private readonly EventBinding<CardDiscardedEvent> _onCardDiscarded;
-        private readonly EventBinding<TurnPhaseEvent> _onTurnPhase;
+        private readonly EventBinding<PlayerTurnStartedEvent> _onPlayerTurnStarted;
+        private readonly EventBinding<PlayerTurnEndedEvent> _onPlayerTurnEnded;
 
         private int _ember;
         private bool _isPlayerTurn;
@@ -25,10 +25,12 @@ namespace Gameplay.Battle
         public EmberManager()
         {
             _onCardDiscarded = new EventBinding<CardDiscardedEvent>(OnCardDiscarded);
-            _onTurnPhase = new EventBinding<TurnPhaseEvent>(OnTurnPhase);
+            _onPlayerTurnStarted = new EventBinding<PlayerTurnStartedEvent>(OnPlayerTurnStarted);
+            _onPlayerTurnEnded = new EventBinding<PlayerTurnEndedEvent>(OnPlayerTurnEnded);
 
             EventBus<CardDiscardedEvent>.Subscribe(_onCardDiscarded);
-            EventBus<TurnPhaseEvent>.Subscribe(_onTurnPhase);
+            EventBus<PlayerTurnStartedEvent>.Subscribe(_onPlayerTurnStarted);
+            EventBus<PlayerTurnEndedEvent>.Subscribe(_onPlayerTurnEnded);
         }
 
         public void Reset()
@@ -53,7 +55,8 @@ namespace Gameplay.Battle
         public void Dispose()
         {
             EventBus<CardDiscardedEvent>.Unsubscribe(_onCardDiscarded);
-            EventBus<TurnPhaseEvent>.Unsubscribe(_onTurnPhase);
+            EventBus<PlayerTurnStartedEvent>.Unsubscribe(_onPlayerTurnStarted);
+            EventBus<PlayerTurnEndedEvent>.Unsubscribe(_onPlayerTurnEnded);
         }
 
         private void OnCardDiscarded(CardDiscardedEvent _)
@@ -63,9 +66,14 @@ namespace Gameplay.Battle
             Debug.Log("Card discarded: " + _ember);
         }
 
-        private void OnTurnPhase(TurnPhaseEvent e)
+        private void OnPlayerTurnStarted(PlayerTurnStartedEvent _)
         {
-            _isPlayerTurn = e.Phase == TurnPhase.PlayerTurn;
+            _isPlayerTurn = true;
+        }
+
+        private void OnPlayerTurnEnded(PlayerTurnEndedEvent _)
+        {
+            _isPlayerTurn = false;
         }
     }
 }
