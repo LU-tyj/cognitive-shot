@@ -11,6 +11,7 @@ namespace Gameplay.Card.Zones
     /// <summary>
     /// 手牌视图：订阅 CardZoneChangedEvent（From/To 含 Hand）→ 拉 CardManager 手牌快照 →
     /// 按 CardId 全量 diff → 池化增删 → Spline 重排。模型列表顺序 = 手牌显示顺序。
+    /// 可打出轴叠加回合门控：PlayerTurnStarted/Ended 翻转 _isPlayerTurn，非玩家回合全手牌不可打（仅 Hover）。
     /// </summary>
     public class HandView : MonoBehaviour
     {
@@ -26,6 +27,9 @@ namespace Gameplay.Card.Zones
 
         private readonly List<CardViewController> cards = new();
         private EventBinding<CardZoneChangedEvent> onZoneChanged;
+        private EventBinding<PlayerTurnStartedEvent> onTurnStarted;
+        private EventBinding<PlayerTurnEndedEvent> onTurnEnded;
+        private bool _isPlayerTurn;
 
         private CardViewPool pool;
 
@@ -35,6 +39,8 @@ namespace Gameplay.Card.Zones
         private void Awake()
         {
             onZoneChanged = new EventBinding<CardZoneChangedEvent>(OnZoneChanged);
+            onTurnStarted = new EventBinding<PlayerTurnStartedEvent>(OnTurnStarted);
+            onTurnEnded = new EventBinding<PlayerTurnEndedEvent>(OnTurnEnded);
 
             // 兜底查找：优先父级 Canvas，其次场景中任意 Canvas
             if (canvas == null)
@@ -61,18 +67,34 @@ namespace Gameplay.Card.Zones
         private void OnEnable()
         {
             EventBus<CardZoneChangedEvent>.Subscribe(onZoneChanged);
+            EventBus<PlayerTurnStartedEvent>.Subscribe(onTurnStarted);
+            EventBus<PlayerTurnEndedEvent>.Subscribe(onTurnEnded);
         }
 
         private void OnDisable()
         {
             EventBus<CardZoneChangedEvent>.Unsubscribe(onZoneChanged);
+            EventBus<PlayerTurnStartedEvent>.Unsubscribe(onTurnStarted);
+            EventBus<PlayerTurnEndedEvent>.Unsubscribe(onTurnEnded);
         }
         #endregion
-        
+
         private void OnZoneChanged(CardZoneChangedEvent e)
         {
             if (e.FromZone != CardZone.Hand && e.ToZone != CardZone.Hand) return;
             SyncHand();
+        }
+
+        private void OnTurnStarted(PlayerTurnStartedEvent _)
+        {
+            _isPlayerTurn = true;
+            RefreshPlayable();
+        }
+
+        private void OnTurnEnded(PlayerTurnEndedEvent _)
+        {
+            _isPlayerTurn = false;
+            RefreshPlayable();
         }
 
         private void SyncHand()
@@ -119,13 +141,15 @@ namespace Gameplay.Card.Zones
 
         // ── 可打出预显示 ─────────────────────────────────────────
 
-        /// <summary>按当前手牌快照重算全手牌可打性（自动时机 + Tester 手动触发共用入口）。</summary>
+        /// <summary>按当前手牌快照重算全手牌可打性（自动时机 + Tester 手动触发共用入口）。
+        /// 回合门控：非玩家回合一律不可打（IsPlayable=false，仅可 Hover）；费用判定只在玩家回合内生效。</summary>
         public void RefreshPlayable()
         {
             var manager = CardManager.Instance;
             if (manager == null) return;
             foreach (var card in cards)
-                card.SetPlayable(CostSystem.CanPlay(card.Model.Cost, manager.HandModels, 0, card.CardId));
+                card.SetPlayable(_isPlayerTurn &&
+                    CostSystem.CanPlay(card.Model.Cost, manager.HandModels, 0, card.CardId));
         }
 
         // ── 选择会话分发（唯一经 HandTargetingAdapter 调用） ─────────────────────

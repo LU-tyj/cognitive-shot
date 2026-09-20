@@ -1,7 +1,7 @@
 ---
 title: "卡牌视图 UGUI 重构设计规格"
 status: reviewing
-last_updated: 2026-08-27
+last_updated: 2026-09-20
 last_published: null
 related: [card-view-architecture.md, card-play-targeting-design.md, ../target/target-system-architecture.md, ../../gdd/systems/04-card-system.md, ../../gdd/core/02-core-rules.md]
 ---
@@ -270,7 +270,7 @@ if (_interactState == InteractState.Normal && !IsPlayed)
 | `SetTargetingContext(context)` | 存上下文引用；**null = 退出会话** → 清选中视觉 |
 | `EnterDisabled()/ExitDisabled()` | `IsDisabled=true` 的唯一写入入口（Dimmed 经此进入 DisabledState，不直接写标志位）；EnterDisabled 对 IsPlayed 卡豁免 |
 | `ClearSessionSelection()` | `IsSelected = false`——会话结束清理，防 IsSelected 残留导致 Hover→Choosing 重入 |
-| `SetPlayable(bool)` | Playable 轴（唯一调用方 HandView，target doc §3.6）：写 IsPlayable + `SetPlayableHighlight`（会话外绿色描边）；会话期间 HandView 统一关闭 |
+| `SetPlayable(bool)` | Playable 轴（唯一调用方 HandView，target doc §3.6）：写 IsPlayable + `SetPlayableHighlight`（会话外绿色描边）；会话期间 HandView 统一关闭；回合门控在 `HandView.RefreshPlayable` 内叠加（非玩家回合一律 false，仅可 Hover） |
 
 **写入者约定**：`IsDisabled` 只经 `EnterDisabled/ExitDisabled` 写；`IsPlayed` 只经 `Play/NotifyCancelled` 写；`IsPlayable` 只经 `SetPlayable` 写；`IsSelected` 只经点击事件与 `ClearSessionSelection/NotifyCancelled` 写——外部系统不直接赋值标志位。
 
@@ -333,7 +333,7 @@ v3.1 起 6 个状态：Idle / Hover / Drag / Choosing / **Played** / Disabled。
 - `SetOrderInLayer(i)` 调用点不变（CardViewController 保留该方法签名，内部改为 `SetSiblingIndex`）。
 - `MoveToHandPosition` 语义改为 **anchoredPosition + 绕 Z 轴旋转**；HandView 新增 `[SerializeField] Canvas _canvas`，坐标变换（设计空间 → Canvas 空间）：`spline.EvaluatePosition` → **设计原点映射到画布中心 + handAnchor，设计单位 × (画布高 / designUnitsPerScreenHeight) → Canvas 单位** → 传给卡牌。样条容器在场景中的位置不参与映射；变换与分辨率解耦（CanvasScaler 下参考单位不变）。
 - **已解决**：世界空间 Spline 与 UI 坐标矛盾（Overlay 下世界坐标≈屏幕像素，样条设计单位直接透传导致卡牌落点错位）；现由上述显式坐标变换处理，剩余手牌排布细节（间距、弧高等）由序列化字段 `designUnitsPerScreenHeight` / `handAnchor` 调优。
-- **后续（TargetSystem 落地时）**：SyncHand 末尾逐牌 `CostSystem.CanPlay → SetPlayable`；EnterTargetMode 全部 `SetPlayable(false)`、ExitTargetMode 逐牌重算恢复；会话上下文分发（手牌卡唯一写入者，发起卡豁免）——见 target-system-architecture.md §5.6。
+- **Playable/InteractState 接线（已落地）**：`RefreshPlayable` 逐牌 `CostSystem.CanPlay → SetPlayable`，并叠加回合门控（订阅 `PlayerTurnStarted/EndedEvent`，非玩家回合一律 false）；EnterTargetMode 全部 `SetPlayable(false)`、ExitTargetMode 经 `RefreshPlayable` 恢复；会话上下文分发（手牌卡唯一写入者，发起卡豁免）——见 target-system-architecture.md §5.6。
 
 ### 7.2 CardViewTester
 

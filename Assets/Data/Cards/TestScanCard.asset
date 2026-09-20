@@ -22,8 +22,8 @@ MonoBehaviour:
   _suits: 2
   _rarity: 0
   _cost:
-    _discardCount: 1
-    _requiredSuits: 02000000
+    _discardCount: 2
+    _requiredSuits: 0200000002000000
     _hpCost: 0
   _effects:
   - rid: 675392912644899117

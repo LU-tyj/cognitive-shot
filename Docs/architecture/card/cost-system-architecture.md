@@ -1,7 +1,7 @@
 ---
 title: "CostSystem 代价系统架构设计"
 status: reviewing
-last_updated: 2026-08-26
+last_updated: 2026-09-20
 last_published: null
 related:
   - ../target/target-system-architecture.md
@@ -144,16 +144,17 @@ public static class CostSystem
 
 ### 4.1 视觉显示：HandView（会话外 Playable 轴）
 
-非目标选择阶段（会话外），HandView 逐牌判定可打性并写入视图状态：
+非目标选择阶段（会话外），HandView 逐牌判定可打性（费用判定 + 回合门控）并写入视图状态：
 
 | 环节 | 约定 |
 |------|------|
-| 时机 | `CardZoneChangedEvent` → `HandView.SyncHand` 末尾，对手牌每张卡调 `CanPlay(card.Cost, CardManager.HandModels, hp, card.CardId)`。HP 服务未落地，MVP 传 0（初始牌组无 HP 代价牌，落地后经同一入口接入） |
+| 时机 | `HandView.RefreshPlayable`（`CardZoneChangedEvent → SyncHand` 末尾、`PlayerTurnStarted/EndedEvent` 后），对手牌每张卡调 `CanPlay(card.Cost, CardManager.HandModels, hp, card.CardId)`。HP 服务未落地，MVP 传 0（初始牌组无 HP 代价牌，落地后经同一入口接入） |
+| 回合门控 | 非玩家回合（PlayerTurnEnded 之后）`IsPlayable` 一律 false——卡牌仅可 Hover（FSM Idle→Hover 不看 IsPlayable）；费用判定只在玩家回合内生效，回合开始（PlayerTurnStarted）后 RefreshPlayable 恢复 |
 | 写入 | `CardViewController.SetPlayable(bool)`——**HandView 是唯一写入者**；CardPlayer / CostSystem 不直接碰视图 |
 | 表现 | 可打 = **绿色描边**；不可打 = **边框不变**（不灰化、不变暗） |
 | FSM 门 | `Hover→Drag` / `Hover→Choosing` 过渡条件追加 `IsPlayable`——不可打牌无法进入拖拽/选择 |
 | 会话期间 | `HandView.EnterTargetMode`（SessionStarted）→ 全部手牌 `SetPlayable(false)`——绿色描边统一关闭；Playable 语义即"现在能否打出"，会话中确实不能打 |
-| 会话结束 | `HandView.ExitTargetMode`（SessionEnded）→ 逐牌重算 `CanPlay` 恢复各卡状态（SessionEnded 广播先于会话完成，恢复必达） |
+| 会话结束 | `HandView.ExitTargetMode`（SessionEnded）→ `RefreshPlayable` 恢复各卡状态（SessionEnded 广播先于会话完成，恢复必达） |
 
 会话内视觉完全由 InteractState 轴承担（高亮/暗化），与 Playable 轴不叠加。
 
@@ -214,6 +215,7 @@ public interface ICostRule
 ## 7. 验收标准
 
 - [ ] 会话外：手牌中可打出的卡绿色描边；不可打出的卡边框不变（不灰化）
+- [ ] 非玩家回合：全手牌不可打（无绿色描边），仅可 Hover；回合开始后 RefreshPlayable 恢复
 - [ ] 不可打出的卡无法进入 Drag / Choosing（FSM 门拦截）；可打出的卡正常拖拽/点选
 - [ ] 手牌变化（抽牌/弃牌）后 Playable 状态即时刷新（CardZoneChangedEvent → SyncHand）
 - [ ] 急袭（1 红 + 1 任意）：手牌无红 → 不可打；Cost 会话中选 1 张非红后，其余非红候选变非法；取消该选择后恢复
