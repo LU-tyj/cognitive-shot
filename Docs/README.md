@@ -113,7 +113,7 @@ Docs/
 - `07-economy-growth-system.md` — 第七章 · 经济与成长系统
 
 ### gdd/
-- `cognitive-shot-full-gdd.html` — GDD 展示发布版（当前 v2.10，2026-08-19 发布）
+- `cognitive-shot-full-gdd.html` — GDD 展示发布版（当前 v2.11，2026-09-20 发布）
 - `timeline/README.md` — 时间计划目录说明
 
 ### architecture/

@@ -3,7 +3,7 @@ title: "第二章 · 核心规则"
 chapter_id: ch2
 status: approved
 last_updated: 2026-09-18
-last_published: 2026-08-19
+last_published: 2026-09-20
 related: []
 ---
 

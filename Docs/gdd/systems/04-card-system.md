@@ -3,7 +3,7 @@ title: "第四章 · 卡牌系统"
 chapter_id: ch4
 status: approved
 last_updated: 2026-08-19
-last_published: 2026-07-10
+last_published: 2026-09-20
 related: []
 ---
 

@@ -3,7 +3,7 @@ title: "第八章 · 玩家决策模型"
 chapter_id: ch8
 status: approved
 last_updated: 2026-08-19
-last_published: 2026-07-10
+last_published: 2026-09-20
 related: []
 ---
 

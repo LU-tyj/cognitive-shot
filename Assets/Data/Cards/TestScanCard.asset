@@ -23,7 +23,7 @@ MonoBehaviour:
   _rarity: 0
   _cost:
     _discardCount: 2
-    _requiredSuits: 0200000002000000
+    _requiredSuits: 0200000004000000
     _hpCost: 0
   _effects:
   - rid: 675392912644899117

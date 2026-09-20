@@ -3,7 +3,7 @@ title: "第三章 · 战场与节点系统"
 chapter_id: ch3
 status: approved
 last_updated: 2026-09-18
-last_published: 2026-07-10
+last_published: 2026-09-20
 related: []
 ---
 
