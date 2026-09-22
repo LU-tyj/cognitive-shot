@@ -12,6 +12,9 @@ namespace Gameplay.Card.Zones
 
         public int Count => _cards.Count;
 
+        /// <summary>牌库全量列表（index 0 = 堆底，末尾 = 堆顶）。只读暴露。</summary>
+        public IReadOnlyList<CardModel> Cards => _cards;
+
         /// <summary>Fisher-Yates 洗牌。nextInt(maxExclusive) 返回 [0, maxExclusive) 的伪随机整数。</summary>
         public void Shuffle(Func<int, int> nextInt)
         {

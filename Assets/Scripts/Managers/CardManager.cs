@@ -39,6 +39,19 @@ namespace Managers
         public int PlayedCount => _played.Count;
         public int MaxHandSize => _config != null ? _config.MaxHandSize : 0;
 
+        /// <summary>玩家 Run 拥有的全部非瞬态卡牌：牌库（堆底→堆顶）+ 手牌 + 弃牌区 + 已打出区。</summary>
+        public List<CardModel> GetAllOwnedCards()
+        {
+            var result = new List<CardModel>();
+            if (_deck == null) return result;
+
+            AppendNonTransient(result, _deck.Cards);
+            AppendNonTransient(result, _hand);
+            AppendNonTransient(result, _discard);
+            AppendNonTransient(result, _played);
+            return result;
+        }
+
         #endregion
 
         #region Unity 生命周期
@@ -368,6 +381,15 @@ namespace Managers
                     removed.Add(card);
                 else
                     returning.Add(card);
+            }
+        }
+
+        private void AppendNonTransient(List<CardModel> result, IReadOnlyList<CardModel> zone)
+        {
+            foreach (var card in zone)
+            {
+                if (!_transientCardIds.Contains(card.CardId))
+                    result.Add(card);
             }
         }
 

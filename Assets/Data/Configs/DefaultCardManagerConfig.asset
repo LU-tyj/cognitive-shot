@@ -12,7 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4a663e360891f4ba1887efd58d982573, type: 3}
   m_Name: DefaultCardManagerConfig
   m_EditorClassIdentifier: Assembly-CSharp::Data.Card.CardManagerConfig
-  _initialDeck: []
+  _initialDeck:
+  - _card: {fileID: 11400000, guid: 0ddc9741d6fab48b6bbbc9d82360108f, type: 2}
+    _count: 5
+  - _card: {fileID: 11400000, guid: a2383936da3694538bf901093846ad13, type: 2}
+    _count: 5
   _bulletCard: {fileID: 11400000, guid: 5653db8f4ddfa400abef4a451769da39, type: 2}
   _initialHandSize: 5
   _maxHandSize: 10

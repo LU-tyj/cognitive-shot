@@ -3,6 +3,7 @@ using Data.Card;
 using Data.Effect;
 using Gameplay.Card.Zones;
 using Gameplay.Target;
+using UnityEngine;
 
 namespace Gameplay.Card
 {
@@ -16,6 +17,8 @@ namespace Gameplay.Card
         public CardDataSo Data             => _data;
         public IReadOnlyList<IEffect> Effects => _effects;
         public string CardName             => _data.CardName;
+        public string CardDescription      => _data.CardDescription;
+        public Sprite CardIcon             => _data.CardIcon;
         public int BaseCost                => _data.BaseCost;
         public CardType Type               => _data.Type;
         public CardSuit Suits              => _data.Suits;
