@@ -20,6 +20,7 @@ namespace Gameplay.Data
             Model.ScanAreaAdded += OnScanAreaAdded;
             Model.ScanAreasCleared += OnScanAreasCleared;
             Model.NodesChanged += OnNodesChanged;
+            Model.ScanAreaCountsChanged += OnScanAreaCountsChanged;
 
             _view.Initialize(Model, _localPlayerId);
         }
@@ -30,6 +31,7 @@ namespace Gameplay.Data
             Model.ScanAreaAdded -= OnScanAreaAdded;
             Model.ScanAreasCleared -= OnScanAreasCleared;
             Model.NodesChanged -= OnNodesChanged;
+            Model.ScanAreaCountsChanged -= OnScanAreaCountsChanged;
         }
 
         #region Model 事件 → View 调用
@@ -48,6 +50,11 @@ namespace Gameplay.Data
         {
             foreach (var nid in nodeIds)
                 _view.NodeViews[nid].RefreshVisuals();
+        }
+
+        private void OnScanAreaCountsChanged(int[] groupIds)
+        {
+            _view.RefreshBadgeCounts(groupIds);
         }
 
         #endregion

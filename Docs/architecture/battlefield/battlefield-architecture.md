@@ -1,7 +1,7 @@
 ---
 title: BattleField 架构设计文档
 status: draft
-last_updated: 2026-09-19
+last_updated: 2026-09-22
 last_published: null
 related:
   - Docs/gdd/systems/03-battlefield-node-system.md
@@ -12,7 +12,7 @@ related:
 # BattleField 架构设计文档
 
 **项目：** Cognitive Shot
-**版本：** v3.2
+**版本：** v3.4
 **状态：** Draft
 **最后更新：** 2026-08-15
 
@@ -44,18 +44,20 @@ related:
 | | `AddScanArea(nodes, type, coreCount)` | 添加扫描区域（返回 scanGroupId + affectedNodeIds，内部广播 ScanAreaAdded） |
 | | `ClearEphemeralAreas()` / `ClearAreas(type)` | 清除扫描区域（返回 affectedNodeIds，内部广播 ScanAreasCleared） |
 | | `ResetAll()` | 重置全部数据 |
-| | `ScanAreaAdded` / `ScanAreasCleared` / `NodesChanged` | 变更事件（§10.4） |
+| | `ScanAreaAdded` / `ScanAreasCleared` / `NodesChanged` / `ScanAreaCountsChanged` | 变更事件（§10.4） |
 | **BattleFieldController** | `Model` | 创建的 Model（BattleManager.Start 从此获取） |
 | **BattleFieldView** | `Model` / `NodeViews` | 数据模型（只读）/ 所有 NodeView 引用 |
 | | `AddScanOverlayVisual(scanGroupId, type, coreCount, nodes)` | 添加扫描叠层视觉（纯视觉，由 Controller 调用） |
 | | `Initialize(model, localPlayerId)` | 由 Controller 注入 Model 并建网格（§9.3） |
 | | `ClearOverlayVisuals(type, groupIds, nodeIds)` | 清除叠层视觉（纯视觉，由 Controller 调用） |
+| | `RefreshBadgeCounts(groupIds)` | 刷新徽章数字（纯视觉，由 Controller 调用） |
 | | `SetNodeOverlay(nodeId, type)` / `ClearNodeOverlay(nodeId)` / `RefreshNodeOverlay(nodeId)` | 单节点叠层管理（Badge hover 用） |
 | **NodeModel** | `NodeId` / `Row` / `Col` | 位置标识 |
 | | `InfoState` / `IsDestroyed` | 状态 |
 | | `Cores` / `HasRealCore` / `TotalCoreCount` / `HasAnyCore` | 核心查询 |
 | | `AddCore(...)` / `RemoveCore(coreId)` / `FindCore(coreId)` | 核心修改（由 BattleFieldModel 调用） |
-| | `SetDetected(bool)` / `SetDestroyed(bool)` | 状态修改（由 BattleFieldModel 调用） |
+| | `SetDetected(bool)` / `Destroy()` | 状态修改（由 BattleFieldModel 调用） |
+| | `NodeCoreChange` | 核心数量变化事件（nodeId + 当前核心总数，§5.5） |
 | **NodeView** | `Model` / `SetViewingPlayerId(id)` | 数据绑定 |
 | | `SetOverlayImage(sprite, color)` | 叠层 Image setter（Badge hover 用） |
 | | `SetHighlight(state)` / `ShowGroupOutline(bool)` | 高亮控制 |
@@ -66,8 +68,8 @@ related:
 | | `GetNeighborhood` / `GetCross` / `GetSector` / `GetRow` / `GetColumn` / `GetPath` | 区域查询 |
 | **BattleFieldConfig** | `GridRows` / `GridCols` | 棋盘尺寸（默认 5） |
 | | `CellSize` / `CellSpacing` / `GridOrigin` | 布局参数 |
-| | `PencilStrokeSprite` / `SolidOverlaySprite` / `DestroyedSprite` | 叠层 Sprite |
-| | `EphemeralOverlayColor` / `PersistentOverlayColor` / `DestroyedOverlayColor` | 叠层颜色 |
+| | `PencilStrokeSprite` / `SolidOverlaySprite` | 叠层 Sprite |
+| | `EphemeralOverlayColor` / `PersistentOverlayColor` | 叠层颜色 |
 
 ### 核心设计决策
 
@@ -217,12 +219,11 @@ NodeViews[7].Model             ──────┘
 ```csharp
 namespace Gameplay.BattleField
 {
-    /// 叠层类型。使用生命周期语义命名——颜色是视觉层的映射。
+    /// 叠层类型。使用生命周期语义命名——颜色是视觉层的映射。仅扫描产生叠层。
     public enum OverlayType
     {
         Ephemeral,   // 回合结束时清除（GDD 视觉：黄色铅笔划痕）
-        Persistent,  // 跨回合保留（GDD 视觉：绿色半透明）
-        Destroyed    // 永久摧毁（GDD 视觉：红色）
+        Persistent   // 跨回合保留（GDD 视觉：绿色半透明）
     }
 
     public enum InfoState
@@ -250,7 +251,7 @@ public struct CoreInfo
 public class ScanAreaData
 {
     public int ScanGroupId;             // 唯一 ID
-    public OverlayType Type;            // Ephemeral / Persistent / Destroyed
+    public OverlayType Type;            // Ephemeral / Persistent
     public int CoreCount;               // 该区域核心总数
     public HashSet<int> CoveredNodeIds; // 覆盖的 NodeId 集合
 }
@@ -258,7 +259,7 @@ public class ScanAreaData
 
 **CoreInfo 位于 `OverlayType.cs`，不在 `Core/CoreInfo.cs`。** 编译单元内聚原则：CoreInfo 与 ScanAreaData 共处同一文件。
 
-**叠层优先级：** Destroyed(3) > Persistent(2) > Ephemeral(1)。由 `BattleFieldModel.GetEffectiveOverlay(nodeId)` 解析。
+**叠层优先级：** Persistent(2) > Ephemeral(1)。由 `BattleFieldModel.GetEffectiveOverlay(nodeId)` 解析。
 
 ---
 
@@ -317,14 +318,14 @@ public void AddCore(CoreInfo core);
 public bool RemoveCore(int coreId);
 public bool FindCore(int coreId);           // 根据 coreId 查找核心是否存在
 public void SetDetected(bool isDetected);   // 设置 InfoState
-public void SetDestroyed(bool isDestroyed); // 设置 IsDestroyed + InfoState
+public void Destroy();                      // 清空全部核心 + 标记摧毁（被摧毁节点永久退出战斗）
 ```
 
-`SetDetected` / `SetDestroyed` 接收 bool 参数，支持双向设置（当前仅使用 true 方向，但接口保留灵活性）。
+`AddCore` / `RemoveCore` / `Destroy` 会广播 `NodeCoreChange(nodeId, coreCount)`（nodeId、变更后的核心总数；`Destroy` 在无核心时不广播）。BattleFieldModel 订阅该事件重算扫描区域计数（§8.5）。核心清空与摧毁标记是同一个操作——`Destroy` 内部完成，调用方不拆开执行。
 
 ### 5.6 职责边界
 
-**做：** 维护核心列表、InfoState、IsDestroyed；提供派生查询；实现 ITarget
+**做：** 维护核心列表、InfoState、IsDestroyed；核心数量变化时广播 NodeCoreChange；提供派生查询；实现 ITarget
 
 **不做：** 不持有叠层数据；不持有 GameObject/MonoBehaviour 引用；不处理输入；不订阅 EventBus
 
@@ -550,10 +551,11 @@ public BattleFieldModel(BattleFieldConfig config)
     NodeModels = new NodeModel[count];
     for (int i = 0; i < count; i++)
         NodeModels[i] = new NodeModel(i, _gridCols);
+    SubscribeAllNodes();   // 订阅每个 NodeModel 的 NodeCoreChange
 }
 ```
 
-接收 Config 以确定棋盘尺寸，传递给 NodeModel 构造。
+接收 Config 以确定棋盘尺寸，传递给 NodeModel 构造。`ResetAll` 重建 NodeModel 数组前先 `UnsubscribeAllNodes()`、重建后重新 `SubscribeAllNodes()`。
 
 ### 8.3 查询方法
 
@@ -589,7 +591,6 @@ public (int scanGroupId, int[] affectedNodeIds) AddScanArea(
 {
     // 内部：创建 ScanAreaData，更新 _scanAreas 和 _nodeToScanGroups
     // 对每个节点调 SetDetected(true)
-    // 若 type == Destroyed，额外调 SetDestroyed(true)
 }
 
 // 清除 Ephemeral 扫描区域。返回受影响的 NodeId 列表。
@@ -603,13 +604,44 @@ public void PlaceCore(int nodeId, CoreInfo core);
 public (NodeModel from, NodeModel to) MoveCore(int fromNodeId, int toNodeId, int coreId);
 public NodeModel RemoveCore(int nodeId, int coreId);
 
+// 节点摧毁（NodeModel.Destroy 清核心 + 置标志，广播 NodesChanged）
+public void DestroyNode(int nodeId);
+
 // 重置
 public void ResetAll();
 ```
 
-### 8.5 职责边界
+### 8.5 核心变动 → 扫描计数重算
 
-**做：** 持有 NodeModel[25] + ScanAreaData 字典；跨节点查询；Overlay/核心数据操作；返回变更列表供 View 刷新
+`NodeModel.NodeCoreChange` 是扫描区域计数更新的唯一触发源：核心放置、移动（移除+添加）、单核心移除、摧毁清空都会广播，BattleFieldModel 统一响应：
+
+```csharp
+private void OnNodeCoresChanged(int nodeId, int coreCount)
+{
+    if (!_nodeToScanGroups.TryGetValue(nodeId, out var groups)) return;
+
+    var changed = new List<int>();
+    foreach (var gid in groups)
+    {
+        var area = _scanAreas[gid];
+        int newCount = CountCoresInNodes(GetNodesByScanGroup(gid));
+        if (newCount == area.CoreCount) continue;   // 计数未变不广播
+        area.CoreCount = newCount;
+        changed.Add(gid);
+    }
+
+    if (changed.Count > 0)
+        ScanAreaCountsChanged?.Invoke(changed.ToArray());
+}
+```
+
+- 用 `_nodeToScanGroups` 反查覆盖该节点的扫描组，逐组从头重算（幂等，无增量漂移）
+- 只广播计数实际变化的组，避免未变化的徽章做无谓动画
+- 摧毁节点核心已被 `Destroy()` 清空，`CountCoresInNodes` 无需过滤 `IsDestroyed`
+
+### 8.6 职责边界
+
+**做：** 持有 NodeModel[25] + ScanAreaData 字典；跨节点查询；Overlay/核心数据操作；订阅 NodeCoreChange 重算扫描计数；返回变更列表供 View 刷新
 
 **不做：** 不持有 MonoBehaviour/GameObject 引用；不操作 View；不处理输入；不订阅 EventBus
 
@@ -754,7 +786,6 @@ private Sprite GetOverlaySpriteByType(OverlayType type) => type switch
 {
     OverlayType.Ephemeral => _config.PencilStrokeSprite,
     OverlayType.Persistent => _config.SolidOverlaySprite,
-    OverlayType.Destroyed => _config.DestroyedSprite,
     _ => null
 };
 
@@ -762,7 +793,6 @@ private Color GetOverlayColorByType(OverlayType type) => type switch
 {
     OverlayType.Ephemeral => _config.EphemeralOverlayColor,
     OverlayType.Persistent => _config.PersistentOverlayColor,
-    OverlayType.Destroyed => _config.DestroyedOverlayColor,
     _ => Color.clear
 };
 
@@ -875,7 +905,7 @@ public void ClearOverlayVisuals(OverlayType type, int[] clearedGroupIds, int[] a
 
 ### 9.12 职责边界
 
-**做：** 网格创建；ScanAreaOverlay 逐节点实例化 + 对象池；Badge 对象池；Badge hover 高亮（overlay alpha + group outline）
+**做：** 网格创建；ScanAreaOverlay 逐节点实例化 + 对象池；Badge 对象池；Badge hover 高亮（overlay alpha + group outline）；Badge 数字刷新（RefreshBadgeCounts）
 
 **不做：** 不创建 Model（由 Controller 注入）；不订阅 EventBus；不写数据；不处理"何时画"的决策
 
@@ -920,7 +950,10 @@ BattleFieldModel（纯 C# 数据）──(变更事件)──▶ BattleFieldCont
         ScanAreaAdded                          (事件 → 视觉调度)          (纯视觉 API)
         ScanAreasCleared
         NodesChanged
+        ScanAreaCountsChanged
 ```
+
+NodeModel 的 `NodeCoreChange` 由 BattleFieldModel 订阅（内部事件，不越过 Controller），重算后以 `ScanAreaCountsChanged` 对外广播。
 
 Controller **不**被外部直接调用——它是纯 Model 事件消费者。它持有的引用方向：
 
@@ -951,6 +984,7 @@ namespace Gameplay.BattleField
             Model.ScanAreaAdded += OnScanAreaAdded;
             Model.ScanAreasCleared += OnScanAreasCleared;
             Model.NodesChanged += OnNodesChanged;
+            Model.ScanAreaCountsChanged += OnScanAreaCountsChanged;
 
             // 3. 初始化 View（View 不再创建 Model、不再订阅 EventBus）
             _view.Initialize(Model, _localPlayerId);
@@ -962,6 +996,7 @@ namespace Gameplay.BattleField
             Model.ScanAreaAdded -= OnScanAreaAdded;
             Model.ScanAreasCleared -= OnScanAreasCleared;
             Model.NodesChanged -= OnNodesChanged;
+            Model.ScanAreaCountsChanged -= OnScanAreaCountsChanged;
         }
 
         #region Model 事件 → View 调用
@@ -982,15 +1017,20 @@ namespace Gameplay.BattleField
                 _view.NodeViews[nid].RefreshVisuals();
         }
 
+        private void OnScanAreaCountsChanged(int[] groupIds)
+        {
+            _view.RefreshBadgeCounts(groupIds);
+        }
+
         #endregion
     }
 }
 ```
 
-### 10.4 需要新增的 Model 变更事件
+### 10.4 Model 变更事件
 
 ```csharp
-// BattleFieldModel 新增 C# 变更事件（非 EventBus）。写方法内部广播，
+// BattleFieldModel 的 C# 变更事件（非 EventBus）。写方法内部广播，
 // Controller 订阅后驱动 View。事件负载携带 View 渲染所需的全部参数。
 
 /// 扫描区域添加。AddScanArea() 成功后广播。
@@ -1004,18 +1044,23 @@ public event Action<OverlayType, int[], int[]> ScanAreasCleared;
 
 /// 节点状态变化（核心放置/移动/移除/摧毁）。PlaceCore/MoveCore/RemoveCore/DestroyNode 广播。
 public event Action<int[]> NodesChanged;
+
+/// 扫描区域核心计数变化。OnNodeCoresChanged 重算后仅广播计数实际变化的组。
+public event Action<int[]> ScanAreaCountsChanged;
+// scanGroupIds
 ```
 
 实现注意：
 
-- `ClearEphemeralAreas()` / `ClearAreas()` 的返回需扩展为同时返回 `clearedGroupIds` 与 `affectedNodeIds`（或改由事件负载携带）。
-- 节点摧毁需经 Model 层方法（新增 `BattleFieldModel.DestroyNode(nodeId)`），外部不再直接调 `NodeModel.SetDestroyed`——否则 `NodesChanged` 不会触发。`DamageAction` 将改走 Model 层。
-- 原计划（v2.2）中的 `ScanEffectEvent` / `CorePlacedEvent` 取消：卡牌效果经 ActionQueue 中的 GameAction 直接写 Model，Model 事件驱动视觉；核心部署由部署系统（未实现）走 BM 门面写 Model。
+- `ClearEphemeralAreas()` / `ClearAreas()` 同时返回 `clearedGroupIds` 与 `affectedNodeIds`，由事件负载携带。
+- 节点摧毁经 Model 层方法 `BattleFieldModel.DestroyNode(nodeId)`，内部调 `NodeModel.Destroy()` 统一清核心并置摧毁标志；外部不直接调 NodeModel 写方法。
+- 核心变动经 `NodeModel.NodeCoreChange` 上报 Model 重算（§8.5），`ScanAreaCountsChanged` 是重算后的对外事件。
+- 卡牌效果经 ActionQueue 中的 GameAction 直接写 Model，Model 事件驱动视觉；核心部署由部署系统走 BM 门面写 Model。
 
-### 10.5 View 需要新增的纯视觉方法
+### 10.5 View 的纯视觉方法
 
 ```csharp
-// 以下方法在 BattleFieldView 中新增，供 Controller 调用
+// 以下方法在 BattleFieldView 中，供 Controller 调用
 
 /// 添加扫描叠层视觉。数据层（coreCount / scanGroupId）已由 Model 操作完成。
 public void AddScanOverlayVisual(int scanGroupId, OverlayType type, int coreCount, NodeModel[] nodes)
@@ -1029,6 +1074,12 @@ public void ClearOverlayVisuals(OverlayType type, int[] clearedGroupIds, int[] a
 {
     // 遍历 clearedGroupIds → Badge/Overlay DOFade → 回收池
     // 遍历 affectedNodeIds → RefreshNodeOverlay + RefreshVisuals
+}
+
+/// 刷新徽章数字。计数以 Model 的 ScanAreaData.CoreCount 为准，仅视觉操作。
+public void RefreshBadgeCounts(int[] groupIds)
+{
+    // 遍历 groupIds → badge.UpdateCount(Model.GetScanArea(gid).CoreCount)
 }
 ```
 
@@ -1099,15 +1150,16 @@ public class Badge : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 
     public void UpdateCount(int coreCount)
     {
+        if (coreCount <= 0) { gameObject.SetActive(false); return; }
+        gameObject.SetActive(true);
         _countText.text = $"x{coreCount}";
-        gameObject.SetActive(coreCount > 0);
+        transform.DOPunchScale(Vector3.one * 0.3f, 0.3f);   // 数字更新弹跳
     }
 
     private static Color GetBadgeColor(OverlayType type) => type switch
     {
         OverlayType.Ephemeral => new Color(1f, 0.9f, 0.3f),
         OverlayType.Persistent => new Color(0.3f, 0.9f, 0.3f),
-        OverlayType.Destroyed => new Color(0.9f, 0.2f, 0.2f),
         _ => Color.gray
     };
 
@@ -1147,11 +1199,14 @@ public struct TurnPhaseEvent : IEvent { public TurnPhase Phase; }
 
 > **注意：** `OverlayAddedEvent` / `OverlayBatchClearedEvent` 已于 v3.2 移除——被 BattleFieldModel 的 C# 变更事件（§10.4）取代。`TurnPhase` 枚举已更新为 5 值（见 turn-system-architecture.md）。
 
-### 12.2 Model 变更事件（v3.2 已实现）
+### 12.2 Model 变更事件
 
 ```csharp
 // BattleFieldModel 的 C# 变更事件（非 EventBus，定义见 §10.4）：
-//   ScanAreaAdded / ScanAreasCleared / NodesChanged
+//   ScanAreaAdded / ScanAreasCleared / NodesChanged / ScanAreaCountsChanged
+
+// NodeModel 的 C# 变更事件（BattleFieldModel 内部订阅，定义见 §5.5）：
+//   NodeCoreChange(nodeId, coreCount)
 ```
 
 ### 12.3 计划新增（回合系统用）
@@ -1229,6 +1284,22 @@ CardSystem
     └─→ BattleFieldView.OnBadgeHovered(scanGroupId)   // 纯视觉，保留在 View
             ├─→ 该 scanGroup 的 overlay alpha → 0.85f
             └─→ 遍历 groupNodes → NodeView.ShowGroupOutline(true)
+```
+
+### 13.5 核心变动 → 徽章数字更新
+
+```
+核心变动（PlaceCore / MoveCore / RemoveCore / DestroyNode）
+    │  NodeModel.AddCore / RemoveCore / Destroy()
+    │      └─→ NodeCoreChange(nodeId, coreCount) 事件
+    │              └─→ BattleFieldModel.OnNodeCoresChanged(nodeId, coreCount)
+    │                      ├─→ _nodeToScanGroups 反查覆盖该节点的扫描组
+    │                      ├─→ 逐组重算 CoreCount（CountCoresInNodes）
+    │                      └─→ ScanAreaCountsChanged(changedGroupIds) 事件（仅计数变化的组）
+    │                              └─→ BattleFieldController.OnScanAreaCountsChanged(...)
+    │                                      └─→ View.RefreshBadgeCounts(groupIds)
+    │                                              └─→ Badge.UpdateCount(coreCount)
+    │                                                      （DOTween 弹跳；0 时隐藏）
 ```
 
 ---
@@ -1338,7 +1409,7 @@ Assets/Settings/
 | `_cellSize = 120f` | BattleFieldView | 硬编码默认值，调整需改 Prefab |
 | `_gridOrigin = (-240, 180)` | BattleFieldView | 与 cellSize 隐含耦合（origin 恰好 = `-(cellSize * 2), cellSize * 1.5`），改一个不改另一个会错位 |
 | `GridSize = 5` | BoardGeometry（const） | 写死在静态类中，BattleFieldModel 也写死 `new NodeModel[25]` |
-| Overlay sprites × 3 | BattleFieldView | 视觉资源配置与布局参数混在同一组件 |
+| Overlay sprites × 2 | BattleFieldView | 视觉资源配置与布局参数混在同一组件 |
 
 **目标：** 将所有可配置的布局参数集中到一个 `BattleFieldConfig : ScriptableObject` 中。BattleFieldView 和 BoardGeometry 改为从 Config 读取，而非各自持有 hardcoded 值。
 
@@ -1373,11 +1444,9 @@ namespace Gameplay.BattleField
         [Header("Overlay Visuals")]
         public Sprite PencilStrokeSprite;
         public Sprite SolidOverlaySprite;
-        public Sprite DestroyedSprite;
 
         public Color EphemeralOverlayColor = new Color(1f, 1f, 0.6f, 0.4f);
         public Color PersistentOverlayColor = new Color(0.4f, 1f, 0.4f, 0.3f);
-        public Color DestroyedOverlayColor = new Color(1f, 0.2f, 0.2f, 0.6f);
     }
 }
 ```
@@ -1390,8 +1459,8 @@ namespace Gameplay.BattleField
 | `CellSize` | 已有参数，从 View 迁移到 Config |
 | `CellSpacing` | **新增。** 当前无间距——单元格紧贴排列（`col * cellSize`）。加入间距后位置计算变为 `col * (cellSize + spacing)`，便于未来调整格子密度 |
 | `GridOrigin` | 已有参数，从 View 迁移到 Config |
-| Overlay sprites × 3 | 已有参数，从 View 迁移到 Config。这些是数据（哪个类型对应哪个 sprite），不是 View 状态 |
-| Overlay colors × 3 | 已有参数，从 View 迁移到 Config |
+| Overlay sprites × 2 | 已有参数，从 View 迁移到 Config。这些是数据（哪个类型对应哪个 sprite），不是 View 状态 |
+| Overlay colors × 2 | 已有参数，从 View 迁移到 Config |
 
 **不放入 Config 的内容：**
 
@@ -1498,7 +1567,6 @@ private Sprite GetOverlaySpriteByType(OverlayType type) => type switch
 {
     OverlayType.Ephemeral => _config.PencilStrokeSprite,
     OverlayType.Persistent => _config.SolidOverlaySprite,
-    OverlayType.Destroyed => _config.DestroyedSprite,
     _ => null
 };
 ```
@@ -1546,3 +1614,5 @@ public Vector2 GetCenteredOrigin()
 | 2026-08-06 | v3.0：实现 BattleFieldConfig SO（Grid/Layout/Overlay Visuals 集中管理）；BoardGeometry 改为静态可注入属性；NodeModel 接收 gridCols；BattleFieldModel 接收 Config；叠层视觉改为 ScanAreaOverlay 逐节点实例化 + 对象池（不再使用 NodeView.SetOverlayImage）；Badge hover 改用 overlay alpha + ShowGroupOutline；新增 Public API 速查表；新增 ScanAreaOverlay.cs；Config asset 位于 Assets/Settings/ |
 | 2026-08-15 | v3.1：BattleFieldController 设计确认 MVP——订阅 Model C# 变更事件（ScanAreaAdded / ScanAreasCleared / NodesChanged），不订阅 EventBus、不写数据；Model 由 Controller 创建（模块自包含），BattleManager.Start 从中获取引用；View 移除 EventBus 订阅与数据层操作，新增 Initialize / AddScanOverlayVisual / ClearOverlayVisuals 纯视觉方法；ScanEffectEvent / CorePlacedEvent 计划取消；OverlayAddedEvent / OverlayBatchClearedEvent 由 Model 事件取代；回合结束清除改由 BM.EndPlayerTurn 写 Model 触发 |
 | 2026-08-15 | v3.2：MVP 重构落地。Model 新增 ScanAreaAdded / ScanAreasCleared / NodesChanged 事件 + DestroyNode，所有写方法内部广播；新建 BattleFieldController（创建 Model、订阅事件、驱动 View）；View 纯被动化（Initialize / AddScanOverlayVisual / ClearOverlayVisuals，移除 Awake 创建 Model、EventBus 订阅与 Overlay 事件发布）；EventBus 移除 OverlayAddedEvent / OverlayBatchClearedEvent；DamageAction 改走 Model.DestroyNode；BattleManager.Start 改为从 Controller 获取 Model；TestInitiator 改走 ActionQueue / Model 写方法并删除手动 RefreshVisuals |
+| 2026-09-22 | v3.3：NodeModel 增加 NodeCoreChange 事件（AddCore/RemoveCore/Destroy 广播 nodeId + 核心总数），新增 Destroy() 统一清核心并置摧毁（移除 SetDestroyed）；BattleFieldModel 构造/ResetAll 订阅退订节点事件，OnNodeCoresChanged 反查覆盖扫描组重算 CoreCount 并广播 ScanAreaCountsChanged（仅计数变化的组）；DestroyNode 改走 NodeModel.Destroy；Controller 转发 ScanAreaCountsChanged → View.RefreshBadgeCounts → Badge.UpdateCount（DOTween 弹跳 + 归零隐藏） |
+| 2026-09-22 | v3.4：OverlayType 移除 Destroyed（摧毁不再作为扫描叠层类型——摧毁是节点状态，视觉由 NodeView 按 IsDestroyed 底色渲染，叠层仅扫描产生）；BattleFieldModel 删除 AddScanArea 摧毁分支与 Priority 红色档；BattleFieldConfig 移除 DestroyedSprite / DestroyedOverlayColor；测试面板移除红色扫描选项 |

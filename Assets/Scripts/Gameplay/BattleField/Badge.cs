@@ -3,6 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using System;
+using DG.Tweening;
 
 namespace Gameplay.Data
 {
@@ -25,14 +26,21 @@ namespace Gameplay.Data
 
         public void UpdateCount(int coreCount)
         {
+            if (coreCount <= 0)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+
+            gameObject.SetActive(true);
             _countText.text = $"x{coreCount}";
+            transform.DOPunchScale(Vector3.one * 0.3f, 0.3f);
         }
 
         private static Color GetBadgeColor(OverlayType type) => type switch
         {
             OverlayType.Ephemeral => new Color(1f, 0.9f, 0.3f),
             OverlayType.Persistent => new Color(0.3f, 0.9f, 0.3f),
-            OverlayType.Destroyed => new Color(0.9f, 0.2f, 0.2f),
             _ => Color.gray
         };
 

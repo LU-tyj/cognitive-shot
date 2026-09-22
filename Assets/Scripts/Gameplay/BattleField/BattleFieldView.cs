@@ -173,6 +173,19 @@ namespace Gameplay.Data
                 NodeViews[nid].RefreshVisuals();
             }
         }
+
+        /// <summary>刷新徽章数字（核心变动重算后由 Controller 转发）。仅视觉操作，计数以 Model 的 ScanAreaData.CoreCount 为准。</summary>
+        public void RefreshBadgeCounts(int[] groupIds)
+        {
+            foreach (var gid in groupIds)
+            {
+                var area = Model.GetScanArea(gid);
+                if (area == null) continue;
+
+                if (_scanGroupToBadge.TryGetValue(gid, out var badgeGo))
+                    badgeGo.GetComponent<Badge>().UpdateCount(area.CoreCount);
+            }
+        }
         #endregion
 
         #region 选择会话模式
@@ -282,7 +295,6 @@ namespace Gameplay.Data
         {
             OverlayType.Ephemeral => _config.PencilStrokeSprite,
             OverlayType.Persistent => _config.SolidOverlaySprite,
-            OverlayType.Destroyed => _config.DestroyedSprite,
             _ => null
         };
 
@@ -290,7 +302,6 @@ namespace Gameplay.Data
         {
             OverlayType.Ephemeral => _config.EphemeralOverlayColor,
             OverlayType.Persistent => _config.PersistentOverlayColor,
-            OverlayType.Destroyed => _config.DestroyedOverlayColor,
             _ => Color.clear
         };
 

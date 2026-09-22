@@ -46,7 +46,7 @@ namespace Gameplay.Data
         private void Awake()
         {
             _rng = new System.Random();
-            _overlayTypeNames = new[] { "Ephemeral (黄/临时)", "Persistent (绿/持续)", "Destroyed (红/摧毁)" };
+            _overlayTypeNames = new[] { "Ephemeral (黄/临时)", "Persistent (绿/持续)" };
             _onPlayerTurnStarted = new EventBinding<PlayerTurnStartedEvent>(_ => _currentPhaseLabel = "玩家回合");
             _onPlayerTurnEnded = new EventBinding<PlayerTurnEndedEvent>(_ => _currentPhaseLabel = "非玩家回合");
             EventBus<PlayerTurnStartedEvent>.Subscribe(_onPlayerTurnStarted);
@@ -94,9 +94,7 @@ namespace Gameplay.Data
             _selectedOverlayType = _selectedOverlayIndex switch
             {
                 0 => OverlayType.Ephemeral,
-                1 => OverlayType.Persistent,
-                2 => OverlayType.Destroyed,
-                _ => OverlayType.Ephemeral
+                _ => OverlayType.Persistent
             };
 
             GUILayout.Space(6);
@@ -314,7 +312,6 @@ namespace Gameplay.Data
                 {
                     OverlayType.Ephemeral => Color.Lerp(bgColor, Color.yellow, 0.5f),
                     OverlayType.Persistent => Color.Lerp(bgColor, Color.green, 0.4f),
-                    OverlayType.Destroyed => Color.Lerp(bgColor, Color.red, 0.6f),
                     _ => bgColor
                 };
             }

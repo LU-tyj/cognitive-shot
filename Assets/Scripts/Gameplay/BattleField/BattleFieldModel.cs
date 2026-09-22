@@ -24,6 +24,9 @@ namespace Gameplay.Data
 
         /// <summary>节点状态变化（核心放置/移动/移除/摧毁/重置）。</summary>
         public event Action<int[]> NodesChanged;
+
+        /// <summary>扫描区域核心计数变化。OnNodeCoresChanged 重算后仅广播计数实际变化的组。</summary>
+        public event Action<int[]> ScanAreaCountsChanged;
         #endregion
 
         #region Public API
@@ -38,18 +41,20 @@ namespace Gameplay.Data
             NodeModels = new NodeModel[count];
             for (int i = 0; i < count; i++)
                 NodeModels[i] = new NodeModel(i, _gridCols);
+            SubscribeAllNodes();
         }
 
         public void ResetAll()
         {
             ClearAreas(OverlayType.Ephemeral);
             ClearAreas(OverlayType.Persistent);
-            ClearAreas(OverlayType.Destroyed);
             _nextScanGroupId = 1;
 
             int count = _gridRows * _gridCols;
+            UnsubscribeAllNodes();
             for (int i = 0; i < count; i++)
                 NodeModels[i] = new NodeModel(i, _gridCols);
+            SubscribeAllNodes();
 
             var allIds = new int[count];
             for (int i = 0; i < count; i++) allIds[i] = i;
@@ -129,7 +134,6 @@ namespace Gameplay.Data
 
         private static int Priority(OverlayType t) => t switch
         {
-            OverlayType.Destroyed => 3,
             OverlayType.Persistent => 2,
             OverlayType.Ephemeral => 1,
             _ => 0
@@ -159,10 +163,7 @@ namespace Gameplay.Data
                     _nodeToScanGroups[nid] = new List<int>();
                 _nodeToScanGroups[nid].Add(groupId);
 
-                var node = NodeModels[nid];
-                node.SetDetected(true);
-                if (type == OverlayType.Destroyed)
-                    node.SetDestroyed(true);
+                NodeModels[nid].SetDetected(true);
             }
 
             var affectedNodeIds = nodeIds.ToArray();
@@ -217,6 +218,38 @@ namespace Gameplay.Data
         }
         #endregion
 
+        #region Node 核心变更订阅与扫描计数重算
+        private void SubscribeAllNodes()
+        {
+            foreach (var n in NodeModels)
+                n.NodeCoreChange += OnNodeCoresChanged;
+        }
+
+        private void UnsubscribeAllNodes()
+        {
+            foreach (var n in NodeModels)
+                n.NodeCoreChange -= OnNodeCoresChanged;
+        }
+
+        private void OnNodeCoresChanged(int nodeId, int coreCount)
+        {
+            if (!_nodeToScanGroups.TryGetValue(nodeId, out var groups)) return;
+
+            var changed = new List<int>();
+            foreach (var gid in groups)
+            {
+                var area = _scanAreas[gid];
+                int newCount = CountCoresInNodes(GetNodesByScanGroup(gid));
+                if (newCount == area.CoreCount) continue;
+                area.CoreCount = newCount;
+                changed.Add(gid);
+            }
+
+            if (changed.Count > 0)
+                ScanAreaCountsChanged?.Invoke(changed.ToArray());
+        }
+        #endregion
+
         #region Core 处理方法
         public void PlaceCore(int nodeId, CoreInfo core)
         {
@@ -244,7 +277,7 @@ namespace Gameplay.Data
 
         public void DestroyNode(int nodeId)
         {
-            NodeModels[nodeId].SetDestroyed(true);
+            NodeModels[nodeId].Destroy();
             NodesChanged?.Invoke(new[] { nodeId });
         }
         #endregion

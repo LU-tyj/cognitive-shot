@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cognitive Shot（认知射击）— 完整游戏设计文档 GDD v2.11</title>
+<title>Cognitive Shot（认知射击）— 完整游戏设计文档 GDD v2.12</title>
 <style>
   :root {
     --bg: #1a1a2e;
@@ -151,7 +151,7 @@
 <body>
 
 <nav id="toc">
-  <h2>GDD v2.11</h2>
+  <h2>GDD v2.12</h2>
   <a class="chapter" href="#ch1">第一章 · 游戏概述</a>
   <a class="section" href="#s1.1">1.1 游戏类型与定位</a>
   <a class="section" href="#s1.2">1.2 核心体验</a>
@@ -216,7 +216,7 @@
 <main>
 
 <h1>Cognitive Shot（认知射击）</h1>
-<p>完整游戏设计文档 · GDD v2.11 · 2026-09-20 更新 · 5 Agent 协作产出</p>
+<p>完整游戏设计文档 · GDD v2.12 · 2026-09-22 更新 · 5 Agent 协作产出</p>
 
 <div class="callout warn">
 <strong>v2.1 重大设计转向（2026-06-29）：</strong>从"类杀戮尖塔能量费用制"转向"类邪恶冥刻代价献祭制"。核心变更：取消能量/费用机制 → 代价系统（Sacrifice）+ 子弹（Bullet）+ 有限牌库耗尽；确立黑暗童话手绘世界观；战后双向结算（核心损失=代价 + 核心剩余=奖励）。单矩阵架构已确认（§3.4）。以下章节中标注 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 新增</span> 或 <span class="badge" style="background:var(--accent);color:#fff;">v2.1 修订</span> 的为本次更新内容。未标注章节保留 v2.0 原文，待后续对齐。
@@ -567,6 +567,7 @@
 
 <div class="callout warn">
 <strong>本章已被多次设计讨论重写。</strong><br>
+<span class="badge" style="background:var(--scout);color:#000;">v2.12 修订</span> <strong>（2026-09-22）：</strong>§3.2 叠层类型从三种改为两种——移除摧毁区域（摧毁是<strong>节点状态</strong>而非扫描叠层，视觉由节点自身渲染，见 §3.2.3）；§3.2.4 覆盖优先级同步调整（绿色 > 黄色）；徽章在核心被摧毁时自动重算数字的机制保留。<br>
 <span class="badge" style="background:var(--scout);color:#000;">v2.5 重写</span> <strong>（2026-07-09）：</strong>重大结构调整——(1) §3.1 棋盘简化：移除节点连接/拓扑变化，纯 5×5 棋盘；(2) §3.2 三色叠层视觉规范：黄色（Ephemeral 铅笔划痕 + 重心徽章 + 淡出动画）、绿色（Persistent 叠层 + 核心变动驱动更新）、红色（摧毁区域，最高优先级，圆圈/骷髅图标，节点不可复用）；(3) §3.3 卡牌示例同步余烬系统 + UI 统一（AI 轰炸与玩家相同视觉语言）；(4) 删除 §3.5-§3.8（信息衰减/核心管理/假信号/连接与移动）和旧 §3.10（已过时）；(5) §3.5 全新手动标记系统：UI 按钮打开手绘笔记棋盘、3 态点击循环、Run 级持久化、左侧核心计数面板；(6) §3.6 精简待讨论问题。<br>
 <span class="badge" style="background:var(--scout);color:#000;">v2.4 修订</span> <strong>（2026-07-09）：</strong>§3.2 InfoState 从 Unknown/Clear 改为 UnDetected/Detected；移除概率颜色系统。
 </div>
@@ -614,13 +615,12 @@
   <tr><td><strong>已侦测</strong></td><td>Detected</td><td>节点曾被扫描覆盖（玩家或敌方），或曾被攻击（命中/未中均算）。不可逆</td></tr>
 </table>
 
-<h4>三种扫描叠层类型总览</h4>
+<h4>两种扫描叠层类型总览</h4>
 
 <table>
   <tr><th>类型</th><th>颜色</th><th>优先级</th><th>时效</th><th>说明</th></tr>
   <tr><td><strong>普通扫描（Ephemeral）</strong></td><td>黄色</td><td>低</td><td>回合结束时消失</td><td>基础侦察牌。扫描约束仅持续至玩家回合结束</td></tr>
   <tr><td><strong>永久扫描（Persistent）</strong></td><td>绿色</td><td>中</td><td>跨回合保留</td><td>精确锁定 / AI 侦察 / 永久追踪牌。数据仅随核心变动更新</td></tr>
-  <tr><td><strong>摧毁区域</strong></td><td>红色</td><td>最高</td><td>永久</td><td>攻击/轰炸造成的节点摧毁。被摧毁节点不可再次利用</td></tr>
 </table>
 
 <h4>3.2.1 普通扫描（Ephemeral）— 黄色</h4>
@@ -665,14 +665,14 @@
 
 <p><strong>与普通扫描的视觉区分：</strong>绿色 vs 黄色，玩家一眼可知该扫描是否会跨回合保留。黄色扫描在回合结束时消失——视觉上制造"情报即将过期"的紧迫感。</p>
 
-<h4>3.2.3 摧毁区域 — 红色（最高优先级）</h4>
+<h4>3.2.3 节点摧毁视觉（节点自身渲染，非扫描叠层）</h4>
 
-<p>对应攻击/轰炸造成的节点摧毁。覆盖优先级最高。</p>
+<p>对应攻击/轰炸造成的节点摧毁。摧毁是<strong>节点状态</strong>而非扫描叠层——视觉由节点自身渲染，不属于叠层系统。</p>
 
 <p><strong>视觉表现：</strong></p>
 
 <ul>
-  <li>摧毁区域以<strong>红色叠层</strong>覆盖，覆盖优先级最高（红色 > 绿色 > 黄色）</li>
+  <li>被摧毁的节点以<strong>红色底色</strong>覆盖整个节点格</li>
   <li><strong>未命中</strong>：中心显示<strong>红色圆圈</strong>（空心），表示"此处已尝试攻击但为空节点"</li>
   <li><strong>命中</strong>：中心显示<strong>骷髅头或损坏核心图标</strong>，表示"此处核心已被摧毁"</li>
   <li><strong>被摧毁的节点不可再次利用</strong>——该节点永久退出本场战斗。不能被选为目标、不能被扫描覆盖、核心不能移入</li>
@@ -680,14 +680,12 @@
 
 <h4>3.2.4 叠层覆盖与重叠处理</h4>
 
-<p><strong>覆盖优先级：</strong>红色（摧毁） > 绿色（永久扫描） > 黄色（普通扫描）</p>
+<p><strong>覆盖优先级：</strong>绿色（永久扫描） > 黄色（普通扫描）</p>
 
-<p><strong>摧毁区域与扫描区域重叠时：</strong></p>
+<p><strong>核心变动影响扫描区域时：</strong></p>
 
 <ul>
-  <li>摧毁区域的红色叠层覆盖在扫描区域之上</li>
-  <li>若摧毁影响了该扫描区域的核心计数（核心被摧毁），<strong>核心计数徽章自动重新计算</strong>并更新数字</li>
-  <li>若红色叠层遮挡了绿色/黄色徽章，<strong>徽章通过 DOTween 自动移动</strong>至不被遮挡的可见位置</li>
+  <li>若核心变动（被摧毁 / 移动进入或离开该区域）影响了该扫描区域的核心计数，<strong>核心计数徽章自动重新计算</strong>并更新数字</li>
 </ul>
 
 <p><strong>多次扫描重叠：</strong></p>
@@ -748,7 +746,7 @@
 <p>双边透明将博弈从"猜测 AI 在做什么"升级为"知道 AI 在做什么，如何最优反制"——看到 AI 要侦察某区域 → 移动核心、抢先攻击减少 AI 行动数。</p>
 
 <div class="callout info">
-<strong>v2.5 UI 统一：</strong>AI 扫描、轰炸等所有操作的扫描/摧毁结果，均使用与玩家扫描<strong>相同的视觉语言</strong>——黄色（Ephemeral）、绿色（Persistent）、红色（摧毁）三种叠层，核心计数徽章，铅笔划痕等。双方看到的信息在视觉上完全对称。视觉规范的唯一来源为 §3.2。
+<strong>v2.5 UI 统一：</strong>AI 扫描、轰炸等所有操作的扫描/摧毁结果，均使用与玩家扫描<strong>相同的视觉语言</strong>——黄色（Ephemeral）、绿色（Persistent）两种叠层，核心计数徽章，铅笔划痕等；节点摧毁由节点自身渲染红色视觉。双方看到的信息在视觉上完全对称。视觉规范的唯一来源为 §3.2。
 </div>
 
 <!-- id: s3.4 -->
@@ -787,7 +785,7 @@
 
 <ul>
   <li><strong>探查牌结果</strong>：显示"该十字形区域有 X 个核心"（原始数字）</li>
-  <li><strong>系统可视化</strong>：扫描覆盖高亮边框 + 攻击标记 + Intent 预告（见 §3.2 三色叠层视觉规范）</li>
+  <li><strong>系统可视化</strong>：扫描覆盖高亮边框 + 攻击标记 + Intent 预告（见 §3.2 视觉规范）</li>
   <li><strong>侧边侦察日志</strong>：历史扫描记录</li>
   <li><strong>手动标记</strong>：玩家自行打标记推理（见 §3.5 手动标记与笔记系统）</li>
 </ul>
@@ -1287,7 +1285,7 @@
 
 <h3 id="s8.2">8.2 信息博弈模型 <span class="badge" style="background:var(--scout);color:#000;">v2.6 修订</span></h3>
 
-<p>认知射击的底层博弈结构是<strong>不完全信息下的渐进收窄</strong>。信息有三个维度的成本：<strong>代价成本</strong>（出牌需支付消耗/HP 等代价）、<strong>时间成本</strong>（Ephemeral 扫描仅持续至玩家回合结束，黄色叠层淡出）、<strong>信息过时风险</strong>（AI 移动核心或 Persistent 扫描数据因核心变动而更新）。三色叠层（黄=Ephemeral / 绿=Persistent / 红=摧毁）的视觉语言让信息状态一目了然——详见 §3.2。</p>
+<p>认知射击的底层博弈结构是<strong>不完全信息下的渐进收窄</strong>。信息有三个维度的成本：<strong>代价成本</strong>（出牌需支付消耗/HP 等代价）、<strong>时间成本</strong>（Ephemeral 扫描仅持续至玩家回合结束，黄色叠层淡出）、<strong>信息过时风险</strong>（AI 移动核心或 Persistent 扫描数据因核心变动而更新）。黄绿叠层（黄=Ephemeral / 绿=Persistent）与节点摧毁红色底色的视觉语言让信息状态一目了然——详见 §3.2。</p>
 
 <h4>信息收窄的阶段</h4>
 

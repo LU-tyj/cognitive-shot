@@ -25,11 +25,9 @@ namespace Gameplay.Data
         [Header("Overlay Sprites")]
         public Sprite PencilStrokeSprite;
         public Sprite SolidOverlaySprite;
-        public Sprite DestroyedSprite;
 
         [Header("Overlay Colors")]
         public Color EphemeralOverlayColor = new Color(1f, 1f, 0.6f, 0.4f);
         public Color PersistentOverlayColor = new Color(0.4f, 1f, 0.4f, 0.3f);
-        public Color DestroyedOverlayColor = new Color(1f, 0.2f, 0.2f, 0.6f);
     }
 }

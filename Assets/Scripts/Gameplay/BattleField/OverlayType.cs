@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Gameplay.Target;
 
@@ -6,8 +7,7 @@ namespace Gameplay.Data
     public enum OverlayType
     {
         Ephemeral,
-        Persistent,
-        Destroyed
+        Persistent
     }
 
     public enum InfoState
