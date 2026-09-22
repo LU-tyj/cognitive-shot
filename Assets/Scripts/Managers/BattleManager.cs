@@ -205,11 +205,12 @@ namespace Managers
 
         #endregion
 
-        /// <summary>队列结算点的胜负判定委托：复用 IsBattleOver（含部署守卫，部署前不判定战斗结束）。</summary>
-        private bool IsBattleOverCheck(GameContext ctx) => IsBattleOver;
+        
 
         #region 私有辅助方法
-
+        /// <summary>队列结算点的胜负判定委托：复用 IsBattleOver（含部署守卫，部署前不判定战斗结束）。</summary>
+        private bool IsBattleOverCheck(GameContext ctx) => IsBattleOver;
+        
         private int CountAliveRealCores(int ownerPlayerId)
         {
             if (BattlefieldModel == null) return 0;

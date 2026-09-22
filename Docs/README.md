@@ -128,6 +128,7 @@ Docs/
 - `card/card-manager-architecture.md` — CardManager 卡牌生命周期与区域管理架构设计（status: reviewing）
 - `card/cost-system-architecture.md` — CostSystem 代价系统架构设计：代价合法性判定（CanPlay / CanCompletePayment 静态纯函数），HandView 会话外 Playable 绿色描边 + TargetResolver 动态候选（status: reviewing）
 - `card/card-play-action-step-design.md` — ActionStep 出牌异步步骤编排设计：IActionStep 接口、SelectCostStep/SelectTargetStep、UniTask 桥接（status: draft）
+- `card/card-ui-show-panel-architecture.md` — 卡牌展示面板（CardUIShowPanel）架构：ShowCardPanel.prefab 滚动网格 + CardUI 卡牌格、池化展示、数据源无关 Open(list)（status: implemented）
 - `target/target-system-architecture.md` — TargetSystem 目标选择系统架构 v5.0：背景与 Target 分离（Mask 下移）、TargetingReason 显示规则、InteractState 视图交互三态、Core 随机位移（status: reviewing）
 - `infrastructure/input-ui-management-design.md` — InputManager/UIManager 交互与层级管理构思（待定，MVP 不落地，status: draft）
 - `battlefield/battlefield-architecture.md` — BattleField 架构：NodeModel/NodeView/BattleFieldModel/BattleFieldView 四类两层设计
