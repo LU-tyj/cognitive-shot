@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Gameplay.Battle.ActionQueue;
 using Gameplay.Battle.ActionQueue.Actions;
+using Managers;
 
 namespace Data.Effect
 {
@@ -13,7 +14,7 @@ namespace Data.Effect
         public override IGameAction Build(IReadOnlyList<int> selectedIds)
         {
             if (selectedIds == null || selectedIds.Count < 2) return null;
-            return new MoveCoreAction(selectedIds[0], selectedIds[1]);
+            return new MoveCoreAction(selectedIds[0], selectedIds[1], BattleManager.Instance.LocalPlayerId);
         }
     }
 }

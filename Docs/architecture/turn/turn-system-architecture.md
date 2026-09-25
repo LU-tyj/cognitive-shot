@@ -33,7 +33,7 @@ BattleManager（MonoBehaviour，Battle 作用域根，单例）
         ├─ CombatInitState   （一次性：等待双方部署核心）
         ├─ IntentState       （1.5s：AI 意图揭示，自动过渡）
         ├─ PlayerTurnState   （等待「回合结束」请求事件）
-        ├─ EnemyTurnState    （2s 占位：AI 行动序列）
+        ├─ EnemyTurnState    （广播敌方行动阶段，等待行动队列排空）
         └─ BattleEndState    （终止状态：不设 IsComplete）
 ```
 
@@ -41,14 +41,14 @@ BattleManager（MonoBehaviour，Battle 作用域根，单例）
 
 | 属性 | 可见性 | 理由 |
 |------|--------|------|
-| `ActionQueue` | public | 唯一允许跨系统直接调用的入口（§2 规则 4），CardManager / AIManager 经它入队效果 |
+| `ActionQueue` | public | 唯一允许跨系统直接调用的入口（§2 规则 4），CardManager / EnemyController 经它入队效果 |
 | `BattlefieldModel` | public get | 胜负判定 + 注入 GameAction；**外部只读——写操作只经 BM 门面或 ActionQueue** |
 | `TurnManager` | private | 无外部消费者：BM 仅在 Start/Update 驱动其生命周期；阶段显示走 `TurnPhaseEvent` 订阅 |
 
 ## 2. 数据流规则
 
 1. **State → 门面**：状态只调用 `BM.XXX()` 门面方法，不持有任何子系统引用（唯一的 `BattleManager BM` 引用由 `BattleBaseState` 提供）。
-2. **门面 → 外部**：门面方法通过 `EventBus<TurnPhaseEvent>` 广播阶段事件；子系统（CardManager / AIManager，未实现）订阅后响应。
+2. **门面 → 外部**：门面方法通过 EventBus 广播阶段事件；子系统（CardManager / EnemyController）订阅后响应。
 3. **外部 → FSM（请求事件模式）**：外部输入（按钮 / 部署完成）调用门面方法，门面广播请求事件（`CoresDeployedEvent` / `PlayerTurnEndRequestedEvent`）。等待外部输入的 State 在 `OnEnter` 订阅、`OnExit` 退订，回调中自设 `IsComplete = true`；FSM 在 `Update()` 中评估 `FuncPredicate` 完成流转。**门面不得触碰状态的 `IsComplete` 标志**——依赖方向严格为 FSM → BM 单向。
 4. **例外**：`BattleManager.ActionQueue.Enqueue(GameAction)` 是唯一允许跨系统直接调用的入口（效果顺序执行）。
 5. **Model 写入口**：`BattleFieldModel` 的写操作只发生在 BM 门面方法和 ActionQueue 中的 GameAction 内；Model 变更通过自身 C# 事件驱动 View 同步（见 battlefield-architecture.md）。
@@ -60,7 +60,7 @@ CombatInit ──(部署完成)──▶ Intent ──(1.5s 自动)──▶ Pla
      ▲                                              │（玩家回合结束）
      │                                              ▼
      └─────────────────────────── EnemyTurn ◀───────┘
-                                (2s 自动，循环回 Intent)
+                          (行动队列排空自动，循环回 Intent)
 
    任意状态 ──(双方任一真实核心全灭)──▶ BattleEnd（终止）
 ```
@@ -70,7 +70,7 @@ CombatInit ──(部署完成)──▶ Intent ──(1.5s 自动)──▶ Pla
 | CombatInit | `InitBattle()` | 收到 `CoresDeployedEvent` | 等待外部 |
 | Intent | `RevealEnemyIntent()` | 延时结束 | 1.5s |
 | PlayerTurn | `StartPlayerTurn()` | 收到 `PlayerTurnEndRequestedEvent` | 等待外部 |
-| EnemyTurn | `ExecuteEnemyTurn()` | 延时结束 | 2s（占位） |
+| EnemyTurn | `ExecuteEnemyTurn(ct)` | 行动队列排空 | 敌方行动序列时长 |
 | BattleEnd | `EndBattle()` | 不流转（终止） | 2s 结算演出 |
 
 ### 3.1 回合边界职责（原 TurnEndState 职责的重新分配）
@@ -82,20 +82,21 @@ TurnEndState 已移除：其唯一剩余工作是 0.5s 动画等待，而 Epheme
 | 清除 Ephemeral 扫描约束 | `BM.EndPlayerTurn()`（写 Model → Model 事件 → View 淡出） | 玩家回合结束 |
 | 子弹跨回合积攒 | 无需回合边界处理——子弹是一张普通卡牌，回合结束不清零（GDD §2.4.1 [v2.10 修订]） | — |
 | 手牌上限 / 牌库耗尽检查 | `BM.StartPlayerTurn()`（抽牌时机；加速终结 §5.7） | 下回合开始 |
-| 敌方临时效果清除 | EnemyTurn 完成边界（AIManager 接入点，占位） | 敌方回合结束 |
+| 敌方临时效果清除 | EnemyTurn 完成边界（接入点） | 敌方回合结束 |
 | 胜负判定 | `Any()` 全局中断，每帧评估 | 不受影响 |
 
 ## 4. BattleManager 门面方法
 
 | 方法 | 职责 | 广播 |
 |------|------|------|
-| `InitBattle()` | 发布 CombatInit 事件 | `TurnPhaseEvent(CombatInit)` |
-| `OnCoresDeployed()` | 记录 `_coresDeployed`（供 `IsBattleOver` 判定） | `CoresDeployedEvent` |
-| `RevealEnemyIntent()` | 发布 Intent 事件（AIManager 占位） | `TurnPhaseEvent(Intent)` |
-| `StartPlayerTurn()` | 发布 PlayerTurn 事件（抽牌 + 手牌上限检查接入点） | `TurnPhaseEvent(PlayerTurn)` |
-| `EndPlayerTurn()` | 清除 Ephemeral（写 Model）+ 请求回合结束 | `PlayerTurnEndRequestedEvent` |
-| `ExecuteEnemyTurn()` | 发布 EnemyTurn 事件（AIManager 占位） | `TurnPhaseEvent(EnemyTurn)` |
-| `EndBattle()` | 发布 BattleEnd + 结算 | `TurnPhaseEvent(BattleEnd)` + `BattleEndedEvent` |
+| `InitBattle()` | 放置敌方核心 + 重建 ProbabilityManager + 启动玩家部署 | —（CombatInitState 同步调用） |
+| `OnCoresDeployed()` | 记录 `_coresDeployed`（供 `IsBattleOver` 判定）+ 重置 Ember | `CoresDeployedEvent` |
+| `RevealEnemyIntent()` | 广播意图阶段事件（EnemyController 揭示并锁定意图） | `EnemyIntentPhaseEvent` |
+| `StartPlayerTurn()` | 广播玩家回合开始（CardManager 订阅抽牌） | `PlayerTurnStartedEvent` |
+| `EndPlayerTurn()` | 广播回合结束请求 | `PlayerTurnEndRequestedEvent` |
+| `OnPlayerTurnExited()` | 清除 Ephemeral（写 Model）+ 广播回合结束事实 | `PlayerTurnEndedEvent` |
+| `ExecuteEnemyTurn(ct)` | 广播敌方行动阶段事件 + 等待行动队列排空 | `EnemyTurnPhaseEvent` |
+| `EndBattle()` | 胜负结算日志 | —（占位） |
 
 `IsBattleOver`：`_coresDeployed && (玩家真实核心 == 0 || 敌方真实核心 == 0)`，由 TurnFSM 的 `Any()` 全局中断每帧评估。
 
@@ -154,7 +155,7 @@ CombatInitState 同模式订阅 `CoresDeployedEvent`。状态实例跨循环复�
 | 系统 | 接入点 | 状态 |
 |------|--------|------|
 | CardManager | `StartPlayerTurn()` 内抽牌 + 子弹加入手牌 + 手牌上限检查；`EndPlayerTurn()` 内**不**清子弹（跨回合积攒，GDD §2.4.1 [v2.10 修订]） | 未实现 |
-| AIManager | `RevealEnemyIntent()` 锁定意图；`ExecuteEnemyTurn()` 生成行动序列；EnemyTurn 完成时清除敌方临时效果 | 未实现 |
+| EnemyController | `RevealEnemyIntent()` 揭示并锁定意图；`ExecuteEnemyTurn()` 生成行动序列入队（敌方临时扫描经玩家回合出口的 `ClearEphemeralAreas` 统一清除） | 已实现（见 enemy-ai-system-architecture.md） |
 | RelicManager | `ActionQueue.InsertFront()` 实际实现 | 未实现 |
 | 正式 BattleScene | 预放置 BattleManager，移除 Bootstrap | 未实现 |
 

@@ -36,7 +36,7 @@ GameAction（下称 GA）的定义：**战斗中「有序、可被反应插入�
 | 消费者 | 效果 | 入队时机 |
 |--------|------|---------|
 | 玩家卡牌效果 | 攻击 / 侦察 / 移动核心 / 放置假核心 | 出牌流程提交后（CardPlayer 接入为规划，不在本次范围） |
-| AI 原子操作 | 侦察 / 攻击 / 移动（GDD §5.4） | EnemyTurn 按行动循环入队（AIManager 规划接入） |
+| AI 原子操作 | 侦察 / 攻击 / 移动（GDD §5.4） | EnemyTurn 按意图组入队（EnemyController → ActionQueue，见 enemy-ai-system-architecture.md） |
 | 触发式效果 | 弃牌触发、假核心死亡触发、连锁奖励、加速终结 | 触发系统订阅事件后入队（§5.2） |
 
 **哪些操作不是 GA**（直接调用，保持原子事务）：
@@ -337,7 +337,7 @@ public struct NodeDestroyedEvent   : IEvent { public int NodeId; }
 
 ### 规划（本文档定义、本次不实现）
 
-`CompositeGameAction` 基类与主 GA（§3.3）；`Actions/` 下 PlaceFakeCoreAction / DestroyNodeAction；触发系统（§5.2）；新事件（§5.3）；AIManager 入队；RelicManager 反应（InsertFront 已就绪）。
+`CompositeGameAction` 基类与主 GA（§3.3）；`Actions/` 下 PlaceFakeCoreAction / DestroyNodeAction；触发系统（§5.2）；新事件（§5.3）；RelicManager 反应（InsertFront 已就绪）。
 
 ---
 

@@ -1,10 +1,9 @@
 using Cysharp.Threading.Tasks;
 using Gameplay.Data;
-using Utils.EventBus;
 
 namespace Gameplay.Battle.ActionQueue.Actions
 {
-    /// <summary>攻击节点集：按数组顺序逐个摧毁（含核心/假核心），命中信息逐节点发布 AttackResolvedEvent。</summary>
+    /// <summary>攻击节点集：按数组顺序逐个摧毁（含核心/假核心）。命中事件由 BattleFieldModel.DestroyNode 发布。</summary>
     public class DamageNodeAction : GameAction
     {
         private readonly int[] _nodeIds;
@@ -39,13 +38,6 @@ namespace Gameplay.Battle.ActionQueue.Actions
                 if (nodeHitCore && firstHitCoreNode < 0) firstHitCoreNode = id;
                 hitCore |= nodeHitCore;
                 wasDetected |= nodeWasDetected;
-
-                EventBus<AttackResolvedEvent>.Publish(new AttackResolvedEvent
-                {
-                    TargetNodeId = id,
-                    HitCore = nodeHitCore,
-                    WasDetected = nodeWasDetected,
-                });
 
                 ctx.BattleField.DestroyNode(id);
             }

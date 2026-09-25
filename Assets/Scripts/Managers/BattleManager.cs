@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using Gameplay.Battle;
 using Gameplay.Battle.ActionQueue;
 using Gameplay.Battle.Turn;
 using Gameplay.Data;
+using Gameplay.Enemy.EnemyAI;
 using Gameplay.Target;
 using UnityEngine;
 using Utils.EventBus;
@@ -16,6 +18,7 @@ namespace Managers
     {
         public ActionQueue ActionQueue { get; private set; }
         public BattleFieldModel BattlefieldModel { get; private set; }
+        public ProbabilityManager ProbabilityManager { get; private set; }
         public int LocalPlayerId { get; private set; }
 
         public int Ember => _emberManager != null ? _emberManager.Ember : 0;
@@ -47,6 +50,7 @@ namespace Managers
         {
             ActionQueue?.Clear();
             _emberManager?.Dispose();
+            ProbabilityManager?.Dispose();
             base.OnDestroy();
         }
 
@@ -78,6 +82,8 @@ namespace Managers
         public void InitBattle()
         {
             InitCore(CoreCountPerSide);
+            ProbabilityManager?.Dispose();
+            ProbabilityManager = new ProbabilityManager(BattlefieldModel, CoreCountPerSide);
             Debug.Log("[BattleManager] CombatInit: 敌方核心已放置，等待玩家部署");
         }
 
@@ -99,7 +105,8 @@ namespace Managers
 
         public void RevealEnemyIntent()
         {
-            Debug.Log("[BattleManager] Intent: AI 意图已锁定（AIManager 未实现，占位）");
+            EventBus<EnemyIntentPhaseEvent>.Publish(new EnemyIntentPhaseEvent());
+            Debug.Log("[BattleManager] Intent: 意图阶段已广播，敌方揭示并锁定本回合意图");
         }
 
         public void StartPlayerTurn()
@@ -122,9 +129,14 @@ namespace Managers
             EventBus<PlayerTurnEndedEvent>.Publish(new PlayerTurnEndedEvent());
         }
 
-        public void ExecuteEnemyTurn()
+        /// <summary>
+        /// 广播敌方行动阶段事件并等待队列排空。EnemyController 的事件处理器同步完成 GA 入队
+        /// （ExecuteIntent 的入队循环先于任何 await），故队列排空即等价于敌方行动序列完成。
+        /// </summary>
+        public async UniTask ExecuteEnemyTurn(CancellationToken ct)
         {
-            Debug.Log("[BattleManager] EnemyTurn: AI 行动序列（AIManager 未实现，占位）");
+            EventBus<EnemyTurnPhaseEvent>.Publish(new EnemyTurnPhaseEvent());
+            await UniTask.WaitWhile(() => ActionQueue.IsRunning, cancellationToken: ct);
         }
 
         public void EndBattle()

@@ -13,6 +13,8 @@ namespace Managers
         CardTarget,
         /// <summary>战斗系统：核心随机位移（烟雾结算）</summary>
         CoreMove,
+        /// <summary>战斗系统：敌方 AI 目标随机（Top-K 抽取 / 扫描锚点平局）</summary>
+        EnemyAI,
         // ── 哨兵：枚举值数量，不要放在它下面 ──
         _Count
     }

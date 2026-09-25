@@ -136,6 +136,7 @@ Docs/
 - `turn/turn-system-design.md` — 回合系统实现方案：CombatInit 部署流程、玩家回合结束 UI、敌方回合与 IntentState 占位、事件语义化（status: reviewing）
 - `battle/effect-system-architecture.md` — 战斗效果执行系统架构：GameAction 异步接口、ActionQueue 双端队列 + 深度结算、反应链与 EventBus 分工（status: draft）
 - `battle/card-effect-binding-architecture.md` — 卡牌效果装载架构：IEffect/EffectPayload 效果实例（SerializeReference 内嵌）→ GA 装配、CardModel 运行时副本、ITargetExpander 展开注入（status: implemented）
+- `enemy/enemy-ai-system-architecture.md` — 敌方 AI 系统架构：意图嵌套树（IntentChain/TriggerBranch）、IIntentResolver 目标选择、ProbabilityManager 概率矩阵、EnemyAIRuntime 运行时（诚实原则 pending 延迟应用）（status: implemented）
 
 > **关于 `csharp-naming-conventions.md` 与 `Assets/Scripts/README.md` 的关系**：
 > - `Docs/architecture/csharp-naming-conventions.md` 是**详细规范**——收录完整的九类命名与代码组织规则、反例/正例对照、团队待定项

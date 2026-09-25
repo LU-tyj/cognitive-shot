@@ -1,20 +1,21 @@
 using Cysharp.Threading.Tasks;
 using Gameplay.Data;
 using Gameplay.Data.Node;
-using Managers;
 
 namespace Gameplay.Battle.ActionQueue.Actions
 {
-    /// <summary>移动己方核心：from → to。执行期按 LocalPlayerId 在 from 节点取己方核心。</summary>
+    /// <summary>移动己方核心：from → to。执行期按 ownerPlayerId 在 from 节点取该方核心。</summary>
     public class MoveCoreAction : GameAction
     {
         private readonly int _fromNodeId;
         private readonly int _toNodeId;
+        private readonly int _ownerPlayerId;
 
-        public MoveCoreAction(int fromNodeId, int toNodeId)
+        public MoveCoreAction(int fromNodeId, int toNodeId, int ownerPlayerId)
         {
             _fromNodeId = fromNodeId;
             _toNodeId = toNodeId;
+            _ownerPlayerId = ownerPlayerId;
         }
 
         public override bool Validate(GameContext ctx)
@@ -36,10 +37,10 @@ namespace Gameplay.Battle.ActionQueue.Actions
                 $"Core#{core.CoreId}: 节点 {_fromNodeId} → {_toNodeId}"));
         }
 
-        private static CoreInfo? FindOwnCore(NodeModel node)
+        private CoreInfo? FindOwnCore(NodeModel node)
         {
             foreach (var core in node.Cores)
-                if (core.IsReal && core.OwnerPlayerId == BattleManager.Instance.LocalPlayerId)
+                if (core.IsReal && core.OwnerPlayerId == _ownerPlayerId)
                     return core;
             return null;
         }

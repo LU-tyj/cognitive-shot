@@ -10,10 +10,8 @@ namespace Gameplay.Battle.Turn.States
 
         protected override async UniTask ExecuteAsync(CancellationToken ct)
         {
-            BM.ExecuteEnemyTurn();
-            // 模拟 AI 行动耗时；AIManager 接入后改为等待其行动序列完成
-            await UniTask.Delay(2000, cancellationToken: ct);
-            // 接入点：敌方临时效果清除（AIManager 未实现，占位）
+            // 广播敌方行动阶段事件后等待行动队列排空（等价于等待敌方行动序列完成）
+            await BM.ExecuteEnemyTurn(ct);
             IsComplete = true;
         }
     }

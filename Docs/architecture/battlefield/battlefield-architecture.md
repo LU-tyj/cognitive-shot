@@ -959,7 +959,7 @@ Controller **不**被外部直接调用——它是纯 Model 事件消费者。�
 
 - `BattleFieldModel` — 持有（创建它 + 订阅其变更事件）
 - `BattleFieldView` — 持有（通过 SerializeField 绑定），调用视觉 API
-- 不持有：EventBus 订阅；不调用 BoardGeometry（覆盖区域解析由 CardManager / AIManager 生成 GameAction 时完成）
+- 不持有：EventBus 订阅；不调用 BoardGeometry（覆盖区域解析由 CardManager / EnemyAI Resolver 生成 GameAction 时完成）
 
 ### 10.3 代码设计
 

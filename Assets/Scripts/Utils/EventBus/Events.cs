@@ -1,3 +1,4 @@
+using Data.Enemy;
 using Gameplay.Card;
 using Gameplay.Card.Zones;
 using Gameplay.Target;
@@ -67,5 +68,28 @@ namespace Utils.EventBus
 
     public struct TargetingSessionEnded : IEvent
     {
+    }
+
+    /// <summary>敌方意图阶段开始（IntentState 进入时广播）：EnemyController 订阅后揭示并锁定本回合意图。</summary>
+    public struct EnemyIntentPhaseEvent : IEvent
+    {
+    }
+
+    /// <summary>敌方行动阶段开始（EnemyTurnState 进入时广播）：EnemyController 订阅后把装填好的意图入队执行。</summary>
+    public struct EnemyTurnPhaseEvent : IEvent
+    {
+    }
+
+    public struct IntentDisplayData
+    {
+        public IntentType Type;
+        public int[] NodeIds;
+    }
+
+    /// <summary>敌方意图揭示：EnemyAIRuntime 在 GetNextIntent 末尾发布，展示层订阅渲染。</summary>
+    public struct EnemyIntentShowEvent : IEvent
+    {
+        public int EnemyId;
+        public IntentDisplayData[] Intents;
     }
 }

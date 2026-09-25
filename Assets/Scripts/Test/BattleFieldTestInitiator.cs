@@ -457,7 +457,7 @@ namespace Gameplay.Data
             var ids = _selectedNodeIds.Take(2).ToArray();
             var from = _battleManager.BattlefieldModel.GetNode(ids[0]);
             if (from.TotalCoreCount == 0) return null;
-            return new MoveCoreAction(ids[0], ids[1]);
+            return new MoveCoreAction(ids[0], ids[1], _battleManager.LocalPlayerId);
         }
 
         private IGameAction BuildGainCard()

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Gameplay.Data.Node;
 using UnityEngine;
+using Utils.EventBus;
 
 namespace Gameplay.Data
 {
@@ -277,8 +278,24 @@ namespace Gameplay.Data
 
         public void DestroyNode(int nodeId)
         {
-            NodeModels[nodeId].Destroy();
+            var node = NodeModels[nodeId];
+            bool hitCore = node.HasAnyCore;
+            bool wasDetected = node.InfoState == InfoState.Detected;
+
+            EventBus<AttackResolvedEvent>.Publish(new AttackResolvedEvent
+            {
+                TargetNodeId = nodeId,
+                HitCore = hitCore,
+                WasDetected = wasDetected,
+            });
+
+            node.Destroy();
             NodesChanged?.Invoke(new[] { nodeId });
+            EventBus<NodeDestroyedEvent>.Publish(new NodeDestroyedEvent
+            {
+                NodeId = nodeId,
+                HitCore = hitCore,
+            });
         }
         #endregion
     }
