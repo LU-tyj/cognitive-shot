@@ -38,6 +38,7 @@ namespace Gameplay.Data.Node
         private TargetingSessionContext _context;
         private bool _focused;
         private bool _showGroupOutline;
+        private Color? _intentTint;
         
         private Tween _shakeTween;
 
@@ -111,6 +112,13 @@ namespace Gameplay.Data.Node
             ApplyHighlightColor();
         }
 
+        /// <summary>敌人意图着色（揭示时短暂变色 / 悬浮意图显示时重显）。null 恢复常规着色。</summary>
+        public void SetIntentTint(Color? tint)
+        {
+            _intentTint = tint;
+            ApplyHighlightColor();
+        }
+
         private void ApplyHighlightColor()
         {
             if (_interactState == InteractState.Dimmed)
@@ -118,6 +126,9 @@ namespace Gameplay.Data.Node
             // 已选中：优先级高于 Focused，悬浮不覆盖选中色
             else if (_context != null && _context.SelectedIds.Contains(Model.NodeId))
                 _baseImage.color = _selectedColor;
+            // 敌人意图着色：让位于目标选择会话的交互态，高于 Focused 等瞬态预览
+            else if (_intentTint.HasValue)
+                _baseImage.color = _intentTint.Value;
             else if (_focused)
                 _baseImage.color = _focusedHighlightColor;
             else if (_interactState == InteractState.Highlighted)

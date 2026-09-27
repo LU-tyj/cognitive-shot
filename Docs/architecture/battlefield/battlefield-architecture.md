@@ -1,7 +1,7 @@
 ---
 title: BattleField 架构设计文档
 status: draft
-last_updated: 2026-09-22
+last_updated: 2026-09-27
 last_published: null
 related:
   - Docs/gdd/systems/03-battlefield-node-system.md
@@ -52,6 +52,7 @@ related:
 | | `ClearOverlayVisuals(type, groupIds, nodeIds)` | 清除叠层视觉（纯视觉，由 Controller 调用） |
 | | `RefreshBadgeCounts(groupIds)` | 刷新徽章数字（纯视觉，由 Controller 调用） |
 | | `SetNodeOverlay(nodeId, type)` / `ClearNodeOverlay(nodeId)` / `RefreshNodeOverlay(nodeId)` | 单节点叠层管理（Badge hover 用） |
+| | `SetIntentTint(nodeId, tint)` | 敌人意图着色（null 恢复，由 EnemyIntentDisplay 驱动） |
 | **NodeModel** | `NodeId` / `Row` / `Col` | 位置标识 |
 | | `InfoState` / `IsDestroyed` | 状态 |
 | | `Cores` / `HasRealCore` / `TotalCoreCount` / `HasAnyCore` | 核心查询 |
@@ -413,13 +414,14 @@ private void Start()
 
 ### 6.6 ITargetView — 优先级高亮
 
-高亮按优先级应用：**Dimmed > Selected > Focused > Highlighted > GroupOutline > 默认底色**。已选中节点的选中色优先级高于悬停色——悬浮不覆盖选中色。
+高亮按优先级应用：**Dimmed > Selected > IntentTint > Focused > Highlighted > GroupOutline > 默认底色**。已选中节点的选中色优先级高于悬停色——悬浮不覆盖选中色；敌人意图着色让位于目标选择会话的交互态，高于 Focused 等瞬态预览。
 
 ```csharp
 public void SetInteractState(InteractState state)      // ITargetView：adapter/容器分发，内部重绘
 public void SetTargetingContext(TargetingSessionContext context)  // ITargetView：null = 退出会话
 public void SetFocused(bool focused)                   // 悬停视觉（BattleFieldView 轮询驱动）
 public void ShowGroupOutline(bool show)                // Badge hover 同组高亮
+public void SetIntentTint(Color? tint)                 // 敌人意图着色（揭示时短暂变色 / 悬浮重显），null 恢复
 
 private void ApplyHighlightColor()
 {
@@ -427,6 +429,8 @@ private void ApplyHighlightColor()
         _baseImage.color = _dimmedColor;
     else if (_context != null && _context.SelectedIds.Contains(Model.NodeId))
         _baseImage.color = _selectedColor;             // 已选中：高于 Focused
+    else if (_intentTint.HasValue)
+        _baseImage.color = _intentTint.Value;          // 敌人意图着色：让位于选中态，高于 Focused
     else if (_focused)
         _baseImage.color = _focusedHighlightColor;
     else if (_interactState == InteractState.Highlighted)

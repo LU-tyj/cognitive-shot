@@ -91,6 +91,13 @@ namespace Gameplay.Data
                 ClearNodeOverlay(nodeId);
         }
 
+        /// <summary>敌人意图着色：节点基色临时变色（null 恢复）。由 EnemyIntentDisplay 驱动。</summary>
+        public void SetIntentTint(int nodeId, Color? tint)
+        {
+            if (nodeId < 0 || nodeId >= NodeViews.Length) return;
+            NodeViews[nodeId].SetIntentTint(tint);
+        }
+
         /// <summary>添加扫描叠层视觉。数据层已由 Model.AddScanArea 完成，此处只做视觉。</summary>
         public void AddScanOverlayVisual(int scanGroupId, OverlayType type, int coreCount, NodeModel[] nodes)
         {

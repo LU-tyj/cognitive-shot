@@ -1,7 +1,7 @@
 ---
 title: 敌方 AI 系统架构设计
 status: implemented
-last_updated: 2026-09-25
+last_updated: 2026-09-27
 last_published: null
 related:
   - ../turn/turn-system-architecture.md
@@ -215,7 +215,8 @@ public struct EnemyIntentShowEvent : IEvent
 }
 ```
 
-- `EnemyIntentDisplay` 订阅 `EnemyIntentShowEvent` → 渲染意图图标（Type + 目标节点），持续展示至下一回合揭示自然替换，战斗结束收起。
+- `EnemyIntentDisplay` 订阅 `EnemyIntentShowEvent` → 渲染意图文本（Type + 目标节点），持续展示至下一回合揭示自然替换，战斗结束收起。
+- 揭示时对目标节点短暂着色（`BattleFieldView.SetIntentTint`，`_showDuration` 秒后自动消失）；鼠标悬浮在显示组件上时重新着色，离开后消失。着色是 NodeView 基色通道，优先级见 battlefield 架构 §6.6（让位于目标选择会话交互态，高于 Focused 等瞬态预览）。
 - BattleField 上的 Node 选中效果：未来新订阅者订阅同一事件即可，事件已带 NodeIds，接口无需变更。
 
 ## 7. 与既有系统集成
