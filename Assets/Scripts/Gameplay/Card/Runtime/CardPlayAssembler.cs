@@ -70,6 +70,12 @@ namespace Gameplay.Card.Runtime
             if (spec.TargetType == TargetType.None)
                 return Array.Empty<int>();
 
+            // 载体恒为 playerId：授予己方按卡牌归属解析，授予敌方按 1 − owner（敌方增益代价消费方）
+            if (spec.TargetType == TargetType.SelfPlayer)
+                return new[] { card.OwnerPlayerId };
+            if (spec.TargetType == TargetType.OpponentPlayer)
+                return new[] { 1 - card.OwnerPlayerId };
+
             switch (spec.SelectionMode)
             {
                 case SelectionMode.Targeted:
@@ -85,7 +91,9 @@ namespace Gameplay.Card.Runtime
                         : selected;
                 }
                 case SelectionMode.Random:
-                    return ResolveRandomTargets(card, spec);
+                case SelectionMode.All:
+                    return RandomTargetResolver.Resolve(
+                        spec, new CardTargetSource(card.OwnerPlayerId, spec, null), RngSystem.CardTarget);
                 default:
                     Debug.LogWarning($"[CardPlayAssembler] {card.CardName} 的选择模式 {spec.SelectionMode} 未支持，目标解析为空");
                     return Array.Empty<int>();
@@ -103,31 +111,6 @@ namespace Gameplay.Card.Runtime
 
             return new SelectTargetStep(
                 new CardTargetSource(card.OwnerPlayerId, spec, expander), arrowOrigin, card.Cost.DiscardCount > 0);
-        }
-
-        private static IReadOnlyList<int> ResolveRandomTargets(CardModel card, TargetSpec spec)
-        {
-            if (spec.TargetCount <= 0) return Array.Empty<int>();
-
-            var source = new CardTargetSource(card.OwnerPlayerId, spec, null);
-            var pool = new List<int>(TargetResolver.Resolve(source, Array.Empty<int>()));
-            if (pool.Count == 0)
-            {
-                Debug.LogWarning($"[CardPlayAssembler] {card.CardName} 无合法随机目标");
-                return Array.Empty<int>();
-            }
-
-            int count = Mathf.Min(spec.TargetCount, pool.Count);
-            var result = new List<int>(count);
-            for (int i = 0; i < count; i++)
-            {
-                int index = RandomManager.Instance.GetNextInt(RngSystem.CardTarget, 0, pool.Count);
-                result.Add(pool[index]);
-                pool.RemoveAt(index);
-            }
-
-            Debug.Log($"[CardPlayAssembler] {card.CardName} 随机命中目标 [{string.Join(",", result)}]");
-            return result;
         }
 
         private static IReadOnlyList<int> ResolveMoveCoreTargets(MoveCorePayload payload, IReadOnlyList<int> selectedIds)

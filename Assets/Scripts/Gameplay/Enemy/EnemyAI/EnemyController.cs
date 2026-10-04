@@ -1,5 +1,6 @@
 using Cysharp.Threading.Tasks;
 using Data.Enemy;
+using Gameplay.Battle.Buff;
 using Managers;
 using UnityEngine;
 using Utils.EventBus;
@@ -16,6 +17,7 @@ namespace Gameplay.Enemy.EnemyAI
         [SerializeField] private EnemyAIDataSo _data;
 
         private EnemyAIRuntime _runtime;
+        private BuffContainer _buffContainer;
         private EventBinding<EnemyIntentPhaseEvent> _onIntentPhase;
         private EventBinding<EnemyTurnPhaseEvent> _onTurnPhase;
 
@@ -59,6 +61,13 @@ namespace Gameplay.Enemy.EnemyAI
             {
                 Debug.LogWarning("[EnemyController] BattleManager 未就绪，跳过本回合意图");
                 return false;
+            }
+
+            // 敌方容器与运行时一并懒构建：首回合意图展示先于一切出牌，玩家授予敌方 buff 时容器必已注册
+            if (_buffContainer == null && battleManager.BuffManager != null)
+            {
+                _buffContainer = new BuffContainer(1 - battleManager.LocalPlayerId);
+                battleManager.BuffManager.RegisterContainer(_buffContainer);
             }
 
             _runtime = new EnemyAIRuntime(

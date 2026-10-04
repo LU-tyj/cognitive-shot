@@ -1,8 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using Cysharp.Threading.Tasks;
+using Data.Buff;
+using Data.Effect;
 using Gameplay.Battle.ActionQueue;
 using Gameplay.Battle.ActionQueue.Actions;
+using Gameplay.Battle.Buff;
 using Managers;
 using UnityEngine;
 using Utils.EventBus;
@@ -43,6 +46,10 @@ namespace Gameplay.Data
         // ── GA 入队测试 ──
         private (string Name, string Hint, System.Func<IGameAction> Build)[] _gaEntries;
 
+        // ── Buff 测试 ──
+        private Rect _buffPanelRect = new Rect(630, 10, 300, 340);
+        private int _buffTargetPlayerId = 0;
+
         private void Awake()
         {
             _rng = new System.Random();
@@ -80,6 +87,7 @@ namespace Gameplay.Data
 
             _overlayPanelRect = GUILayout.Window(0, _overlayPanelRect, DrawOverlayPanel, "叠层 / 回合控制");
             _corePanelRect = GUILayout.Window(1, _corePanelRect, DrawCorePanel, "棋盘");
+            _buffPanelRect = GUILayout.Window(2, _buffPanelRect, DrawBuffPanel, "Buff 测试");
         }
 
         #region Panel 1: Overlay + Turn
@@ -481,6 +489,125 @@ namespace Gameplay.Data
             _nextCoreId = 1;
             ClearSelection();
             _lastAction = "已清零初始化";
+        }
+        #endregion
+
+        #region Buff 测试
+        private void DrawBuffPanel(int windowId)
+        {
+            GUILayout.BeginVertical();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("载体:", GUILayout.Width(40));
+            if (GUILayout.Button("P0", GUILayout.Width(40))) _buffTargetPlayerId = 0;
+            if (GUILayout.Button("P1", GUILayout.Width(40))) _buffTargetPlayerId = 1;
+            GUILayout.Label($"→ {_buffTargetPlayerId}");
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(6);
+
+            GUILayout.Label("── AddBuff（程序构建示例）──");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("+ 卡费覆盖0\n(回合结束移除)"))
+                AddSampleBuff(BuildStatBuffSample());
+            if (GUILayout.Button("+ 回合结束抽1\n(1次)"))
+                AddSampleBuff(BuildTriggerBuffSample());
+            GUILayout.EndHorizontal();
+
+            if (GUILayout.Button("RemoveBuff（移除第一个）"))
+                RemoveFirstBuff();
+            if (GUILayout.Button("ClearScope(Battle)"))
+            {
+                _battleManager?.BuffManager?.ClearScope(BuffScope.Battle);
+                _lastAction = "ClearScope(Battle) 已调用";
+            }
+
+            GUILayout.Space(6);
+
+            GUILayout.Label("── 触发模拟 ──");
+            if (GUILayout.Button("发布 PlayerTurnEndedEvent"))
+                EventBus<PlayerTurnEndedEvent>.Publish(new PlayerTurnEndedEvent());
+            if (GUILayout.Button("发布 CardPlayedEvent"))
+                EventBus<CardPlayedEvent>.Publish(new CardPlayedEvent { CardId = -1 });
+
+            GUILayout.Space(6);
+
+            GUILayout.Label("── 查询 ──");
+            if (GUILayout.Button("Log GetModifiedValue(CardCost, 3)"))
+            {
+                var manager = _battleManager?.BuffManager;
+                _lastAction = manager != null
+                    ? $"ModifiedValue(CardCost) = {manager.GetModifiedValue(_buffTargetPlayerId, StatType.CardCost, 3)}"
+                    : "BuffManager 未就绪";
+            }
+            if (GUILayout.Button("Log Buffs 列表"))
+                LogBuffs();
+
+            GUILayout.EndVertical();
+            GUI.DragWindow();
+        }
+
+        /// <summary>测试用被动 buff：StatModifier(CardCost, Override, 0) + 寿命型条目（回合结束移除）。</summary>
+        private BuffDataSo BuildStatBuffSample()
+        {
+            var so = ScriptableObject.CreateInstance<BuffDataSo>();
+            so.BuffName = "测试：卡费覆盖0";
+            so.BuffDescription = "下一张卡消耗为 0（回合结束移除）";
+            var payload = new StatBuffPayload();
+            payload.Modifiers.Add(new StatModifier { Type = StatType.CardCost, Op = ModOp.Override, Value = 0 });
+            payload.Entries.Add(new BuffTriggerEntry { Trigger = new PlayerTurnEndedTrigger { Count = 1 } });
+            so.Payload = payload;
+            return so;
+        }
+
+        /// <summary>测试用触发 buff：回合结束抽 1 张（1 次）。</summary>
+        private BuffDataSo BuildTriggerBuffSample()
+        {
+            var so = ScriptableObject.CreateInstance<BuffDataSo>();
+            so.BuffName = "测试：回合结束抽牌";
+            so.BuffDescription = "回合结束时抽 1 张（1 次）";
+            var payload = new TriggerBuffPayload();
+            var entry = new BuffTriggerEntry { Trigger = new PlayerTurnEndedTrigger { Count = 1 } };
+            entry.Effects.Add(new DrawCardPayload());
+            payload.Entries.Add(entry);
+            so.Payload = payload;
+            return so;
+        }
+
+        private void AddSampleBuff(BuffDataSo data)
+        {
+            var manager = _battleManager?.BuffManager;
+            if (manager == null)
+            {
+                _lastAction = "BuffManager 未就绪";
+                return;
+            }
+            manager.AddBuff(data.CreateRuntime(_buffTargetPlayerId, _buffTargetPlayerId), BuffScope.Battle);
+            _lastAction = $"AddBuff[{data.BuffName}] → P{_buffTargetPlayerId}";
+        }
+
+        private void RemoveFirstBuff()
+        {
+            var manager = _battleManager?.BuffManager;
+            if (manager == null) return;
+            var buffs = manager.GetBuffs(_buffTargetPlayerId);
+            if (buffs.Count == 0)
+            {
+                _lastAction = $"P{_buffTargetPlayerId} 无 buff";
+                return;
+            }
+            manager.RemoveBuff(buffs[0]);
+            _lastAction = $"RemoveBuff[{buffs[0].Data.BuffName}] ← P{_buffTargetPlayerId}";
+        }
+
+        private void LogBuffs()
+        {
+            var manager = _battleManager?.BuffManager;
+            if (manager == null) return;
+            var buffs = manager.GetBuffs(_buffTargetPlayerId);
+            Debug.Log($"[BuffTest] P{_buffTargetPlayerId} buffs ({buffs.Count}): " +
+                      string.Join(" / ", buffs.Select(b => b.Data.BuffName)));
+            _lastAction = $"P{_buffTargetPlayerId} buffs: {buffs.Count}";
         }
         #endregion
 

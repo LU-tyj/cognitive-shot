@@ -132,10 +132,13 @@ Docs/
 - `target/target-system-architecture.md` — TargetSystem 目标选择系统架构 v5.0：背景与 Target 分离（Mask 下移）、TargetingReason 显示规则、InteractState 视图交互三态、Core 随机位移（status: reviewing）
 - `infrastructure/input-ui-management-design.md` — InputManager/UIManager 交互与层级管理构思（待定，MVP 不落地，status: draft）
 - `battlefield/battlefield-architecture.md` — BattleField 架构：NodeModel/NodeView/BattleFieldModel/BattleFieldView 四类两层设计
+- `battlefield/battlefield-display-design.md` — 战场格子交互显示设计规格：NodeView/BattleFieldView 统一接口、区域断框/引线/高光方案、扫描时间线与粉笔吹散动画（status: draft）
 - `turn/turn-system-architecture.md` — 回合系统架构：TurnFSM 五状态编排、BattleManager 门面、ActionQueue
 - `turn/turn-system-design.md` — 回合系统实现方案：CombatInit 部署流程、玩家回合结束 UI、敌方回合与 IntentState 占位、事件语义化（status: reviewing）
 - `battle/effect-system-architecture.md` — 战斗效果执行系统架构：GameAction 异步接口、ActionQueue 双端队列 + 深度结算、反应链与 EventBus 分工（status: draft）
 - `battle/card-effect-binding-architecture.md` — 卡牌效果装载架构：IEffect/EffectPayload 效果实例（SerializeReference 内嵌）→ GA 装配、CardModel 运行时副本、ITargetExpander 展开注入（status: implemented）
+- `battle/buff-system-architecture.md` — Buff 系统架构：BuffPayload 多态负载（StatBuffPayload 继承 TriggerBuffPayload）、触发与寿命同构条目、BuffManager 聚合查询、BuffEventRouter 中央订阅（status: implemented）
+- `battle/buff-system-demo.html` — Buff 系统交互演示：需求案例步进演示、Dispatch 四步管线动画、触发机制链与现有代码折叠
 - `enemy/enemy-ai-system-architecture.md` — 敌方 AI 系统架构：意图嵌套树（IntentChain/TriggerBranch）、IIntentResolver 目标选择、ProbabilityManager 概率矩阵、EnemyAIRuntime 运行时（诚实原则 pending 延迟应用）（status: implemented）
 
 > **关于 `csharp-naming-conventions.md` 与 `Assets/Scripts/README.md` 的关系**：

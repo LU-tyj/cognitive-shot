@@ -7,5 +7,8 @@ namespace Gameplay.Target
         SelfCore,
         AnyCore,
         CardInHand,
+        SelfPlayer,
+        OpponentPlayer,
+        SelfCarrier,
     }
 }

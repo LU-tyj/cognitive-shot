@@ -4,6 +4,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Gameplay.Battle;
 using Gameplay.Battle.ActionQueue;
+using Gameplay.Battle.Buff;
 using Gameplay.Battle.Turn;
 using Gameplay.Data;
 using Gameplay.Enemy.EnemyAI;
@@ -19,6 +20,7 @@ namespace Managers
         public ActionQueue ActionQueue { get; private set; }
         public BattleFieldModel BattlefieldModel { get; private set; }
         public ProbabilityManager ProbabilityManager { get; private set; }
+        public BuffManager BuffManager { get; private set; }
         public int LocalPlayerId { get; private set; }
 
         public int Ember => _emberManager != null ? _emberManager.Ember : 0;
@@ -29,6 +31,7 @@ namespace Managers
         private TurnManager _turnManager;
         private EmberManager _emberManager;
         private GameContext _context;
+        private BuffContainer _playerBuffContainer;
         private bool _coresDeployed;
 
         public bool IsBattleOver =>
@@ -42,12 +45,15 @@ namespace Managers
             base.Awake();
             _context = new GameContext();
             ActionQueue = new ActionQueue(_context, IsBattleOverCheck);
+            BuffManager = new BuffManager(ActionQueue);
             _turnManager = new TurnManager(this);
             _emberManager = new EmberManager();
         }
 
         protected override void OnDestroy()
         {
+            BuffManager?.ClearAll();
+            BuffManager?.Dispose();
             ActionQueue?.Clear();
             _emberManager?.Dispose();
             ProbabilityManager?.Dispose();
@@ -67,6 +73,9 @@ namespace Managers
             BattlefieldModel = controller.Model;
             _context.BattleField = controller.Model;
             LocalPlayerId = controller.LocalPlayerId;
+            // 容器键 = LocalPlayerId，故玩家侧容器须在 LocalPlayerId 就绪后注册（Awake 时未知）
+            _playerBuffContainer = new BuffContainer(LocalPlayerId);
+            BuffManager.RegisterContainer(_playerBuffContainer);
             _turnManager.StartBattle();
         }
 
@@ -142,6 +151,7 @@ namespace Managers
         public void EndBattle()
         {
             bool playerWin = CountAliveRealCores(1) == 0;
+            BuffManager?.ClearScope(BuffScope.Battle);   // 两侧容器 Battle 域清空，容器与 Run 域 buff 保留
             Debug.Log($"[BattleManager] BattleEnd: {(playerWin ? "胜利" : "失败")}");
         }
 

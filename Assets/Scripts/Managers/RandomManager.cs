@@ -15,6 +15,8 @@ namespace Managers
         CoreMove,
         /// <summary>战斗系统：敌方 AI 目标随机（Top-K 抽取 / 扫描锚点平局）</summary>
         EnemyAI,
+        /// <summary>战斗系统：buff 触发效果随机目标抽样</summary>
+        BuffTarget,
         // ── 哨兵：枚举值数量，不要放在它下面 ──
         _Count
     }

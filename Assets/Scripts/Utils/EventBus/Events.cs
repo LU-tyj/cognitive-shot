@@ -39,6 +39,12 @@ namespace Utils.EventBus
         public DiscardReason Reason;
     }
 
+    /// <summary>卡牌已打出（发布在效果入队之前）：buff 反应先行于本卡效果。</summary>
+    public struct CardPlayedEvent : IEvent
+    {
+        public int CardId;
+    }
+
     public struct DrawFailedEvent : IEvent
     {
         public int FailedCount;
@@ -91,5 +97,11 @@ namespace Utils.EventBus
     {
         public int EnemyId;
         public IntentDisplayData[] Intents;
+    }
+
+    /// <summary>载体 buff 集合变更（纯视图事件：标记刷新，不进入 BuffManager.Dispatch 管线）。</summary>
+    public struct BuffChangedEvent : IEvent
+    {
+        public int PlayerId;
     }
 }

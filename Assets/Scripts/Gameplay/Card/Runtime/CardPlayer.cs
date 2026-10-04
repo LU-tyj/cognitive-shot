@@ -6,6 +6,7 @@ using Gameplay.Card.Zones;
 using Gameplay.Target;
 using Managers;
 using UnityEngine;
+using Utils.EventBus;
 
 namespace Gameplay.Card.Runtime
 {
@@ -93,6 +94,8 @@ namespace Gameplay.Card.Runtime
             view.PlayUseAnimation(() =>
             {
                 CardManager.Instance.PlayCard(card.CardId);
+                // 效果入队之前发布：buff 反应经 InsertFrontBatch 插到队首，先于本卡效果执行
+                EventBus<CardPlayedEvent>.Publish(new CardPlayedEvent { CardId = card.CardId });
                 foreach (var ga in _assembler.AssembleEffects(card, ctx))
                 {
                     BattleManager.Instance.ActionQueue.Enqueue(ga);

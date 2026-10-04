@@ -66,6 +66,33 @@ namespace Gameplay.Battle.ActionQueue
                 DriveQueue().Forget();
         }
 
+        /// <summary>保序批量前端插入（一个事件的反应 = 一个批次，统一 depth、单点上限检查）。
+        /// 队列空闲时 depth 0——与后续顶层效果同批结算；执行中 depth = 当前执行 depth + 1（反应）。</summary>
+        public void InsertFrontBatch(IReadOnlyList<IGameAction> actions)
+        {
+            if (actions == null || actions.Count == 0) return;
+
+            int depth = _isRunning ? _current.Depth + 1 : 0;
+            if (depth > MaxReactionDepth)
+            {
+                Debug.LogWarning($"[ActionQueue] 反应批深度 {depth} 超过上限 {MaxReactionDepth}，拒绝入队");
+                return;
+            }
+
+            // 逆序 AddFirst：链表前端插入会反转顺序，倒序遍历保持批内原序
+            for (int i = actions.Count - 1; i >= 0; i--)
+            {
+                if (actions[i] == null)
+                {
+                    Debug.LogWarning("[ActionQueue] 忽略 null 行动");
+                    continue;
+                }
+                _queue.AddFirst(new GAEntry { Action = actions[i], Depth = depth });
+            }
+            if (!_isRunning)
+                DriveQueue().Forget();
+        }
+
         public void Pause() => _paused = true;
 
         public void Resume() => _paused = false;
