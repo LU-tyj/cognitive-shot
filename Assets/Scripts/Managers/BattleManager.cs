@@ -8,6 +8,7 @@ using Gameplay.Battle.Buff;
 using Gameplay.Battle.Turn;
 using Gameplay.Data;
 using Gameplay.Enemy.EnemyAI;
+using Gameplay.Player;
 using Gameplay.Target;
 using UnityEngine;
 using Utils.EventBus;
@@ -31,7 +32,7 @@ namespace Managers
         private TurnManager _turnManager;
         private EmberManager _emberManager;
         private GameContext _context;
-        private BuffContainer _playerBuffContainer;
+        private PlayerController _playerController;
         private bool _coresDeployed;
 
         public bool IsBattleOver =>
@@ -45,15 +46,14 @@ namespace Managers
             base.Awake();
             _context = new GameContext();
             ActionQueue = new ActionQueue(_context, IsBattleOverCheck);
-            BuffManager = new BuffManager(ActionQueue);
             _turnManager = new TurnManager(this);
             _emberManager = new EmberManager();
         }
 
         protected override void OnDestroy()
         {
-            BuffManager?.ClearAll();
-            BuffManager?.Dispose();
+            BuffManager?.SetQueue(null);                    // 队列随战斗销毁：断开引用防悬垂
+            BuffManager?.ClearScope(BuffScope.Battle);      // 清场兜底：EndBattle 未走通时 Battle 域不残留（Run 域归 RunManager）
             ActionQueue?.Clear();
             _emberManager?.Dispose();
             ProbabilityManager?.Dispose();
@@ -73,9 +73,21 @@ namespace Managers
             BattlefieldModel = controller.Model;
             _context.BattleField = controller.Model;
             LocalPlayerId = controller.LocalPlayerId;
-            // 容器键 = LocalPlayerId，故玩家侧容器须在 LocalPlayerId 就绪后注册（Awake 时未知）
-            _playerBuffContainer = new BuffContainer(LocalPlayerId);
-            BuffManager.RegisterContainer(_playerBuffContainer);
+            // BuffManager 为 Run 级（RunManager 持有），战斗只取引用并注入队列（Awake 构造早于 Start，跨场景存活不受影响）
+            var runManager = RunManager.Instance;
+            if (runManager == null)
+                Debug.LogError("[BattleManager] 场景中未找到 RunManager，Buff 系统不可用");
+            else
+            {
+                BuffManager = runManager.BuffManager;
+                BuffManager.SetQueue(ActionQueue);
+            }
+            // 玩家容器由 PlayerController 自初始化：容器键 = LocalPlayerId，须在 Id 就绪后创建注册（Awake 时未知）
+            _playerController = FindFirstObjectByType<PlayerController>();
+            if (_playerController == null)
+                Debug.LogError("[BattleManager] 场景中未找到 PlayerController，玩家 Buff 容器未注册");
+            else
+                _playerController.Initialize(LocalPlayerId);
             _turnManager.StartBattle();
         }
 

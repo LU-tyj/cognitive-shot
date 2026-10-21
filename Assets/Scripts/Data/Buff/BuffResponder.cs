@@ -3,23 +3,38 @@ using UnityEngine;
 
 namespace Data.Buff
 {
-    /// <summary>触发器基类：事件类型 + 响应次数。Remaining 为逐实例计数（Clone 拷贝初始值，AddBuff 时 Reset）。
-    /// 寿命不设独立类：寿命 = Effects 留空的寿命型条目，与触发条目同构同桶——「持续 3 回合」
-    /// 即 PlayerTurnEndedTrigger（Count 3）+ 空 Effects。</summary>
+    /// <summary>响应器：事件 + 消耗次数。TriggerResponder 决定何时执行 Effects，TickResponder 决定寿命。
+    /// 耗尽判定 = Count >= 0 && Remaining <= 0（Count < 0 为永久）。Remaining 为逐实例状态，Tick 侧即叠加值。</summary>
     [Serializable]
-    public abstract class BuffResponder
+    public class BuffResponder
     {
-        /// <summary>声明的领域事件：BuffManager 注册表按此分桶（OnAdd 触发器返回 null，不注册）。</summary>
-        public abstract Type EventType { get; }
+        [Tooltip("OnAdd = 挂载时执行一次（仅 TriggerResponder 可用）")]
+        public BuffEvent Event;
 
-        [Tooltip("<0 = 永久；>0 = 响应次数（触发条目 = 可触发次数；寿命型条目 = 寿命计数），耗尽移除")]
+        [Tooltip("每 N 次事件消耗一次")]
+        public int Every = 1;
+
+        [Tooltip("<0 = 永久；>=0 = 可消耗次数（耗尽移除整个 buff）")]
         public int Count = -1;
 
-        /// <summary>剩余响应次数（运行时状态）。</summary>
-        public int Remaining;
+        [HideInInspector] public int Remaining;
+        [NonSerialized] private int _seen;
 
-        public virtual void Reset() => Remaining = Count;
-        public virtual BuffResponder Clone() => (BuffResponder)MemberwiseClone();
-        public virtual void Validate() { }
+        public void Reset()
+        {
+            Remaining = Count;
+            _seen = 0;
+        }
+
+        public BuffResponder Clone() => (BuffResponder)MemberwiseClone();
+
+        /// <summary>事件到达：Every 门控通过且消耗一次 Remaining 时返回 true。</summary>
+        public bool Consume()
+        {
+            if (++_seen < Every) return false;
+            _seen = 0;
+            if (Count >= 0) Remaining--;
+            return true;
+        }
     }
 }

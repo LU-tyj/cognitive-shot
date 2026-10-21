@@ -47,7 +47,7 @@ namespace Gameplay.Data
         private (string Name, string Hint, System.Func<IGameAction> Build)[] _gaEntries;
 
         // ── Buff 测试 ──
-        private Rect _buffPanelRect = new Rect(630, 10, 300, 340);
+        private Rect _buffPanelRect = new Rect(630, 10, 300, 370);
         private int _buffTargetPlayerId = 0;
 
         private void Awake()
@@ -508,10 +508,10 @@ namespace Gameplay.Data
 
             GUILayout.Label("── AddBuff（程序构建示例）──");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("+ 卡费覆盖0\n(回合结束移除)"))
-                AddSampleBuff(BuildStatBuffSample());
-            if (GUILayout.Button("+ 回合结束抽1\n(1次)"))
+            if (GUILayout.Button("+ 回合结束抽1\n(触发1次)"))
                 AddSampleBuff(BuildTriggerBuffSample());
+            if (GUILayout.Button("+ 持续2回合\n(可叠加)"))
+                AddSampleBuff(BuildTickBuffSample());
             GUILayout.EndHorizontal();
 
             if (GUILayout.Button("RemoveBuff（移除第一个）"))
@@ -524,40 +524,20 @@ namespace Gameplay.Data
 
             GUILayout.Space(6);
 
-            GUILayout.Label("── 触发模拟 ──");
-            if (GUILayout.Button("发布 PlayerTurnEndedEvent"))
-                EventBus<PlayerTurnEndedEvent>.Publish(new PlayerTurnEndedEvent());
-            if (GUILayout.Button("发布 CardPlayedEvent"))
-                EventBus<CardPlayedEvent>.Publish(new CardPlayedEvent { CardId = -1 });
+            GUILayout.Label("── 触发模拟（经 BuffEventHandler）──");
+            if (GUILayout.Button("发布 PlayerTurnEnded"))
+                _battleManager?.BuffManager?.EventHandler?.Publish(BuffEvent.PlayerTurnEnded);
+            if (GUILayout.Button("发布 CardPlayed"))
+                _battleManager?.BuffManager?.EventHandler?.Publish(BuffEvent.CardPlayed);
 
             GUILayout.Space(6);
 
             GUILayout.Label("── 查询 ──");
-            if (GUILayout.Button("Log GetModifiedValue(CardCost, 3)"))
-            {
-                var manager = _battleManager?.BuffManager;
-                _lastAction = manager != null
-                    ? $"ModifiedValue(CardCost) = {manager.GetModifiedValue(_buffTargetPlayerId, StatType.CardCost, 3)}"
-                    : "BuffManager 未就绪";
-            }
             if (GUILayout.Button("Log Buffs 列表"))
                 LogBuffs();
 
             GUILayout.EndVertical();
             GUI.DragWindow();
-        }
-
-        /// <summary>测试用被动 buff：StatModifier(CardCost, Override, 0) + 寿命型条目（回合结束移除）。</summary>
-        private BuffDataSo BuildStatBuffSample()
-        {
-            var so = ScriptableObject.CreateInstance<BuffDataSo>();
-            so.BuffName = "测试：卡费覆盖0";
-            so.BuffDescription = "下一张卡消耗为 0（回合结束移除）";
-            var payload = new StatBuffPayload();
-            payload.Modifiers.Add(new StatModifier { Type = StatType.CardCost, Op = ModOp.Override, Value = 0 });
-            payload.Entries.Add(new BuffTriggerEntry { Trigger = new PlayerTurnEndedTrigger { Count = 1 } });
-            so.Payload = payload;
-            return so;
         }
 
         /// <summary>测试用触发 buff：回合结束抽 1 张（1 次）。</summary>
@@ -566,11 +546,19 @@ namespace Gameplay.Data
             var so = ScriptableObject.CreateInstance<BuffDataSo>();
             so.BuffName = "测试：回合结束抽牌";
             so.BuffDescription = "回合结束时抽 1 张（1 次）";
-            var payload = new TriggerBuffPayload();
-            var entry = new BuffTriggerEntry { Trigger = new PlayerTurnEndedTrigger { Count = 1 } };
-            entry.Effects.Add(new DrawCardPayload());
-            payload.Entries.Add(entry);
-            so.Payload = payload;
+            so.TriggerResponder = new BuffResponder { Event = BuffEvent.PlayerTurnEnded, Count = 1 };
+            so.Effects.Add(new DrawCardPayload());
+            return so;
+        }
+
+        /// <summary>测试用寿命 buff：持续 2 回合，可无限叠加（Remaining = 叠加值）。</summary>
+        private BuffDataSo BuildTickBuffSample()
+        {
+            var so = ScriptableObject.CreateInstance<BuffDataSo>();
+            so.BuffName = "测试：持续 2 回合";
+            so.BuffDescription = "回合结束扣 1 点寿命（可叠加）";
+            so.MaxStack = 0;
+            so.TickResponder = new BuffResponder { Event = BuffEvent.PlayerTurnEnded, Count = 2 };
             return so;
         }
 
@@ -606,7 +594,9 @@ namespace Gameplay.Data
             if (manager == null) return;
             var buffs = manager.GetBuffs(_buffTargetPlayerId);
             Debug.Log($"[BuffTest] P{_buffTargetPlayerId} buffs ({buffs.Count}): " +
-                      string.Join(" / ", buffs.Select(b => b.Data.BuffName)));
+                      string.Join(" / ", buffs.Select(b =>
+                          b.Data.BuffName + (b.TickResponder != null && b.TickResponder.Remaining > 0
+                              ? $" ×{b.TickResponder.Remaining}" : ""))));
             _lastAction = $"P{_buffTargetPlayerId} buffs: {buffs.Count}";
         }
         #endregion

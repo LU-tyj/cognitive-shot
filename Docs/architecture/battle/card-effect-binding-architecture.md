@@ -348,7 +348,7 @@ Inspector 配置步骤：
 | 多效果卡（瞄准 = 探查 + 攻击） | `_effects` 多效果实例 + 每实例独立 `TargetSpec`；步骤链按效果实例生成（已落地）；`StepResults` 按定向效果序数索引，与效果序号不对齐（代价结果进 Payment、非定向效果无步骤） |
 | 范围攻击卡 | `DamagePayload` 挂 `NodeAreaPayload` 基类（`_areaShape`），选择会话经扩展器自动展开成组 |
 | 触发条件（弃牌触发 / 假核心死亡触发） | `CardDataSo` 增 `CardTriggerEntry { EventType, effects }`；触发系统订阅事件后复用装配层（解析 + Build）经 `InsertFront` 入队（§4.3）。零代价弃牌触发必须随机目标（GDD §4.6 约束）由数据配置保证 |
-| StatModifier / Power 持续效果 | 新增效果类接入同一 IEffect 结构；buff 为独立系统（effect-system §9 结论不变） |
+| Power 等持续效果 | 新增效果类接入同一 IEffect 结构；buff 为独立系统（effect-system §9 结论不变） |
 | 数值调优（连锁奖励子弹数等，GDD §5.3） | 效果实例字段即调优点——改卡牌资产上的效果实例，不改代码；每数值变体不再需要独立负载资产 |
 | CardDatabase（模板目录 + 权重随机） | 落地后 `GainCardPayload` 模板引用换 string ID + 目录查询，`GainCardAction` 构造签名同步 |
 | Run 中卡牌效果修改（升级，GDD §7.6） | 运行时效果副本已就位（`CardModel.Effects`，§2.5）：升级修改作用于逐卡副本，资产保持只读，同模板其他实例不受影响。升级数值语义 GDD 未定义，待设计时定 |

@@ -78,7 +78,7 @@ public class IntentStepEntry
 public class TriggerBranch
 {
     [SerializeReference, SubclassSelector] public TriggerSession Trigger;  // 多态：条件自带参数
-    public IntentChain Response;                  // 嵌套响应链
+    [SerializeReference] public IntentChain Response;  // 嵌套响应链：SR 切断序列化递归环（by-value 嵌套超过 Unity 深度上限 10 会被静默截断）
     public bool IsPermanent;                      // true=永久切换（鹿式换模式） false=执行完回主链
 }
 

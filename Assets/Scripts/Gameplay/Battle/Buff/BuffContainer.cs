@@ -20,6 +20,10 @@ namespace Gameplay.Battle.Buff
         public bool HasBuff<T>() where T : BuffDataSo
             => _buffs.Any(r => r.Data is T);
 
+        /// <summary>叠加合并查找：同资产同 Scope 的已有实例。</summary>
+        internal BuffRuntime FindByData(BuffDataSo data, BuffScope scope)
+            => _buffs.FirstOrDefault(r => r.Data == data && r.Scope == scope);
+
         internal void Add(BuffRuntime runtime) => _buffs.Add(runtime);
         internal bool Remove(BuffRuntime runtime) => _buffs.Remove(runtime);
         internal int RemoveWhere(Func<BuffRuntime, bool> predicate) => _buffs.RemoveAll(r => predicate(r));

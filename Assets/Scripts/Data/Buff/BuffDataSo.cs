@@ -1,10 +1,11 @@
+using System.Collections.Generic;
+using Data.Effect;
 using Gameplay.Battle.Buff;
 using UnityEngine;
 
 namespace Data.Buff
 {
-    /// <summary>Buff 内容实体：名称/描述/图标供载体标记展示，资产引用即 buff 身份（叠加/合并的身份键）。
-    /// 同一资产可被多张卡引用——单一事实来源保证展示一致；授予上下文（加给谁）由卡侧 AddBuffPayload 配置。</summary>
+    /// <summary>buff 定义：展示元数据 + Effects + 触发/寿命两个响应器。资产引用即 buff 身份（叠加合并键、HasBuff 查询键）。</summary>
     [CreateAssetMenu(menuName = "Data/Buff/Buff", fileName = "BuffData")]
     public class BuffDataSo : ScriptableObject
     {
@@ -12,14 +13,53 @@ namespace Data.Buff
         public string BuffDescription;
         public Sprite BuffIcon;
 
-        [SerializeReference, SubclassSelector]
-        public BuffPayload Payload;   // TriggerBuffPayload（触发）/ StatBuffPayload（触发 + 被动）多态
+        [Tooltip("<0 = 不可叠加；0 = 无限叠加；>0 = 叠加值（Remaining）上限")]
+        public int MaxStack = -1;
 
+        [Tooltip("同事件命中时，大者先执行")]
+        public int Priority;
+
+        [SerializeReference, SubclassSelector]
+        public List<IEffect> Effects = new();
+
+        [Tooltip("何时执行 Effects；Event = OnAdd 时挂载即执行一次。null = 纯寿命/标记")]
+        public BuffResponder TriggerResponder;
+
+        [Tooltip("寿命：每次命中消耗 1 点 Remaining（= 叠加值），耗尽移除整个 buff。null = 无限寿命")]
+        public BuffResponder TickResponder;
+
+        /// <summary>数据 → 运行时实例的唯一边界：逐实例深拷贝 + Reset（资产保持只读）。
+        /// playerId = 载体（己方 = LocalPlayerId，敌方 = 1 − LocalPlayerId），ownerPlayerId = 授予方。</summary>
         public BuffRuntime CreateRuntime(int playerId, int ownerPlayerId)
         {
-            var runtime = Payload.CreateRuntime(playerId, ownerPlayerId);
-            runtime.Data = this;   // payload 不持有资产引用，数据引用在此回填
-            return runtime;
+            var trigger = TriggerResponder?.Clone();
+            var tick = TickResponder?.Clone();
+            trigger?.Reset();
+            tick?.Reset();
+            return new BuffRuntime(playerId, ownerPlayerId, this, CloneEffects(), trigger, tick);
+        }
+
+        private List<IEffect> CloneEffects()
+        {
+            var list = new List<IEffect>(Effects.Count);
+            foreach (var effect in Effects)
+                if (effect != null)
+                    list.Add(effect.Clone());
+            return list;
+        }
+
+        private void OnValidate()
+        {
+            if (TickResponder != null && TickResponder.Event == BuffEvent.OnAdd)
+                Debug.LogError($"[BuffData] {name}: 寿命响应不能为 OnAdd", this);
+            if (TriggerResponder == null && TickResponder == null)
+                Debug.LogError($"[BuffData] {name}: 至少配置一个 Responder", this);
+            if (Effects.Count > 0 && TriggerResponder == null)
+                Debug.LogWarning($"[BuffData] {name}: 有 Effects 但无 TriggerResponder，效果永不执行", this);
+            if (MaxStack >= 0 && TickResponder == null)
+                Debug.LogWarning($"[BuffData] {name}: 无 TickResponder 时 MaxStack 不生效", this);
+            if (MaxStack >= 0 && TickResponder != null && TickResponder.Count < 0)
+                Debug.LogWarning($"[BuffData] {name}: 永久寿命不可叠加，MaxStack 不生效", this);
         }
     }
 }

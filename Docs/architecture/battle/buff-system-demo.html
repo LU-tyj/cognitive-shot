@@ -199,22 +199,19 @@
   <div class="hero">
     <h1>Buff 系统机制演示</h1>
     <div class="sub">
-      依据 <a href="buff-system-architecture.md">battle/buff-system-architecture.md</a>（status: draft · last_updated: 2026-10-02）。
-      三类内容：① 四个需求案例的配置与运行时步进演示；② Dispatch 分发管线的内部流程；③ 从事件发布到效果入队的触发机制链（含现有代码）。
+      依据 <a href="buff-system-architecture.md">battle/buff-system-architecture.md</a>（status: implemented · last_updated: 2026-10-10）。
+      三类内容：① 需求案例的配置与运行时步进演示；② Dispatch 分发管线的内部流程；③ 从事件发布到效果入队的触发机制链（含现有代码）。
       每个演示可点击「下一步」逐步播放，或点击步骤圆点直接跳转。
     </div>
   </div>
 
   <!-- ================= 1 需求案例 ================= -->
   <section id="cases">
-    <h2><span class="no">01</span> 需求案例的实现演示 <span class="tag">四个需求 → 数据配置 → 运行时步进</span></h2>
+    <h2><span class="no">01</span> 需求案例的实现演示 <span class="tag">需求 → 数据配置 → 运行时步进</span></h2>
 
     <table class="overview-table">
       <tr><th>需求</th><th>数据配置</th><th>生命周期路径</th><th>回收方式</th></tr>
-      <tr><td>① 持续两回合的光环</td><td><code>TriggerBuffPayload</code> + <code>PlayerTurnEndedTrigger(Count=2)</code> + 效果</td><td>事件驱动触发（回合结束事件）</td><td>条目耗尽 → <code>RemoveBuff</code></td></tr>
-      <tr><td>② 添加即生效的被动</td><td><code>StatBuffPayload</code> 仅 <code>Modifiers</code></td><td>无事件——查询时聚合</td><td>随 buff 移除 / <code>ClearScope</code></td></tr>
-      <tr><td>③ 暂时性加成的回收</td><td><code>StatBuffPayload</code>：<code>Modifiers</code> + 寿命型条目（Effects 留空）</td><td><code>CardPlayedEvent</code> 驱动</td><td>条目耗尽 → 整个 buff 移除</td></tr>
-      <tr><td>④ 整个 Run 的加成</td><td><code>StatBuffPayload</code> + <code>BuffScope.Run</code></td><td>跨战斗（容器随 Run 存活）</td><td><code>ClearAll</code> / 存盘系统</td></tr>
+      <tr><td>① 持续两回合的光环</td><td><code>BuffDataSo</code> + <code>TriggerResponder(PlayerTurnEnded, Count=2)</code> + 效果</td><td>事件驱动触发（回合结束事件）</td><td>触发耗尽 → <code>RemoveBuff</code></td></tr>
     </table>
 
     <!-- 案例 ① -->
@@ -222,24 +219,25 @@
       <div class="case-head">
         <h3>案例 ① 持续两回合的光环</h3>
         <span class="req">需求：光环 Buff 持续 2 回合，每回合结束对随机敌方节点造成 2 点伤害</span>
-        <span class="type">TriggerBuffPayload（触发型）</span>
+        <span class="type">TriggerResponder（触发型）</span>
       </div>
       <div class="case-body">
         <div class="cfg-col">
           <div class="cfg">
             <div class="cfg-title">BuffDataSo ——「压制光环」</div>
             <div class="insp-row"><span class="in-name">BuffName</span><span class="in-type">string</span><span class="in-val">压制光环</span></div>
-            <div class="insp-row"><span class="in-name">Payload</span><span class="in-type">TriggerBuffPayload</span><span class="in-val">▾</span></div>
-            <div class="insp-row ind1"><span class="in-name">Entries</span><span class="in-type">List&lt;BuffTriggerEntry&gt;</span><span class="in-val">1</span></div>
-            <div class="insp-row ind2"><span class="in-name">Trigger</span><span class="in-type">PlayerTurnEndedTrigger</span><span class="in-val">▾</span></div>
-            <div class="insp-row ind3"><span class="in-name">Every</span><span class="in-type">int</span><span class="in-val">1</span></div>
-            <div class="insp-row ind3"><span class="in-name">Count</span><span class="in-type">int</span><span class="in-val">2</span></div>
-            <div class="insp-row ind2"><span class="in-name">Effects</span><span class="in-type">List&lt;IEffect&gt;</span><span class="in-val">1</span></div>
-            <div class="insp-row ind3"><span class="in-name">DamagePayload</span><span class="in-type">Amount</span><span class="in-val">2</span></div>
-            <div class="insp-row ind3"><span class="in-name">TargetSpec</span><span class="in-type">Node · Random</span><span class="in-val">抽 1 个</span></div>
-            <div class="insp-row ind2"><span class="in-name">Priority</span><span class="in-type">int</span><span class="in-val">0</span></div>
+            <div class="insp-row"><span class="in-name">MaxStack</span><span class="in-type">int</span><span class="in-val">-1（不可叠加）</span></div>
+            <div class="insp-row"><span class="in-name">Priority</span><span class="in-type">int</span><span class="in-val">0</span></div>
+            <div class="insp-row"><span class="in-name">TriggerResponder</span><span class="in-type">BuffResponder</span><span class="in-val">▾</span></div>
+            <div class="insp-row ind1"><span class="in-name">Event</span><span class="in-type">BuffEvent</span><span class="in-val">PlayerTurnEnded</span></div>
+            <div class="insp-row ind1"><span class="in-name">Every</span><span class="in-type">int</span><span class="in-val">1</span></div>
+            <div class="insp-row ind1"><span class="in-name">Count</span><span class="in-type">int</span><span class="in-val">2</span></div>
+            <div class="insp-row"><span class="in-name">TickResponder</span><span class="in-type">BuffResponder</span><span class="in-val">null（无限寿命）</span></div>
+            <div class="insp-row"><span class="in-name">Effects</span><span class="in-type">List&lt;IEffect&gt;</span><span class="in-val">1</span></div>
+            <div class="insp-row ind1"><span class="in-name">DamagePayload</span><span class="in-type">Amount</span><span class="in-val">2</span></div>
+            <div class="insp-row ind1"><span class="in-name">TargetSpec</span><span class="in-type">Node · Random</span><span class="in-val">抽 1 个</span></div>
           </div>
-          <div class="cfg-note">「持续两回合」不是独立系统——就是同一个触发条目响应两次回合结束事件（Count 2）。光环效果与寿命在同一条目内：每次命中构建效果、扣次数，耗尽移除整个 buff。</div>
+          <div class="cfg-note">「持续两回合」不是独立系统——就是 TriggerResponder 的 Count=2 响应两次回合结束事件。触发与寿命是两个独立响应器：光环效果挂在 TriggerResponder（每次命中构建效果、扣 Remaining，耗尽移除整个 buff）；纯计时（无效果）改用 TickResponder 同型配置，Remaining 即叠加值。</div>
         </div>
         <div class="run-col">
           <div class="scene">
@@ -260,125 +258,11 @@
       </div>
     </div>
 
-    <!-- 案例 ② -->
-    <div class="case" id="case2">
-      <div class="case-head">
-        <h3>案例 ② 添加即生效的被动</h3>
-        <span class="req">需求：挂载后立即生效的被动 Buff——全卡费用 -1</span>
-        <span class="type">StatBuffPayload（纯被动）</span>
-      </div>
-      <div class="case-body">
-        <div class="cfg-col">
-          <div class="cfg">
-            <div class="cfg-title">BuffDataSo ——「成本优化」</div>
-            <div class="insp-row"><span class="in-name">BuffName</span><span class="in-type">string</span><span class="in-val">成本优化</span></div>
-            <div class="insp-row"><span class="in-name">Payload</span><span class="in-type">StatBuffPayload</span><span class="in-val">▾</span></div>
-            <div class="insp-row ind1"><span class="in-name">Modifiers</span><span class="in-type">List&lt;StatModifier&gt;</span><span class="in-val">1</span></div>
-            <div class="insp-row ind2"><span class="in-name">StatModifier</span><span class="in-type">Type</span><span class="in-val">CardCost</span></div>
-            <div class="insp-row ind3"><span class="in-name">Op</span><span class="in-type">ModOp</span><span class="in-val">Add</span></div>
-            <div class="insp-row ind3"><span class="in-name">Value</span><span class="in-type">float</span><span class="in-val">-1</span></div>
-            <div class="insp-row ind1"><span class="in-name">Entries</span><span class="in-type">List&lt;BuffTriggerEntry&gt;</span><span class="in-val">0（无）</span></div>
-          </div>
-          <div class="cfg-note">纯被动 = 仅 Modifiers 的 StatBuffPayload：无条目 → 不订阅事件、不登记事件桶；查询时经 GetModifiedValue 实时聚合。</div>
-        </div>
-        <div class="run-col">
-          <div class="scene">
-            <div class="sbox"><div class="k">玩家容器</div><div class="v" id="c2-cont">—</div></div>
-            <div class="sbox"><div class="k">_byEvent 事件桶</div><div class="v" id="c2-bkt">—</div></div>
-            <div class="sbox"><div class="k">CostSystem 查询（卡费 base = 3）</div><div class="v" id="c2-cost">—</div></div>
-            <div class="sbox"><div class="k">Scope</div><div class="v" id="c2-scope">—</div></div>
-          </div>
-          <ol class="steps"></ol>
-          <div class="step-info"><span class="step-title"></span><span class="step-desc"></span></div>
-          <pre class="live-code"><code></code></pre>
-          <div class="nav">
-            <button class="btn-prev">上一步</button><button class="btn-next">下一步</button>
-            <button class="btn-auto">自动播放</button><span class="step-counter"></span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 案例 ③ -->
-    <div class="case" id="case3">
-      <div class="case-head">
-        <h3>案例 ③ 暂时性加成的回收</h3>
-        <span class="req">需求：「下一张卡消耗为 0」——触发一次后加成自动回收</span>
-        <span class="type">StatBuffPayload + 寿命型条目</span>
-      </div>
-      <div class="case-body">
-        <div class="cfg-col">
-          <div class="cfg">
-            <div class="cfg-title">BuffDataSo ——「伺机而动」</div>
-            <div class="insp-row"><span class="in-name">BuffName</span><span class="in-type">string</span><span class="in-val">伺机而动</span></div>
-            <div class="insp-row"><span class="in-name">Payload</span><span class="in-type">StatBuffPayload</span><span class="in-val">▾</span></div>
-            <div class="insp-row ind1"><span class="in-name">Modifiers</span><span class="in-type">List&lt;StatModifier&gt;</span><span class="in-val">1</span></div>
-            <div class="insp-row ind2"><span class="in-name">StatModifier</span><span class="in-type">CardCost · Override</span><span class="in-val">0</span></div>
-            <div class="insp-row ind1"><span class="in-name">Entries</span><span class="in-type">List&lt;BuffTriggerEntry&gt;</span><span class="in-val">1</span></div>
-            <div class="insp-row ind2"><span class="in-name">Trigger</span><span class="in-type">CardPlayedTrigger</span><span class="in-val">Count 1</span></div>
-            <div class="insp-row ind2"><span class="in-name">Effects</span><span class="in-type">List&lt;IEffect&gt;</span><span class="in-val empty">（留空 = 寿命型条目）</span></div>
-          </div>
-          <div class="cfg-note">回收机制：寿命型条目（Effects 留空）耗尽 → RemoveBuff 移除整个 buff → 修改器随之失效。无手动撤销路径——回收即移除。</div>
-        </div>
-        <div class="run-col">
-          <div class="scene">
-            <div class="sbox"><div class="k">玩家容器</div><div class="v" id="c3-cont">—</div></div>
-            <div class="sbox"><div class="k">_byEvent 事件桶</div><div class="v" id="c3-bkt">—</div></div>
-            <div class="sbox"><div class="k">卡费查询（base = 3）</div><div class="v" id="c3-cost">—</div></div>
-            <div class="sbox"><div class="k">触发计数</div><div class="v" id="c3-rem">—</div></div>
-            <div class="sbox"><div class="k">ActionQueue</div><div class="v" id="c3-q">—</div></div>
-          </div>
-          <ol class="steps"></ol>
-          <div class="step-info"><span class="step-title"></span><span class="step-desc"></span></div>
-          <pre class="live-code"><code></code></pre>
-          <div class="nav">
-            <button class="btn-prev">上一步</button><button class="btn-next">下一步</button>
-            <button class="btn-auto">自动播放</button><span class="step-counter"></span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 案例 ④ -->
-    <div class="case" id="case4">
-      <div class="case-head">
-        <h3>案例 ④ 整个 Run 的加成（跨对局成长）</h3>
-        <span class="req">需求：遗物「老兵徽记」——整个 Run 内卡费 -1，跨战斗保留</span>
-        <span class="type">StatBuffPayload + BuffScope.Run</span>
-      </div>
-      <div class="case-body">
-        <div class="cfg-col">
-          <div class="cfg">
-            <div class="cfg-title">BuffDataSo ——「老兵徽记」（遗物，非卡牌）</div>
-            <div class="insp-row"><span class="in-name">BuffName</span><span class="in-type">string</span><span class="in-val">老兵徽记</span></div>
-            <div class="insp-row"><span class="in-name">Payload</span><span class="in-type">StatBuffPayload</span><span class="in-val">▾</span></div>
-            <div class="insp-row ind1"><span class="in-name">Modifiers</span><span class="in-type">List&lt;StatModifier&gt;</span><span class="in-val">1</span></div>
-            <div class="insp-row ind2"><span class="in-name">StatModifier</span><span class="in-type">CardCost · Add</span><span class="in-val">-1</span></div>
-          </div>
-          <div class="cfg-note">添加路径：升级/遗物系统直调 <code style="color:#bc8cff">AddBuff(runtime, BuffScope.Run)</code>——不经 GA、无队列上下文。Run 域 buff 跨战斗保留：ClearScope(Battle) 不动 Run 域。</div>
-        </div>
-        <div class="run-col">
-          <div class="scene">
-            <div class="sbox"><div class="k">玩家容器</div><div class="v" id="c4-cont">—</div></div>
-            <div class="sbox"><div class="k">卡费查询（战斗 N）</div><div class="v" id="c4-costN">—</div></div>
-            <div class="sbox"><div class="k">战斗结束 ClearScope(Battle)</div><div class="v" id="c4-clear">—</div></div>
-            <div class="sbox"><div class="k">卡费查询（战斗 N+1）</div><div class="v" id="c4-costN1">—</div></div>
-          </div>
-          <ol class="steps"></ol>
-          <div class="step-info"><span class="step-title"></span><span class="step-desc"></span></div>
-          <pre class="live-code"><code></code></pre>
-          <div class="nav">
-            <button class="btn-prev">上一步</button><button class="btn-next">下一步</button>
-            <button class="btn-auto">自动播放</button><span class="step-counter"></span>
-          </div>
-        </div>
-      </div>
-    </div>
   </section>
 
   <!-- ================= 2 Dispatch 内部流程 ================= -->
   <section id="dispatch">
-    <h2><span class="no">02</span> Dispatch 的内部流程 <span class="tag">① 收集 ② 排序 ③ 构建+扣次数 ④ 批量入队+耗尽移除</span></h2>
+    <h2><span class="no">02</span> Dispatch 的内部流程 <span class="tag">① 触发收集 ② 排序 ③ 构建 ④ 寿命结算+入队+耗尽移除</span></h2>
 
     <div class="pipe-scene">
       <div class="evt">PlayerTurnEndedEvent 发布</div>
@@ -391,13 +275,13 @@
         <div class="pcol" id="d-q"><div class="k">ActionQueue</div><div class="v">—</div></div>
       </div>
       <div class="pipe-legend">
-        <b>A 压制光环</b>：触发型，PlayerTurnEndedTrigger(Count=1) + 伤害效果｜
-        <b>B 抽牌引擎</b>：触发型，PlayerTurnEndedTrigger(Count=-1 永久) + 抽卡效果｜
-        <b>C 回合计时</b>：寿命型，PlayerTurnEndedTrigger(Count=1) + Effects 留空
+        <b>A 压制光环</b>：TriggerResponder（PlayerTurnEnded, Count=1）+ 伤害效果｜
+        <b>B 抽牌引擎</b>：TriggerResponder（PlayerTurnEnded, Count=-1 永久）+ 抽卡效果｜
+        <b>C 回合计时</b>：TickResponder（PlayerTurnEnded, Count=1）纯寿命（Effects 空）
       </div>
       <div class="note">
-        批界由结构保证：一个事件类型 = 一个订阅点 = 一次 <code>Dispatch</code> 调用 = 一次 Publish 的全部命中集合。
-        寿命型条目与触发条目同桶、同路径——同一事件既是触发源又是寿命条目时，命中入队先于耗尽移除（当轮触发不丢失）。
+        批界由结构保证：一个事件 = 一次 Publish = 一次 <code>Dispatch</code> 调用 = 全部命中集合（BuffEventHandler 按配对表订阅，buff 实例不订阅）。
+        触发与寿命两个响应器同桶、同路径——同一事件既是触发源又是寿命计时器时，命中入队先于耗尽移除（当轮触发不丢失）。
       </div>
     </div>
     <div class="case" id="caseD" style="margin-top:16px">
@@ -421,10 +305,10 @@
 
     <div class="chain">
       <div class="chnode"><div class="cn">EventBus&lt;T&gt;.Publish(e)</div><div class="cd">静态泛型总线：每条事件类型一个独立订阅集（快照遍历）</div></div>
-      <div class="chnode"><div class="cn">EventBinding.OnEvent</div><div class="cd">绑定回调执行——buff 实例不订阅，订阅全在路由器</div></div>
-      <div class="chnode"><div class="cn">BuffEventRouter</div><div class="cd">每可路由事件类型一条绑定，转发 manager.Dispatch</div></div>
-      <div class="chnode"><div class="cn">Dispatch&lt;T&gt;(e)</div><div class="cd">typeof(T) 查 _byEvent 桶；空桶直接返回，无每帧扫描</div></div>
-      <div class="chnode"><div class="cn">Trigger.Evaluate</div><div class="cd">强类型条件判定（桶键 = typeof(TEvent)）；可更新自身累计状态</div></div>
+      <div class="chnode"><div class="cn">EventBinding.OnEvent</div><div class="cd">绑定回调执行——buff 实例不订阅，订阅全在 BuffEventHandler</div></div>
+      <div class="chnode"><div class="cn">BuffEventHandler</div><div class="cd">读取 BuffEventData 配对表资产逐行反射订阅，转发 manager.Dispatch</div></div>
+      <div class="chnode"><div class="cn">Dispatch(evt)</div><div class="cd">BuffEvent 查 _byEvent 桶；空桶直接返回，无每帧扫描</div></div>
+      <div class="chnode"><div class="cn">Consume 判定</div><div class="cd">Every 门控 + Remaining 递减（触发与寿命共用 BuffResponder，耗尽当轮仍触发）</div></div>
       <div class="chnode"><div class="cn">效果 Build</div><div class="cd">ResolveTargets：None / SelfCarrier 直解，Random / All 经 RandomTargetResolver</div></div>
       <div class="chnode"><div class="cn">InsertFrontBatch</div><div class="cd">整批保序、统一 depth、单点上限检查（一个事件 = 一个批次）</div></div>
       <div class="chnode"><div class="cn">ActionQueue 驱动执行</div><div class="cd">队列空闲立即启动；执行中 = depth+1 反应批</div></div>
@@ -433,23 +317,17 @@
     <div class="branch-row">
       <div class="branch">
         <div class="bt">OnAdd 路径（挂载即触发）</div>
-        <div class="bd">AddBuff 内 FireOnAdd 直接构建效果入队一次，随后条目结束——不入事件桶、不参与 Dispatch 排序。仅用于战斗内添加的 buff（战斗外添加无队列上下文）。</div>
+        <div class="bd">TriggerResponder.Event = OnAdd 时 AddBuff 内 FireOnAdd 直接构建效果入队一次——不入事件桶、不参与 Dispatch 排序；纯 OnAdd buff（无 TickResponder）执行后不留存。仅用于战斗内添加的 buff（战斗外添加无队列上下文）。</div>
       </div>
       <div class="branch">
-        <div class="bt">寿命型条目路径</div>
-        <div class="bd">Effects 留空的条目与触发条目同桶同路径：命中 → 不产 GA → 扣次数 → 耗尽 → RemoveBuff 移除整个 buff（修改器随之回收）。</div>
-      </div>
-      <div class="branch">
-        <div class="bt">被动路径（无事件）</div>
-        <div class="bd">StatBuffPayload 仅 Modifiers：不订阅、不登记。消费方（CostSystem 等）查询时经 GetModifiedValue 实时聚合——修改器生命周期 = buff 生命周期。</div>
+        <div class="bt">寿命响应器路径</div>
+        <div class="bd">TickResponder 与 TriggerResponder 同桶同路径：命中 → 扣 Remaining → 耗尽 → RemoveBuff 移除整个 buff；纯寿命 buff（Effects 空）不产 GA。</div>
       </div>
     </div>
 
     <div class="note">
-      <span class="q">为什么 EventType 返回 typeof(TEvent) 而不是 typeof(IEvent)？</span><br>
-      EventType 是 _byEvent 事件桶的键，<code>Dispatch&lt;T&gt;</code> 以 <code>typeof(T)</code> 查桶，EventBus 也按具体事件类型分桶——注册键必须与查找键一致。
-      IEvent 只是标记接口：所有触发器返回它都是同一个常量，不携带区分信息；且运行时事件永远是具体类型（接口不可实例化），注册在 IEvent 键下永不被查到。
-      <code>typeof(TEvent)</code> 在封闭实例化后就是具体类型本身——泛型基类替每个子类自动填好桶键，因此子类无需手写 EventType。
+      <span class="q">为什么配对表右列存 TypeName 字符串，而不是直接引用类型？</span><br>
+      C# 的 Type 无法序列化进 ScriptableObject 资产。右列存装配限定名字符串，Editor 侧经 <code>[BuffEventType]</code> 下拉选择（TypeCache 扫描 IEvent 结构体实现，显示全名）；运行时 BuffEventHandler 以 <code>Type.GetType</code> 解析 + IsValueType + IEvent 赋值性三重校验后反射订阅——先例为 EventBusUtil 的 IEvent 扫描。
     </div>
 
     <details class="code-acc" open>
@@ -457,12 +335,12 @@
       <pre><code id="code-eventbus"></code></pre>
     </details>
     <details class="code-acc">
-      <summary>BuffEventRouter —— 中央订阅点<span class="file">Assets/Scripts/Gameplay/Battle/Buff/BuffEventRouter.cs</span></summary>
-      <pre><code id="code-router"></code></pre>
+      <summary>BuffEventHandler —— 配对表反射订阅点<span class="file">Assets/Scripts/Gameplay/Battle/Buff/BuffEventHandler.cs</span></summary>
+      <pre><code id="code-handler"></code></pre>
     </details>
     <details class="code-acc">
-      <summary>BuffResponder / BuffTrigger&lt;TEvent&gt; —— 触发器基类与泛型触发</summary>
-      <pre><code id="code-trigger"></code></pre>
+      <summary>BuffResponder —— 响应器（触发与寿命共用）</summary>
+      <pre><code id="code-responder"></code></pre>
     </details>
     <details class="code-acc">
       <summary>BuffManager.Dispatch —— 分发管线</summary>
@@ -473,27 +351,24 @@
       <pre><code id="code-addbuff"></code></pre>
     </details>
     <details class="code-acc">
-      <summary>TriggerBuffPayload / StatBuffPayload / BuffTriggerEntry —— 数据模型</summary>
-      <pre><code id="code-payload"></code></pre>
-    </details>
-    <details class="code-acc">
-      <summary>BuffManager.GetModifiedValue / GetModifiers —— 数值聚合查询</summary>
-      <pre><code id="code-mod"></code></pre>
+      <summary>BuffDataSo —— 数据模型（CreateRuntime 边界）</summary>
+      <pre><code id="code-dataso"></code></pre>
     </details>
 
     <table class="tbl">
-      <tr><th>MVP 触发器</th><th>订阅事件</th><th>条件参数</th><th>典型效果</th></tr>
-      <tr><td><code>CardPlayedTrigger</code></td><td><code>CardPlayedEvent</code></td><td>—</td><td>打出卡牌后抽牌 / 得卡；Count=1 + 空效果 = 「下一张卡」寿命型条目</td></tr>
-      <tr><td><code>PlayerTurnStartedTrigger</code></td><td><code>PlayerTurnStartedEvent</code></td><td>—</td><td>回合开始类效果</td></tr>
-      <tr><td><code>PlayerTurnEndedTrigger</code></td><td><code>PlayerTurnEndedEvent</code></td><td><code>Every</code>（每 N 回合）</td><td>回合结束类效果；Count=N + 空效果 = 「持续 N 回合」寿命型条目</td></tr>
-      <tr><td><code>NodeDestroyedTrigger</code></td><td><code>NodeDestroyedEvent</code></td><td><code>Every</code>（每 N 个）</td><td>节点被摧毁后抽牌等</td></tr>
-      <tr><td><code>DrawFailedTrigger</code></td><td><code>DrawFailedEvent</code></td><td>—</td><td>抽牌失败联动（加速终结）</td></tr>
-      <tr><td><code>OnAddTrigger</code></td><td>不订阅（Moment = OnAdd）</td><td>—</td><td>获得 buff 时立即触发一次</td></tr>
+      <tr><th>响应器配置</th><th>订阅事件</th><th>参数</th><th>典型效果</th></tr>
+      <tr><td><code>TriggerResponder</code>（CardPlayed, Count=1）+ 抽卡效果</td><td><code>CardPlayedEvent</code></td><td>—</td><td>打出卡牌后抽牌 / 得卡；Count=1 + Effects 空 = 「下一张卡」计时</td></tr>
+      <tr><td><code>TriggerResponder</code>（PlayerTurnStarted）+ 效果</td><td><code>PlayerTurnStartedEvent</code></td><td>—</td><td>回合开始类效果</td></tr>
+      <tr><td><code>TriggerResponder</code>（PlayerTurnEnded, Count=N）+ 效果</td><td><code>PlayerTurnEndedEvent</code></td><td><code>Every</code>（每 N 回合）</td><td>回合结束类效果</td></tr>
+      <tr><td><code>TickResponder</code>（PlayerTurnEnded, Count=N）</td><td><code>PlayerTurnEndedEvent</code></td><td>—</td><td>「持续 N 回合」纯寿命（叠加值 = Remaining，MaxStack 控制上限）</td></tr>
+      <tr><td><code>TriggerResponder</code>（NodeDestroyed）+ 效果</td><td><code>NodeDestroyedEvent</code></td><td><code>Every</code>（每 N 个）</td><td>节点被摧毁后抽牌等</td></tr>
+      <tr><td><code>TriggerResponder</code>（DrawFailed）+ 效果</td><td><code>DrawFailedEvent</code></td><td>—</td><td>抽牌失败联动（加速终结）</td></tr>
+      <tr><td><code>TriggerResponder</code>（OnAdd）+ 效果</td><td>不订阅（挂载即执行）</td><td>—</td><td>获得 buff 时立即触发一次</td></tr>
     </table>
   </section>
 
   <footer>
-    依据 <a href="buff-system-architecture.md">battle/buff-system-architecture.md</a>（draft · 2026-10-02）生成；代码与设计决策以架构文档为准。
+    依据 <a href="buff-system-architecture.md">battle/buff-system-architecture.md</a>（implemented · 2026-10-10）生成；代码与设计决策以架构文档为准。
   </footer>
 </main>
 
@@ -590,27 +465,18 @@
   var CODE = {
     addBuffAction:
 '// AddBuffAction.ExecuteAsync（GA 队列内执行）\n' +
-'var runtime = _buffData.CreateRuntime(_playerId, _ownerPlayerId);   // 数据 → 运行时边界：逐条目 Clone\n' +
+'var runtime = _buffData.CreateRuntime(_playerId, _ownerPlayerId);   // 数据 → 运行时边界：响应器 Clone + Reset、效果深拷贝\n' +
 'BattleManager.Instance.BuffManager.AddBuff(runtime, BuffScope.Battle);',
     addBuff:
-'// BuffManager.AddBuff —— 登记路径（OnEvent 条目）\n' +
+'// BuffManager.AddBuff —— 触发型登记路径（OnAdd 执行后，无可合并实例）\n' +
 'runtime.Scope = scope;\n' +
+'if (runtime.TriggerResponder is { } trigger && trigger.Event == BuffEvent.OnAdd)\n' +
+'    FireOnAdd(runtime);                        // 挂载即执行一次（合并与否均执行）\n' +
 'container.Add(runtime);\n' +
-'foreach (var entry in runtime.Entries)\n' +
-'{\n' +
-'    if (entry.Trigger.Moment == TriggerMoment.OnAdd) { FireOnAdd(runtime, entry); continue; }\n' +
-'    entry.Trigger.Reset();                       // Remaining = Count（逐实例计数）\n' +
-'    _byEvent.GetOrAdd(entry.Trigger.EventType)   // 按具体事件类型分桶\n' +
-'            .Add(new BuffRegistration(runtime, entry, _nextSequence++));\n' +
-'    registered = true;\n' +
-'}',
-    addBuffKeep:
-'// BuffManager.AddBuff —— 纯被动保留判定\n' +
-'if (!registered && runtime.Modifiers.Count == 0)   // 纯 OnAdd buff：一次性效果，不留注册；\n' +
-'{                                                  // 仅 Modifiers 的被动 buff（StatBuffPayload）无登记也须保留\n' +
-'    container.Remove(runtime);\n' +
-'    return;\n' +
-'}\n' +
+'bool registered = false;\n' +
+'registered |= Register(runtime, runtime.TriggerResponder);   // OnAdd / null 不注册\n' +
+'registered |= Register(runtime, runtime.TickResponder);\n' +
+'if (!registered) container.Remove(runtime);    // 纯 OnAdd：执行后不留存\n' +
 'PublishChanged(runtime.PlayerId);',
     publish:
 '// EventBus.cs（真实代码）—— 静态泛型总线，每条事件类型一个独立订阅集\n' +
@@ -618,31 +484,30 @@
 '    var snapshot = new HashSet<IEventBinding<T>>(bindings);\n' +
 '    foreach (var binding in snapshot) {\n' +
 '        if (bindings.Contains(binding)) {\n' +
-'            binding.OnEvent.Invoke(@event);          // → BuffEventRouter 绑定 → manager.Dispatch(e)\n' +
+'            binding.OnEvent.Invoke(@event);          // → BuffEventHandler 绑定回调 → manager.Dispatch(evt)\n' +
 '            binding.OnEventNoArgs.Invoke();\n' +
 '        }\n' +
 '    }\n' +
 '}',
     dispatchBuild:
-'// Dispatch ③ —— 构建 + 扣次数 + 收集耗尽者\n' +
-'var trigger = reg.Entry.Trigger;\n' +
-'if (trigger.Remaining == 0) continue;                   // 同事件内已耗尽防御\n' +
-'if (trigger.Remaining > 0 && --trigger.Remaining == 0)\n' +
-'    exhausted.Add(reg.Runtime);\n' +
-'\n' +
-'foreach (var effect in reg.Entry.Effects)               // 效果目标：RandomTargetResolver 无放回抽样\n' +
-'{\n' +
-'    var ga = effect.Build(ResolveTargets(effect.TargetSpec, reg.Runtime.PlayerId, reg.Runtime.OwnerPlayerId));\n' +
-'    gas.Add(ga);\n' +
-'}',
+'// Dispatch ③ —— 构建：每个命中的效果按配置顺序装配（效果目标经 effect.TargetSpec 解析）\n' +
+'var gas = new List<IGameAction>();\n' +
+'foreach (var reg in hits)\n' +
+'    foreach (var effect in reg.Runtime.Effects)        // 目标：RandomTargetResolver 无放回抽样\n' +
+'    {\n' +
+'        if (effect == null) continue;\n' +
+'        var ga = effect.Build(ResolveTargets(effect.TargetSpec, reg.Runtime.PlayerId, reg.Runtime.OwnerPlayerId));\n' +
+'        if (ga == null) { Debug.LogWarning("[BuffManager] 效果装配失败，跳过"); continue; }\n' +
+'        gas.Add(ga);\n' +
+'    }',
     insertBatch:
-'// Dispatch ④ —— 整批保序入队（一个事件的反应 = 一个批次）\n' +
+'// Dispatch ⑤⑥ —— 整批保序入队（一个事件的反应 = 一个批次）\n' +
 'if (gas.Count > 0)\n' +
-'    _queue.InsertFrontBatch(gas);   // 保序、统一 depth（空闲 0 / 执行中 current+1）、单点上限检查',
+'    _queue?.InsertFrontBatch(gas);   // 保序、统一 depth（空闲 0 / 执行中 current+1）、单点上限检查',
     exhaust:
-'// Dispatch ④ —— 入队之后移除耗尽者（耗尽当轮的触发已入队，不丢失）\n' +
-'foreach (var runtime in exhausted)\n' +
-'    RemoveBuff(runtime);',
+'// 耗尽判定 = Count >= 0 && Remaining <= 0（Count < 0 为永久）\n' +
+'if (trigger.Count >= 0 && trigger.Remaining <= 0)\n' +
+'    exhausted.Add(reg.Runtime);      // 耗尽当轮的触发已入队，不丢失',
     removeBuff:
 '// BuffManager.RemoveBuff —— 容器与事件桶登记一并移除\n' +
 'public void RemoveBuff(BuffRuntime runtime)\n' +
@@ -653,125 +518,88 @@
 '        regs.RemoveAll(r => r.Runtime == runtime);\n' +
 '    PublishChanged(runtime.PlayerId);   // → BuffMarkerView 刷新\n' +
 '}',
-    getModified:
-'// BuffManager.GetModifiedValue —— 查询时聚合（Add → Multiply → Override）\n' +
-'public float GetModifiedValue(int playerId, StatType type, float baseValue)\n' +
-'{\n' +
-'    float value = baseValue;\n' +
-'    var overrides = new List<StatModifier>();\n' +
-'    foreach (var modifier in GetModifiers(playerId, type))\n' +
-'    {\n' +
-'        switch (modifier.Op)\n' +
-'        {\n' +
-'            case ModOp.Add:      value += modifier.Value; break;\n' +
-'            case ModOp.Multiply: value *= 1f + modifier.Value; break;\n' +
-'            case ModOp.Override: overrides.Add(modifier); break;\n' +
-'        }\n' +
-'    }\n' +
-'    if (overrides.Count > 0) value = overrides[overrides.Count - 1].Value;   // 多个覆盖值取最后添加者\n' +
-'    return value;\n' +
-'}',
-    getModifiers:
-'// GetModifiers —— 聚合自容器内全部活跃 buff；buff 移除后查询自然不再计入（无手动回收路径）\n' +
-'public IReadOnlyList<StatModifier> GetModifiers(int playerId, StatType type)\n' +
-'{\n' +
-'    var result = new List<StatModifier>();\n' +
-'    if (_containers.TryGetValue(playerId, out var container))\n' +
-'        foreach (var runtime in container.Buffs)\n' +
-'            foreach (var modifier in runtime.Modifiers)\n' +
-'                if (modifier.Type == type)\n' +
-'                    result.Add(modifier);\n' +
-'    return result;\n' +
-'}',
-    getModifiedOverride:
-'// 聚合：StatModifier { Type: CardCost, Op: Override, Value: 0 }\n' +
-'// GetModifiedValue(3) → overrides = [0] → return 0',
-    getModifiedNone:
-'// buff 已移除 → GetModifiers 返回空列表\n' +
-'// GetModifiedValue(3) → 无修改器 → return 3（恢复原值）',
-    dispatchEmpty:
-'// Dispatch ③ —— 寿命型条目：Effects 留空 → 不产 GA，只扣次数\n' +
-'foreach (var effect in reg.Entry.Effects)   // 空列表，循环不执行\n' +
-'{ ... }\n' +
-'\n' +
-'// Remaining 1 → 0 → exhausted.Add(runtime)（耗尽者稍后移除整个 buff）',
-    clearScope:
-'// BuffManager.ClearScope —— 按 Scope 标签清理（容器本身保留）\n' +
-'public void ClearScope(BuffScope scope)\n' +
-'{\n' +
-'    foreach (var container in _containers.Values)\n' +
-'        if (container.RemoveWhere(r => r.Scope == scope) > 0)\n' +
-'            PublishChanged(container.PlayerId);\n' +
-'    foreach (var regs in _byEvent.Values)\n' +
-'        regs.RemoveAll(r => r.Runtime.Scope == scope);\n' +
-'}',
-    addBuffRun:
-'// 战斗外添加：升级/遗物系统直调（不经 GA，无队列上下文）\n' +
-'var runtime = relicBuffData.CreateRuntime(playerId, ownerPlayerId);\n' +
-'BattleManager.Instance.BuffManager.AddBuff(runtime, BuffScope.Run);',
     dispatchCollect:
-'// Dispatch ① —— 收集：逐条 Evaluate（寿命型条目与触发条目同桶判定）\n' +
+'// Dispatch ① —— 触发收集：Consume 门控（Every 未达不命中），耗尽当轮仍触发\n' +
 'var hits = new List<BuffRegistration>();\n' +
-'foreach (var reg in registrations)\n' +
-'    if (reg.Entry.Trigger.Evaluate(e))\n' +
-'        hits.Add(reg);',
+'var exhausted = new HashSet<BuffRuntime>();\n' +
+'foreach (var reg in bucket)\n' +
+'{\n' +
+'    var trigger = reg.Runtime.TriggerResponder;\n' +
+'    if (trigger == null || trigger.Event != evt || !trigger.Consume()) continue;\n' +
+'    hits.Add(reg);\n' +
+'    if (trigger.Count >= 0 && trigger.Remaining <= 0) exhausted.Add(reg.Runtime);\n' +
+'}',
     dispatchSort:
 '// Dispatch ② —— 排序：Priority 降序 → 注册序号升序（两步完全确定）\n' +
 'if (hits.Count > 0)\n' +
 '    hits.Sort((a, b) =>\n' +
-'        a.Entry.Priority != b.Entry.Priority\n' +
-'            ? b.Entry.Priority.CompareTo(a.Entry.Priority)\n' +
+'        a.Runtime.Data.Priority != b.Runtime.Data.Priority\n' +
+'            ? b.Runtime.Data.Priority.CompareTo(a.Runtime.Data.Priority)\n' +
 '            : a.Sequence.CompareTo(b.Sequence));',
+    dispatchTick:
+'// Dispatch ④ —— 寿命结算：TickResponder 同桶判定，只递减不产 GA\n' +
+'foreach (var reg in bucket)\n' +
+'{\n' +
+'    var tick = reg.Runtime.TickResponder;\n' +
+'    if (tick == null || tick.Event != evt || !tick.Consume()) continue;\n' +
+'    if (tick.Count >= 0 && tick.Remaining <= 0) exhausted.Add(reg.Runtime);\n' +
+'}',
     dispatchQueue:
-'// Dispatch ④ —— 批量入队（保序、统一 depth）后移除耗尽者\n' +
+'// Dispatch ⑤⑥ —— 批量入队（保序、统一 depth）后移除耗尽者\n' +
 'if (gas.Count > 0)\n' +
-'    _queue.InsertFrontBatch(gas);\n' +
+'    _queue?.InsertFrontBatch(gas);\n' +
 '\n' +
 'foreach (var runtime in exhausted)\n' +
-'    RemoveBuff(runtime);   // 构建后移除：本事件内不再二次命中',
+'    RemoveBuff(runtime);   // 先入队后移除：耗尽当轮效果不丢失',
     dispatchFull:
-'// BuffManager.Dispatch —— 事件分发入口（BuffEventRouter 转发）\n' +
-'internal void Dispatch<T>(T e) where T : IEvent\n' +
+'// BuffManager.Dispatch —— 事件分发入口（BuffEventHandler 转发）\n' +
+'internal void Dispatch(BuffEvent evt)\n' +
 '{\n' +
-'    if (!_byEvent.TryGetValue(typeof(T), out var registrations)) return;\n' +
+'    if (!_byEvent.TryGetValue(evt, out var bucket)) return;\n' +
 '\n' +
-'    // ① 收集：逐条 Evaluate（寿命型条目与触发条目同桶判定）\n' +
+'    // ① 触发收集：Consume 门控（Every 未达不命中），耗尽当轮仍触发\n' +
 '    var hits = new List<BuffRegistration>();\n' +
-'    foreach (var reg in registrations)\n' +
-'        if (reg.Entry.Trigger.Evaluate(e))\n' +
-'            hits.Add(reg);\n' +
+'    var exhausted = new HashSet<BuffRuntime>();\n' +
+'    foreach (var reg in bucket)\n' +
+'    {\n' +
+'        var trigger = reg.Runtime.TriggerResponder;\n' +
+'        if (trigger == null || trigger.Event != evt || !trigger.Consume()) continue;\n' +
+'        hits.Add(reg);\n' +
+'        if (trigger.Count >= 0 && trigger.Remaining <= 0) exhausted.Add(reg.Runtime);\n' +
+'    }\n' +
 '\n' +
 '    // ② 排序：Priority 降序 → 注册序号升序（两步完全确定，无第三键）\n' +
 '    if (hits.Count > 0)\n' +
 '        hits.Sort((a, b) =>\n' +
-'            a.Entry.Priority != b.Entry.Priority\n' +
-'                ? b.Entry.Priority.CompareTo(a.Entry.Priority)\n' +
+'            a.Runtime.Data.Priority != b.Runtime.Data.Priority\n' +
+'                ? b.Runtime.Data.Priority.CompareTo(a.Runtime.Data.Priority)\n' +
 '                : a.Sequence.CompareTo(b.Sequence));\n' +
 '\n' +
-'    // ③ 构建 + 扣次数 + 收集耗尽者（效果目标经 effect.TargetSpec 解析）\n' +
+'    // ③ 构建：每个命中的效果按配置顺序装配（效果目标经 effect.TargetSpec 解析）\n' +
 '    var gas = new List<IGameAction>();\n' +
-'    var exhausted = new List<BuffRuntime>();\n' +
 '    foreach (var reg in hits)\n' +
-'    {\n' +
-'        var trigger = reg.Entry.Trigger;\n' +
-'        if (trigger.Remaining == 0) continue;                   // 同事件内已耗尽防御\n' +
-'        if (trigger.Remaining > 0 && --trigger.Remaining == 0)\n' +
-'            exhausted.Add(reg.Runtime);\n' +
-'\n' +
-'        foreach (var effect in reg.Entry.Effects)\n' +
+'        foreach (var effect in reg.Runtime.Effects)\n' +
 '        {\n' +
+'            if (effect == null) continue;\n' +
 '            var ga = effect.Build(ResolveTargets(effect.TargetSpec, reg.Runtime.PlayerId, reg.Runtime.OwnerPlayerId));\n' +
 '            if (ga == null) { Debug.LogWarning("[BuffManager] 效果装配失败，跳过"); continue; }\n' +
 '            gas.Add(ga);\n' +
 '        }\n' +
+'\n' +
+'    // ④ 寿命结算：TickResponder 同桶判定，只递减不产 GA\n' +
+'    foreach (var reg in bucket)\n' +
+'    {\n' +
+'        var tick = reg.Runtime.TickResponder;\n' +
+'        if (tick == null || tick.Event != evt || !tick.Consume()) continue;\n' +
+'        if (tick.Count >= 0 && tick.Remaining <= 0) exhausted.Add(reg.Runtime);\n' +
 '    }\n' +
 '\n' +
-'    // ④ 批量入队（整批保序、统一 depth、单点上限检查）后移除耗尽者\n' +
+'    // ⑤⑥ 批量入队（整批保序、统一 depth、单点上限检查）后移除耗尽者\n' +
 '    if (gas.Count > 0)\n' +
-'        _queue.InsertFrontBatch(gas);\n' +
+'        _queue?.InsertFrontBatch(gas);\n' +
 '\n' +
 '    foreach (var runtime in exhausted)\n' +
-'        RemoveBuff(runtime);   // 构建后移除：本事件内不再二次命中\n' +
+'        RemoveBuff(runtime);   // 先入队后移除：本事件内不再二次命中\n' +
 '}',
     eventbusFull:
 'using System.Collections.Generic;\n' +
@@ -797,87 +625,112 @@
 '        }\n' +
 '    }\n' +
 '}',
-    routerFull:
-'// Assets/Scripts/Gameplay/Battle/Buff/BuffEventRouter.cs\n' +
-'/// <summary>buff 系统的中央订阅点（纯 C#）：每可路由事件类型一个 EventBinding，转发 BuffManager.Dispatch。\n' +
-'/// 管理器只管注册表 / 分发 / 清理 / 查询，订阅样板与逐事件绑定归路由器；\n' +
-'/// 新增事件类型 = 路由器加一行绑定，管理器零改动；Dispose 退订（场景卸载防重复订阅）。</summary>\n' +
-'public sealed class BuffEventRouter : IDisposable\n' +
+    handlerFull:
+'// Assets/Scripts/Gameplay/Battle/Buff/BuffEventHandler.cs\n' +
+'/// <summary>buff 事件订阅工厂：读取 BuffEventData 配对表资产，逐行反射订阅并转发 Dispatch。\n' +
+'/// 一次 Publish = 一次 Dispatch，buff 实例不订阅任何事件；Dispose 退订（防 Run 重开幽灵订阅）。</summary>\n' +
+'public sealed class BuffEventHandler : IDisposable\n' +
 '{\n' +
-'    private readonly EventBinding<CardPlayedEvent> _onCardPlayed;\n' +
-'    private readonly EventBinding<PlayerTurnStartedEvent> _onPlayerTurnStarted;\n' +
-'    private readonly EventBinding<PlayerTurnEndedEvent> _onPlayerTurnEnded;\n' +
-'    private readonly EventBinding<NodeDestroyedEvent> _onNodeDestroyed;\n' +
-'    private readonly EventBinding<DrawFailedEvent> _onDrawFailed;\n' +
+'    private const string DataPath = "BuffEvents/BuffEventData";\n' +
 '\n' +
-'    public BuffEventRouter(BuffManager manager)\n' +
+'    private readonly Dictionary<BuffEvent, BuffEventSubscription> _subscriptions = new();\n' +
+'\n' +
+'    public BuffEventHandler(BuffManager manager)\n' +
 '    {\n' +
-'        _onCardPlayed = Bind<CardPlayedEvent>(manager.Dispatch);\n' +
-'        _onPlayerTurnStarted = Bind<PlayerTurnStartedEvent>(manager.Dispatch);\n' +
-'        _onPlayerTurnEnded = Bind<PlayerTurnEndedEvent>(manager.Dispatch);\n' +
-'        _onNodeDestroyed = Bind<NodeDestroyedEvent>(manager.Dispatch);\n' +
-'        _onDrawFailed = Bind<DrawFailedEvent>(manager.Dispatch);\n' +
+'        var data = Resources.Load<BuffEventDataSo>(DataPath);\n' +
+'        if (data == null)\n' +
+'        {\n' +
+'            Debug.LogWarning($"[BuffEventHandler] 未找到 {DataPath} 资产，buff 事件不路由");\n' +
+'            return;\n' +
+'        }\n' +
+'        foreach (var mapping in data.Mappings)\n' +
+'        {\n' +
+'            if (mapping == null || string.IsNullOrEmpty(mapping.TypeName)) continue;\n' +
+'            var type = Type.GetType(mapping.TypeName);\n' +
+'            if (type == null || !type.IsValueType || !typeof(IEvent).IsAssignableFrom(type))\n' +
+'            {\n' +
+'                Debug.LogWarning($"[BuffEventHandler] 事件类型不可用：{mapping.Event} → {mapping.TypeName}");\n' +
+'                continue;\n' +
+'            }\n' +
+'            if (_subscriptions.TryGetValue(mapping.Event, out var previous))\n' +
+'            {\n' +
+'                Debug.LogWarning($"[BuffEventHandler] 重复的 {mapping.Event} 配对，仅保留最后一行");\n' +
+'                previous.Unsubscribe();   // 被覆盖的订阅必须退订，否则成幽灵订阅\n' +
+'            }\n' +
+'            _subscriptions[mapping.Event] = BuffEventSubscription.Create(type, mapping.Event, manager);\n' +
+'        }\n' +
 '    }\n' +
 '\n' +
-'    private static EventBinding<T> Bind<T>(Action<T> handler) where T : IEvent\n' +
+'    public void Publish(BuffEvent evt)\n' +
 '    {\n' +
-'        var binding = new EventBinding<T>(handler);\n' +
-'        EventBus<T>.Subscribe(binding);\n' +
-'        return binding;\n' +
+'        if (_subscriptions.TryGetValue(evt, out var s)) s.Publish();\n' +
 '    }\n' +
 '\n' +
 '    public void Dispose()\n' +
 '    {\n' +
-'        EventBus<CardPlayedEvent>.Unsubscribe(_onCardPlayed);\n' +
-'        EventBus<PlayerTurnStartedEvent>.Unsubscribe(_onPlayerTurnStarted);\n' +
-'        EventBus<PlayerTurnEndedEvent>.Unsubscribe(_onPlayerTurnEnded);\n' +
-'        EventBus<NodeDestroyedEvent>.Unsubscribe(_onNodeDestroyed);\n' +
-'        EventBus<DrawFailedEvent>.Unsubscribe(_onDrawFailed);\n' +
+'        foreach (var subscription in _subscriptions.Values) subscription.Unsubscribe();\n' +
+'        _subscriptions.Clear();\n' +
+'    }\n' +
+'}\n' +
+'\n' +
+'// BuffEventSubscription —— 一行配对的运行时订阅：泛型胶水（每类型仅构造一次）\n' +
+'internal sealed class BuffEventSubscription\n' +
+'{\n' +
+'    private static readonly MethodInfo CreateMethod = typeof(BuffEventSubscription)\n' +
+'        .GetMethod(nameof(CreateGeneric), BindingFlags.Static | BindingFlags.NonPublic);\n' +
+'\n' +
+'    public static BuffEventSubscription Create(Type eventType, BuffEvent evt, BuffManager manager)\n' +
+'        => (BuffEventSubscription)CreateMethod.MakeGenericMethod(eventType)\n' +
+'            .Invoke(null, new object[] { evt, manager });\n' +
+'\n' +
+'    private static BuffEventSubscription CreateGeneric<T>(BuffEvent evt, BuffManager manager) where T : struct, IEvent\n' +
+'    {\n' +
+'        var binding = new EventBinding<T>(_ => manager.Dispatch(evt));\n' +
+'        EventBus<T>.Subscribe(binding);\n' +
+'        return new BuffEventSubscription(\n' +
+'            () => EventBus<T>.Unsubscribe(binding),\n' +
+'            () => new T(),\n' +
+'            () => EventBus<T>.Publish(new T()));\n' +
 '    }\n' +
 '}',
-    triggerFull:
+    responderFull:
 '// Assets/Scripts/Data/Buff/BuffResponder.cs\n' +
-'/// <summary>触发器基类：事件类型 + 响应次数。Remaining 为逐实例计数（Clone 拷贝初始值，AddBuff 时 Reset）。</summary>\n' +
+'/// <summary>响应器：事件 + 消耗次数。TriggerResponder 决定何时执行 Effects，TickResponder 决定寿命。\n' +
+'/// 耗尽判定 = Count >= 0 && Remaining <= 0（Count < 0 为永久）。Remaining 为逐实例状态，Tick 侧即叠加值。</summary>\n' +
 '[Serializable]\n' +
-'public abstract class BuffResponder\n' +
+'public class BuffResponder\n' +
 '{\n' +
-'    /// <summary>声明的领域事件：BuffManager 注册表按此分桶（OnAdd 触发器返回 null，不注册）。</summary>\n' +
-'    public abstract Type EventType { get; }\n' +
+'    [Tooltip("OnAdd = 挂载时执行一次（仅 TriggerResponder 可用）")]\n' +
+'    public BuffEvent Event;\n' +
 '\n' +
-'    [Tooltip("<0 = 永久；>0 = 响应次数（触发条目 = 可触发次数；寿命型条目 = 寿命计数），耗尽移除")]\n' +
+'    [Tooltip("每 N 次事件消耗一次")]\n' +
+'    public int Every = 1;\n' +
+'\n' +
+'    [Tooltip("<0 = 永久；>=0 = 可消耗次数（耗尽移除整个 buff）")]\n' +
 '    public int Count = -1;\n' +
 '\n' +
-'    /// <summary>剩余响应次数（运行时状态）。</summary>\n' +
-'    public int Remaining;\n' +
+'    [HideInInspector] public int Remaining;\n' +
+'    [NonSerialized] private int _seen;\n' +
 '\n' +
-'    public virtual void Reset() => Remaining = Count;\n' +
-'    public virtual BuffResponder Clone() => (BuffResponder)MemberwiseClone();\n' +
-'}\n' +
+'    public void Reset()\n' +
+'    {\n' +
+'        Remaining = Count;\n' +
+'        _seen = 0;\n' +
+'    }\n' +
 '\n' +
-'// Assets/Scripts/Data/Buff/BuffTrigger.cs\n' +
-'/// <summary>触发器基类：触发时机 + 条件判定。判定必须无副作用（只更新自身计数状态），目标选择不在此处。</summary>\n' +
-'[Serializable]\n' +
-'public abstract class BuffTrigger : BuffResponder\n' +
-'{\n' +
-'    /// <summary>触发时机：OnEvent = 事件驱动（默认）；OnAdd = 挂载即触发一次（不入事件桶）。</summary>\n' +
-'    public virtual TriggerMoment Moment => TriggerMoment.OnEvent;\n' +
+'    public BuffResponder Clone() => (BuffResponder)MemberwiseClone();\n' +
 '\n' +
-'    /// <summary>条件判定：命中返回 true（可更新自身累计状态，如 NodeDestroyedTrigger 的计数）。</summary>\n' +
-'    public abstract bool Evaluate(IEvent e);\n' +
-'}\n' +
-'\n' +
-'public enum TriggerMoment { OnEvent, OnAdd }\n' +
-'\n' +
-'/// <summary>泛型触发器基类：事件类型自动推导（无需手写 EventType），Evaluate 强类型（无需装箱判定）。</summary>\n' +
-'[Serializable]\n' +
-'public abstract class BuffTrigger<TEvent> : BuffTrigger where TEvent : struct, IEvent\n' +
-'{\n' +
-'    public sealed override Type EventType => typeof(TEvent);\n' +
-'    public sealed override bool Evaluate(IEvent e) => e is TEvent typed && Evaluate(typed);\n' +
-'    protected abstract bool Evaluate(TEvent e);\n' +
+'    /// <summary>事件到达：Every 门控通过且消耗一次 Remaining 时返回 true。</summary>\n' +
+'    public bool Consume()\n' +
+'    {\n' +
+'        if (++_seen < Every) return false;\n' +
+'        _seen = 0;\n' +
+'        if (Count >= 0) Remaining--;\n' +
+'        return true;\n' +
+'    }\n' +
 '}',
     addbuffFull:
-'// BuffManager.AddBuff —— 纯注册：管理器对实例来源无感知（资产克隆 / 升级修改 / 程序构建均可）\n' +
+'// BuffManager.AddBuff —— 纯注册：管理器对实例来源无感知（资产 / 程序构建均可）\n' +
 'public void AddBuff(BuffRuntime runtime, BuffScope scope)\n' +
 '{\n' +
 '    if (!_containers.TryGetValue(runtime.PlayerId, out var container))\n' +
@@ -886,25 +739,29 @@
 '        return;\n' +
 '    }\n' +
 '    runtime.Scope = scope;\n' +
+'\n' +
+'    if (runtime.TriggerResponder is { } trigger && trigger.Event == BuffEvent.OnAdd)\n' +
+'        FireOnAdd(runtime);   // 挂载即执行一次（合并与否均执行）\n' +
+'\n' +
+'    if (runtime.Data.MaxStack >= 0 && runtime.TickResponder is { Count: >= 0 })\n' +
+'    {\n' +
+'        var existing = container.FindByData(runtime.Data, scope);\n' +
+'        if (existing != null)   // 叠加合并：Remaining 相加，MaxStack > 0 封顶（永不缩减）\n' +
+'        {\n' +
+'            var next = existing.TickResponder.Remaining + runtime.TickResponder.Remaining;\n' +
+'            if (runtime.Data.MaxStack > 0 && next > runtime.Data.MaxStack)\n' +
+'                next = Math.Max(runtime.Data.MaxStack, existing.TickResponder.Remaining);\n' +
+'            existing.TickResponder.Remaining = next;\n' +
+'            PublishChanged(runtime.PlayerId);\n' +
+'            return;\n' +
+'        }\n' +
+'    }\n' +
+'\n' +
 '    container.Add(runtime);\n' +
 '    bool registered = false;\n' +
-'    foreach (var entry in runtime.Entries)\n' +
-'    {\n' +
-'        if (entry.Trigger.Moment == TriggerMoment.OnAdd)\n' +
-'        {\n' +
-'            FireOnAdd(runtime, entry);   // 挂载即触发一次，随后条目结束\n' +
-'            continue;\n' +
-'        }\n' +
-'        entry.Trigger.Reset();\n' +
-'        _byEvent.GetOrAdd(entry.Trigger.EventType)\n' +
-'                .Add(new BuffRegistration(runtime, entry, _nextSequence++));\n' +
-'        registered = true;\n' +
-'    }\n' +
-'    if (!registered && runtime.Modifiers.Count == 0)   // 纯 OnAdd buff：一次性效果，不留注册；\n' +
-'    {                                                  // 仅 Modifiers 的被动 buff（StatBuffPayload）无登记也须保留\n' +
-'        container.Remove(runtime);\n' +
-'        return;\n' +
-'    }\n' +
+'    registered |= Register(runtime, runtime.TriggerResponder);   // OnAdd / null 不注册\n' +
+'    registered |= Register(runtime, runtime.TickResponder);      // 触发与寿命同事件：一 runtime 一桶一登记\n' +
+'    if (!registered) container.Remove(runtime);   // 纯 OnAdd：执行后不留存\n' +
 '    PublishChanged(runtime.PlayerId);\n' +
 '}\n' +
 '\n' +
@@ -914,115 +771,68 @@
 '    if (_containers.TryGetValue(runtime.PlayerId, out var container))\n' +
 '        container.Remove(runtime);\n' +
 '    foreach (var regs in _byEvent.Values)\n' +
-'        regs.RemoveAll(r => r.Runtime == runtime);   // 该 runtime 的全部登记（触发条目 / 寿命型条目同构）一并移除\n' +
+'        regs.RemoveAll(r => r.Runtime == runtime);   // 该 runtime 的全部登记（触发 / 寿命）一并移除\n' +
 '    PublishChanged(runtime.PlayerId);\n' +
 '}',
-    payloadFull:
-'// Assets/Scripts/Data/Buff/TriggerBuffPayload.cs\n' +
-'/// <summary>触发型 buff：条目列表（每条目 = 一个响应组）。不携带数值修改器字段（决策 #19）。\n' +
-'/// 寿命不设独立类：寿命 = Effects 留空的寿命型条目，耗尽移除整个 buff（决策 #12）。</summary>\n' +
-'[Serializable]\n' +
-'[AddTypeMenu("Data/Buff/Trigger")]\n' +
-'public class TriggerBuffPayload : BuffPayload\n' +
+    dataSoFull:
+'// Assets/Scripts/Data/Buff/BuffDataSo.cs\n' +
+'/// <summary>buff 定义：展示元数据 + Effects + 触发/寿命两个响应器。资产引用即 buff 身份（叠加合并键）。</summary>\n' +
+'[CreateAssetMenu(menuName = "Data/Buff/Buff", fileName = "BuffData")]\n' +
+'public class BuffDataSo : ScriptableObject\n' +
 '{\n' +
-'    public List<BuffTriggerEntry> Entries = new();\n' +
+'    public string BuffName;\n' +
+'    public string BuffDescription;\n' +
+'    public Sprite BuffIcon;\n' +
 '\n' +
-'    public override BuffRuntime CreateRuntime(int playerId, int ownerPlayerId)\n' +
+'    [Tooltip("<0 = 不可叠加；0 = 无限叠加；>0 = 叠加值（Remaining）上限")]\n' +
+'    public int MaxStack = -1;\n' +
+'\n' +
+'    [Tooltip("同事件命中时，大者先执行")]\n' +
+'    public int Priority;\n' +
+'\n' +
+'    [SerializeReference, SubclassSelector]\n' +
+'    public List<IEffect> Effects = new();\n' +
+'\n' +
+'    [Tooltip("何时执行 Effects；Event = OnAdd 时挂载即执行一次。null = 纯寿命/标记")]\n' +
+'    public BuffResponder TriggerResponder;\n' +
+'\n' +
+'    [Tooltip("寿命：每次命中消耗 1 点 Remaining（= 叠加值），耗尽移除整个 buff。null = 无限寿命")]\n' +
+'    public BuffResponder TickResponder;\n' +
+'\n' +
+'    /// <summary>数据 → 运行时实例的唯一边界：逐实例深拷贝 + Reset（资产保持只读）。\n' +
+'    /// playerId = 载体（己方 = LocalPlayerId，敌方 = 1 − LocalPlayerId），ownerPlayerId = 授予方。</summary>\n' +
+'    public BuffRuntime CreateRuntime(int playerId, int ownerPlayerId)\n' +
 '    {\n' +
-'        var runtime = new BuffRuntime(playerId, ownerPlayerId, /* data 引用由资产传入 */);\n' +
-'        foreach (var entry in Entries)\n' +
-'            if (entry != null)\n' +
-'                runtime.Entries.Add(entry.Clone());\n' +
-'        return runtime;\n' +
+'        var trigger = TriggerResponder?.Clone();\n' +
+'        var tick = TickResponder?.Clone();\n' +
+'        trigger?.Reset();\n' +
+'        tick?.Reset();\n' +
+'        return new BuffRuntime(playerId, ownerPlayerId, this, CloneEffects(), trigger, tick);\n' +
 '    }\n' +
-'}\n' +
-'\n' +
-'// Assets/Scripts/Data/Buff/StatBuffPayload.cs\n' +
-'/// <summary>被动/属性型 buff 数据 = 触发型 + 数值修改器列表（决策 #19）。\n' +
-'/// 不是所有 buff 都改数值：纯触发 buff 用 TriggerBuffPayload，不携带修改器字段；\n' +
-'/// 继承（而非平级）使「触发 + 修改器」可组合：「下一张卡消耗为 0」= CardPlayedTrigger Count=1\n' +
-'/// 寿命型条目 + StatModifier(CardCost, Override, 0)——条目耗尽移除整个 buff，修改器随之回收（决策 #17）；\n' +
-'/// 纯被动 buff = Modifiers 非空 + 无条目；带时限的被动 = 再加寿命型条目（如「卡费 −1 持续 2 回合」）。</summary>\n' +
-'[Serializable]\n' +
-'[AddTypeMenu("Data/Buff/Stat")]\n' +
-'public sealed class StatBuffPayload : TriggerBuffPayload\n' +
-'{\n' +
-'    [Tooltip("数值修改器：查询时经 BuffManager.GetModifiedValue 聚合（§3.3），buff 移除即撤销")]\n' +
-'    public List<StatModifier> Modifiers = new();\n' +
-'\n' +
-'    public override BuffRuntime CreateRuntime(int playerId, int ownerPlayerId)\n' +
-'    {\n' +
-'        var runtime = base.CreateRuntime(playerId, ownerPlayerId);   // 先克隆条目\n' +
-'        foreach (var modifier in Modifiers)\n' +
-'            if (modifier != null)\n' +
-'                runtime.Modifiers.Add(modifier.Clone());\n' +
-'        return runtime;\n' +
-'    }\n' +
-'}\n' +
-'\n' +
-'// Assets/Scripts/Data/Buff/StatModifier.cs\n' +
-'[Serializable]\n' +
-'public class StatModifier\n' +
-'{\n' +
-'    public StatType Type;\n' +
-'    public ModOp Op;\n' +
-'    [Tooltip("+24 填 24；+30% 填 0.3；Override 填目标值")]\n' +
-'    public float Value;\n' +
-'\n' +
-'    public StatModifier Clone() => (StatModifier)MemberwiseClone();\n' +
-'}\n' +
-'\n' +
-'public enum StatType\n' +
-'{\n' +
-'    CardCost,   // MVP：卡牌消耗（「下一张卡消耗为 0」）；随需求扩展（抽牌数 / 伤害 / HP…）\n' +
-'}\n' +
-'\n' +
-'public enum ModOp\n' +
-'{\n' +
-'    Add,        // 平加：base + ΣValue\n' +
-'    Multiply,   // 乘算：base × Π(1 + Value)\n' +
-'    Override,   // 覆盖：取最后添加的覆盖值\n' +
-'}\n' +
-'\n' +
-'// BuffTriggerEntry —— 一个响应组 = 触发器 + 效果列表 + 优先级\n' +
-'[Serializable]\n' +
-'public class BuffTriggerEntry\n' +
-'{\n' +
-'    [SerializeReference, SubclassSelector] public BuffTrigger Trigger;\n' +
-'    [Tooltip("留空 = 寿命型条目：只计时不产效果，Count 耗尽移除整个 buff（决策 #12）")]\n' +
-'    [SerializeReference, SubclassSelector] public List<IEffect> Effects = new();\n' +
-'    [Tooltip("同事件命中时，大者先执行")] public int Priority;\n' +
-'\n' +
-'    public BuffTriggerEntry Clone() => new BuffTriggerEntry\n' +
-'    {\n' +
-'        Trigger = Trigger?.Clone() as BuffTrigger,\n' +
-'        Effects = Effects.Where(e => e != null).Select(e => e.Clone()).ToList(),\n' +
-'        Priority = Priority,\n' +
-'    };\n' +
 '}'
   };
 
   /* ---------- 案例 ①：持续两回合的光环 ---------- */
   stepper('case1', [
     { t: '① 出牌 → AddBuffAction 执行',
-      d: 'CreateRuntime 克隆数据：条目深拷贝，Trigger.Remaining = 2（逐实例计数，资产保持只读）。',
+      d: 'CreateRuntime 克隆数据：响应器与效果深拷贝，TriggerResponder.Remaining = 2（逐实例计数，资产保持只读）。',
       code: CODE.addBuffAction,
       mut: function (s) {
         set(s, '#c1-cont', '压制光环 ×1'); set(s, '#c1-bkt', '—');
         set(s, '#c1-rem', 'Remaining = 2'); set(s, '#c1-q', '—'); set(s, '#c1-v', '—');
       } },
     { t: '② AddBuff：容器装载 + 登记',
-      d: '条目为 OnEvent → 登记进 _byEvent[PlayerTurnEndedEvent]，分配全局 Sequence（排序决胜键）。',
+      d: 'TriggerResponder.Event = PlayerTurnEnded（非 OnAdd）→ 登记进 _byEvent[PlayerTurnEnded]，分配全局 Sequence（排序决胜键）。',
       code: CODE.addBuff,
       mut: function (s) {
-        set(s, '#c1-bkt', 'PlayerTurnEndedEvent\n└ 压制光环 (seq 1)'); hl(s, '#c1-bkt');
+        set(s, '#c1-bkt', 'PlayerTurnEnded\n└ 压制光环 (seq 1)'); hl(s, '#c1-bkt');
       } },
     { t: '③ 回合结束 → 事件发布',
-      d: 'EventBus<PlayerTurnEndedEvent>.Publish → BuffEventRouter 绑定回调 → Dispatch<T>。',
+      d: 'EventBus<PlayerTurnEndedEvent>.Publish → BuffEventHandler 强类型发布 → Dispatch(PlayerTurnEnded)。',
       code: CODE.publish,
       mut: function (s) { hl(s, '#c1-bkt'); } },
     { t: '④ 命中 → 构建 GA',
-      d: 'Evaluate 命中（Every=1）→ 排序 → 构建 DamageAction：RandomTargetResolver 无放回抽 1 个敌方节点；Remaining 2 → 1。',
+      d: 'Consume 命中（Every=1）→ 排序 → 构建 DamageAction：RandomTargetResolver 无放回抽 1 个敌方节点；Remaining 2 → 1。',
       code: CODE.dispatchBuild,
       mut: function (s) {
         set(s, '#c1-rem', 'Remaining = 1'); set(s, '#c1-q', '[DamageAction → 节点 7]'); hl(s, '#c1-q');
@@ -1032,7 +842,7 @@
       code: CODE.insertBatch,
       mut: function (s) { set(s, '#c1-q', '执行完成'); hl(s, '#c1-q'); } },
     { t: '⑥ 第二次回合结束 → 耗尽',
-      d: '再次命中 → Remaining 1 → 0 → 收集耗尽者；GA 先入队，耗尽移除在后（当轮触发不丢失）。',
+      d: '再次命中 → Remaining 1 → 0 → 标记耗尽者；GA 先入队，耗尽移除在后（当轮触发不丢失）。',
       code: CODE.exhaust,
       mut: function (s) {
         set(s, '#c1-rem', 'Remaining = 0'); set(s, '#c1-q', '[DamageAction → 节点 9]'); hl(s, '#c1-bkt');
@@ -1046,111 +856,35 @@
       } }
   ]);
 
-  /* ---------- 案例 ②：添加即生效的被动 ---------- */
-  stepper('case2', [
-    { t: '① AddBuff：无条目 → 不进事件桶',
-      d: 'registered = false 但 Modifiers.Count > 0 → 纯被动判定保留在容器（不订阅事件、不登记）。',
-      code: CODE.addBuffKeep,
-      mut: function (s) {
-        set(s, '#c2-cont', '成本优化 ×1'); set(s, '#c2-bkt', '(无登记 —— 被动不订阅事件)');
-        set(s, '#c2-cost', '—'); set(s, '#c2-scope', 'Battle');
-      } },
-    { t: '② 消费方查询（实时聚合）',
-      d: 'CostSystem 判定卡费必须经 GetModifiedValue，不得直读原始字段；Add 聚合：3 + (-1) = 2。',
-      code: CODE.getModified,
-      mut: function (s) { set(s, '#c2-cost', '3 → 2（Add 聚合）'); hl(s, '#c2-cost'); } },
-    { t: '③ 修改器生命周期 = buff 生命周期',
-      d: '无缓存、无手动回收路径：聚合自容器内全部活跃 buff——buff 移除后查询自然不再计入。',
-      code: CODE.getModifiers,
-      mut: function (s) { hl(s, '#c2-cost'); } },
-    { t: '④ 战斗结束 → ClearScope(Battle)',
-      d: 'Battle 域移除、查询恢复原值；若授予 Run 域则保留（见案例 ④）。',
-      code: CODE.clearScope,
-      mut: function (s) {
-        set(s, '#c2-cont', '(空)'); set(s, '#c2-cost', '恢复 3'); set(s, '#c2-scope', 'Battle（已清）');
-        hl(s, '#c2-cont');
-      } }
-  ]);
-
-  /* ---------- 案例 ③：暂时性加成的回收 ---------- */
-  stepper('case3', [
-    { t: '① AddBuff：修改器 + 寿命型条目',
-      d: 'Effects 留空 = 寿命型条目（只计时不产效果）；登记进 _byEvent[CardPlayedEvent]。',
-      code: CODE.addBuff,
-      mut: function (s) {
-        set(s, '#c3-cont', '伺机而动 ×1');
-        set(s, '#c3-bkt', 'CardPlayedEvent\n└ 伺机而动 (seq 1)');
-        set(s, '#c3-rem', 'Remaining = 1'); set(s, '#c3-cost', '—'); set(s, '#c3-q', '—');
-        hl(s, '#c3-bkt');
-      } },
-    { t: '② 查询生效',
-      d: 'GetModifiedValue → Override → 0：下一张卡消耗为 0。',
-      code: CODE.getModifiedOverride,
-      mut: function (s) { set(s, '#c3-cost', '3 → 0（Override）'); hl(s, '#c3-cost'); } },
-    { t: '③ 打出下一张卡 → Dispatch 命中',
-      d: 'CardPlayedEvent 发布 → Evaluate 命中 → Effects 空 → 不产 GA → Remaining 1 → 0 → 收集耗尽者。',
-      code: CODE.dispatchEmpty,
-      mut: function (s) {
-        set(s, '#c3-rem', 'Remaining = 0'); set(s, '#c3-q', '(空批 —— 无效果)'); hl(s, '#c3-bkt');
-      } },
-    { t: '④ 耗尽移除 = 回收',
-      d: '入队（空批）后 RemoveBuff：修改器随 buff 移除——回收无需手动撤销路径。',
-      code: CODE.dispatchQueue,
-      mut: function (s) { set(s, '#c3-cont', '(空)'); set(s, '#c3-bkt', '(空桶)'); hl(s, '#c3-cont'); } },
-    { t: '⑤ 再查询恢复原值',
-      d: '聚合列表为空 → 卡费恢复原消耗 3。',
-      code: CODE.getModifiedNone,
-      mut: function (s) { set(s, '#c3-cost', '恢复 3'); hl(s, '#c3-cost'); } }
-  ]);
-
-  /* ---------- 案例 ④：整个 Run 的加成 ---------- */
-  stepper('case4', [
-    { t: '① 战斗外直调添加（Run 域）',
-      d: '升级/遗物系统构造 runtime 后直调 AddBuff(runtime, BuffScope.Run)——不经 GA、无队列上下文（OnAdd 条目仅战斗内添加）。',
-      code: CODE.addBuffRun,
-      mut: function (s) {
-        set(s, '#c4-cont', '老兵徽记 ×1 [Run]'); set(s, '#c4-costN', '—'); set(s, '#c4-clear', '—'); set(s, '#c4-costN1', '—');
-        hl(s, '#c4-cont');
-      } },
-    { t: '② 本场查询生效',
-      d: '每场战斗的卡费判定经 GetModifiedValue 聚合 → 全局 -1。',
-      code: CODE.getModified,
-      mut: function (s) { set(s, '#c4-costN', '3 → 2'); hl(s, '#c4-costN'); } },
-    { t: '③ 战斗结束 → ClearScope(Battle)',
-      d: '只清 Battle 域：本场卡牌授予的 buff 移除；Run 域与容器本身保留。',
-      code: CODE.clearScope,
-      mut: function (s) {
-        set(s, '#c4-clear', 'Battle 域清空\nRun 域保留'); hl(s, '#c4-clear');
-      } },
-    { t: '④ 下一场战斗继续生效',
-      d: '容器随 BattleManager（Run 级单实例）存活；跨场景的 Run 持久化属存盘系统范畴。',
-      code: CODE.getModified,
-      mut: function (s) { set(s, '#c4-costN1', '3 → 2'); hl(s, '#c4-costN1'); } }
-  ]);
-
   /* ---------- Dispatch 内部流程 ---------- */
   stepper('caseD', [
-    { t: '① 收集：逐条 Evaluate',
-      d: '桶内 3 条登记逐条判定——全部命中（hits 保持注册顺序：A, B, C）。',
+    { t: '① 触发收集：逐条 Consume',
+      d: '触发阶段遍历桶内 3 条登记——A、B 的 TriggerResponder 命中（C 无触发响应器，不参与触发阶段）。',
       code: CODE.dispatchCollect,
       mut: function (s) {
-        set(s, '#d-hits', 'A 压制光环\nB 抽牌引擎\nC 回合计时'); hl(s, '#d-bkt'); hl(s, '#d-hits');
+        set(s, '#d-hits', 'A 压制光环\nB 抽牌引擎'); hl(s, '#d-bkt'); hl(s, '#d-hits');
       } },
     { t: '② 排序：Priority 降序 → Sequence 升序',
-      d: 'B(P5) → A(P0, seq1) → C(P0, seq3)。两步完全确定，无第三键。',
+      d: 'B(P5) → A(P0)。两步完全确定，无第三键。',
       code: CODE.dispatchSort,
       mut: function (s) {
-        set(s, '#d-sorted', 'B 抽牌引擎 (P5)\nA 压制光环 (P0)\nC 回合计时 (P0)'); hl(s, '#d-hits'); hl(s, '#d-sorted');
+        set(s, '#d-sorted', 'B 抽牌引擎 (P5)\nA 压制光环 (P0)'); hl(s, '#d-hits'); hl(s, '#d-sorted');
       } },
-    { t: '③ 构建 + 扣次数 + 收集耗尽者',
-      d: 'B：Remaining = -1 永久 → 构建 DrawAction；A：1 → 0 → 构建 DamageAction + 耗尽者；C：1 → 0 → Effects 空不产 GA + 耗尽者。',
+    { t: '③ 构建 + 耗尽标记（触发侧）',
+      d: 'B：Remaining = -1 永久 → 构建 DrawAction；A：1 → 0 → 构建 DamageAction + 耗尽者。',
       code: CODE.dispatchBuild,
       mut: function (s) {
         set(s, '#d-gas', '① DrawAction\n② DamageAction');
-        set(s, '#d-exh', 'A 压制光环\nC 回合计时');
+        set(s, '#d-exh', 'A 压制光环');
         hl(s, '#d-sorted'); hl(s, '#d-gas'); hl(s, '#d-exh');
       } },
-    { t: '④ 批量入队 + 耗尽移除',
+    { t: '④ 寿命结算（独立阶段）',
+      d: 'C 的 TickResponder Consume：1 → 0 → 耗尽者；Effects 空不产 GA（与触发阶段独立结算）。',
+      code: CODE.dispatchTick,
+      mut: function (s) {
+        set(s, '#d-exh', 'A 压制光环\nC 回合计时'); hl(s, '#d-gas'); hl(s, '#d-exh');
+      } },
+    { t: '⑤⑥ 批量入队 + 耗尽移除',
       d: 'InsertFrontBatch 保序、统一 depth；随后 RemoveBuff(A)、RemoveBuff(C)——当轮 GA 已入队不丢失。',
       code: CODE.dispatchQueue,
       mut: function (s) {
@@ -1169,12 +903,11 @@
 
   /* ---------- 现有代码静态块 ---------- */
   document.getElementById('code-eventbus').innerHTML = hi(CODE.eventbusFull);
-  document.getElementById('code-router').innerHTML = hi(CODE.routerFull);
-  document.getElementById('code-trigger').innerHTML = hi(CODE.triggerFull);
+  document.getElementById('code-handler').innerHTML = hi(CODE.handlerFull);
+  document.getElementById('code-responder').innerHTML = hi(CODE.responderFull);
   document.getElementById('code-dispatch').innerHTML = hi(CODE.dispatchFull);
   document.getElementById('code-addbuff').innerHTML = hi(CODE.addbuffFull);
-  document.getElementById('code-payload').innerHTML = hi(CODE.payloadFull);
-  document.getElementById('code-mod').innerHTML = hi(CODE.getModified + '\n\n' + CODE.getModifiers);
+  document.getElementById('code-dataso').innerHTML = hi(CODE.dataSoFull);
 })();
 </script>
 </body>

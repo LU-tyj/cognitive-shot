@@ -137,9 +137,10 @@ Docs/
 - `turn/turn-system-design.md` — 回合系统实现方案：CombatInit 部署流程、玩家回合结束 UI、敌方回合与 IntentState 占位、事件语义化（status: reviewing）
 - `battle/effect-system-architecture.md` — 战斗效果执行系统架构：GameAction 异步接口、ActionQueue 双端队列 + 深度结算、反应链与 EventBus 分工（status: draft）
 - `battle/card-effect-binding-architecture.md` — 卡牌效果装载架构：IEffect/EffectPayload 效果实例（SerializeReference 内嵌）→ GA 装配、CardModel 运行时副本、ITargetExpander 展开注入（status: implemented）
-- `battle/buff-system-architecture.md` — Buff 系统架构：BuffPayload 多态负载（StatBuffPayload 继承 TriggerBuffPayload）、触发与寿命同构条目、BuffManager 聚合查询、BuffEventRouter 中央订阅（status: implemented）
-- `battle/buff-system-demo.html` — Buff 系统交互演示：需求案例步进演示、Dispatch 四步管线动画、触发机制链与现有代码折叠
+- `battle/buff-system-architecture.md` — Buff 系统架构：BuffDataSo 双响应器（触发/寿命）、MaxStack 叠加合并、BuffEventDataSo 配对表 + BuffEventHandler 反射订阅（status: implemented）
+- `battle/buff-system-demo.html` — Buff 系统交互演示：需求案例步进演示、Dispatch 六步管线动画、触发机制链与现有代码折叠
 - `enemy/enemy-ai-system-architecture.md` — 敌方 AI 系统架构：意图嵌套树（IntentChain/TriggerBranch）、IIntentResolver 目标选择、ProbabilityManager 概率矩阵、EnemyAIRuntime 运行时（诚实原则 pending 延迟应用）（status: implemented）
+- `player/player-controller-architecture.md` — PlayerController 玩家实体架构：属性 + Buff 持有边界（对标 EnemyController）、三层初始化协议（实体/战斗/Run）、不持有卡牌的 GDD 依据（status: implemented）
 
 > **关于 `csharp-naming-conventions.md` 与 `Assets/Scripts/README.md` 的关系**：
 > - `Docs/architecture/csharp-naming-conventions.md` 是**详细规范**——收录完整的九类命名与代码组织规则、反例/正例对照、团队待定项

@@ -116,7 +116,8 @@ namespace Data.Enemy
         [Tooltip("触发条件（多态选择：HpThreshold / CoreDestroyed / TurnCount）")]
         public TriggerSession Trigger;
 
-        [Tooltip("响应链：触发后进入的行为序列")]
+        [SerializeReference]
+        [Tooltip("响应链：触发后进入的行为序列。SerializeReference 切断序列化递归环——by-value 嵌套超过 Unity 深度上限（10）会被静默截断")]
         public IntentChain Response;
 
         [Tooltip("true = 永久切换（循环自身不再返回，直到被另一触发器切走）；false = 执行完回主链打断处的下一回合")]
