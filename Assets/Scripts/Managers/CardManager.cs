@@ -164,6 +164,9 @@ namespace Managers
                 PublishZoneChanged(card.CardId, from, CardZone.Deck);
             }
 
+            // Initial deck is created before the battlefield's local player id is known.
+            foreach (var card in _deck.Cards)
+                card.OwnerPlayerId = BattleManager.Instance != null ? BattleManager.Instance.LocalPlayerId : card.OwnerPlayerId;
             _deck.Shuffle(max => RandomManager.Instance.GetNextInt(RngSystem.CardShuffle, 0, max));
 
             for (int i = 0; i < _config.InitialHandSize; i++)
@@ -285,6 +288,26 @@ namespace Managers
             return true;
         }
 
+        internal bool CanApplyPlayedCard(CardModel card) => _config != null && card != null &&
+            card.CurrentZone == CardZone.Hand && _hand.Contains(card);
+
+        internal void ApplyConsumedCards(IReadOnlyList<CardModel> cards)
+        {
+            foreach (var card in cards)
+            { _hand.Remove(card); _discard.Add(card); card.CurrentZone = CardZone.Discard; }
+        }
+        internal void ApplyPlayedCard(CardModel card)
+        { _hand.Remove(card); _played.Add(card); card.CurrentZone = CardZone.Played; }
+        internal void PublishConsumedCards(IReadOnlyList<CardModel> cards)
+        {
+            foreach (var card in cards)
+            {
+                PublishZoneChanged(card.CardId, CardZone.Hand, CardZone.Discard);
+                EventBus<CardDiscardedEvent>.Publish(new CardDiscardedEvent { CardId = card.CardId, Reason = DiscardReason.Consumed });
+            }
+        }
+        internal void PublishPlayedCard(CardModel card) => PublishZoneChanged(card.CardId, CardZone.Hand, CardZone.Played);
+
         /// <summary>
         /// 取回：卡在弃牌堆 + 手牌未满 → Discard→Hand；否则拒绝（手牌满不溢出）。
         /// </summary>
@@ -368,6 +391,7 @@ namespace Managers
         {
             var card = data.ToModel();
             card.CardId = _nextCardId++;
+            card.OwnerPlayerId = BattleManager.Instance != null ? BattleManager.Instance.LocalPlayerId : 0;
             if (data.IsTransient)
                 _transientCardIds.Add(card.CardId);
             return card;

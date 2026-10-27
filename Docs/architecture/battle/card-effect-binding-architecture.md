@@ -1,7 +1,7 @@
 ---
 title: 卡牌效果装载架构（IEffect / EffectPayload → GA 装配）
 status: implemented
-last_updated: 2026-09-16
+last_updated: 2026-10-26
 last_published: null
 related:
   - effect-system-architecture.md
@@ -15,6 +15,19 @@ related:
 
 # 卡牌效果装载架构（效果实例 → GA 装配）
 
+## 2026-10-26 实现同步
+
+`IEffect.Build(selectedIds, EffectSourceContext)` 已同步全部调用方。上下文仅含 SourceId、OwnerPlayerId、CarrierPlayerId、EffectIndex；目标单独传入。普通卡牌 SourceId=0，Buff 才使用有效正 ID；AddBuffPayload 和 MoveCorePayload 使用显式授予方，避免猜 LocalPlayerId。
+
+新增 AddModifierPayload（SerializeReference List<IModifier>）→ AddModifierAction → CardModifierManager，只有有效 Buff 来源可登记；Clone 深复制规则列表。CardModel/BuffRuntime 保留空效果位置以稳定 EffectIndex。
+
+提交前 CardPlayAssembler.ValidateTargets 检查配置、手选目标、随机/全量候选，以及 MoveCore 的本方核心和合法目的地，不推进 RNG；准备失败不付费。提交后的 Build 继续执行实际随机选取。本轮没有实现效果参数 Modifier。
+
+支付/出牌/来源响应同步完成后才装配并入队；ActionQueue.BeginSubmission/EndSubmission 收集通知反应，先反应后本卡效果。最后一次 Buff 触发在来源移除前保存效果及上下文、提交后构建；普通即时动作不因为来源耗尽取消，AddModifierAction 则必须检查来源仍存活。
+
+执行证据及未运行的 Unity 检查见 [实施记录](../../plan/2026-10-26-card-modifier-implementation.md)。
+
+
 **项目：** Cognitive Shot
 **状态：** 已落地
 
@@ -24,7 +37,7 @@ related:
 
 ### 1.1 定位与边界
 
-出牌流程在提交边界（`Payment.Commit → PlayCard`）之后进入**效果装载层**：把卡牌上的效果实例装配为 GA，入队 `ActionQueue`。
+出牌流程在提交边界（`CardPlayer.TryCommitPlay`）之后进入**效果装载层**：把卡牌上的效果实例装配为 GA，入队 `ActionQueue`。
 
 分工一句话：**ActionStep 等输入，效果装载层装弹，ActionQueue 执行效果。**
 
@@ -56,7 +69,7 @@ CardModel（运行时卡牌实例）
 public interface IEffect
 {
     TargetSpec TargetSpec { get; }
-    IGameAction Build(IReadOnlyList<int> selectedIds);   // 目标已确定的纯翻译；无法构建返回 null
+    IGameAction Build(IReadOnlyList<int> selectedIds, EffectSourceContext sourceContext);   // 目标已确定的纯翻译；无法构建返回 null
     IEffect Clone();                                     // 运行时深拷贝：资产引用共享，可变参数逐实例复制
 }
 
@@ -67,7 +80,7 @@ public abstract class EffectPayload : IEffect
     [SerializeField] private TargetSpec _targetSpec = new();
     public TargetSpec TargetSpec => _targetSpec;
 
-    public abstract IGameAction Build(IReadOnlyList<int> selectedIds);
+    public abstract IGameAction Build(IReadOnlyList<int> selectedIds, EffectSourceContext sourceContext);
     public virtual IEffect Clone() { ... }               // MemberwiseClone + TargetSpec 深拷贝（§2.5）
     protected static int[] ToArray(IReadOnlyList<int> ids) { ... }
 }
@@ -236,52 +249,25 @@ public class DrawCardAction : GameAction
 
 ### 4.1 位置与顺序
 
-提交边界之后：`Payment.Commit → PlayCard（区域流转）→ 装配入队`。装配不改变支付与区域流转的原子性（效果系统 §1.1：支付与打出仍是直接调用，不是 GA）。
+提交边界之后：`ApplyPayment → ApplyPlayedCard → ConsumeUsedSources → 通知 → 装配入队`。装配不改变支付与区域流转的原子性（效果系统 §1.1：支付与打出仍是直接调用，不是 GA）。
 
 ### 4.2 装配逻辑
 
 ```csharp
-// CardPlayAssembler.BuildSteps：代价步骤 + 按效果实例逐个生成目标步骤
-bool hasCost = card.Cost.DiscardCount > 0;
-if (hasCost)
-    steps.Add(new SelectCostStep(card.Cost, card.CardId));
-foreach (var effect in card.Effects)
-{
-    if (effect.TargetSpec.SelectionMode != SelectionMode.Targeted) continue;  // 非定向效果不产生步骤
-    ITargetExpander expander = effect is NodeAreaPayload area
-        ? new AreaExpander(area.AreaShape)
-        : null;
-    steps.Add(new SelectTargetStep(
-        new CardTargetSource(card.OwnerPlayerId, effect.TargetSpec, expander), arrowOrigin, hasCost));
-}
-
-// CardPlayAssembler.AssembleEffects：返回 GA 列表，不入队
-// 装配时按定向效果序数索引 StepResults：代价结果进 Payment、非定向效果无步骤，
-// 因此效果序号 ≠ 步骤结果序号（targetStepIndex 只对定向效果递增）
-foreach (var effect in card.Effects)          // 运行时副本（§2.5）
-{
-    var ids = ResolveEffectTargets(card, effect, ctx, targetStepIndex);
-    IGameAction ga = effect.Build(ids);
-}
-
-// CardPlayer 提交边界后：PlayCard → 装配 → 入队
-foreach (var ga in assembler.AssembleEffects(card, ctx))
-    BattleManager.Instance.ActionQueue.Enqueue(ga);
-
-private IReadOnlyList<int> ResolveEffectTargets(CardModel card, IEffect effect, ActionContext ctx, int targetStepIndex)
-{
-    // 目标规格：effect.TargetSpec
-    // 选定卡：取 StepResults[targetStepIndex]（点击时经注入的 expander 展开成组）
-    // 随机卡（不经步骤链）：TargetResolver.Resolve 合法集 → RandomManager（RngSystem.CardTarget）
-    //                        抽 TargetCount 个不重复 → 返回
-    // 派生目标（烟雾的随机相邻）：效果 AreaShape（Cross）锚定已选目标经 BoardGeometry 展开
-    //                        + 非摧毁过滤 + RandomManager 抽 1，按效果目标组件顺序平铺进 ids
-    // 无目标卡（TargetType.None）：返回空
-}
+// 出牌开始只初始化一次：
+ctx.InitializeCost(resolver);
+var steps = assembler.BuildSteps(ctx, arrowOrigin, costs);
+// 执行选择后，先核查目标和费用，再进入 CardPlayer.TryCommitPlay 的同步段。
+// 装配内按效果序号提供来源；实际目标仍由现有解析器决定：
+var source = new EffectSourceContext(0, card.OwnerPlayerId, card.OwnerPlayerId, effectIndex);
+IGameAction ga = effect.Build(ids, source);
+// 状态完成后，由收集中的队列保序调度：
+foreach (var action in assembler.AssembleEffects(card, ctx))
+    queue.Enqueue(action);
 ```
 
 - 队列访问经 `BattleManager.Instance.ActionQueue`（SceneSingleton 门面，测试面板同款路径）。
-- 随机卡按 `TargetCount` 抽取（RngSystem.CardTarget），选定 / 随机两路径统一收敛到 `CommitPlay` 后的装配点。
+- 随机卡按 `TargetCount` 抽取（RngSystem.CardTarget），选定 / 随机两路径统一收敛到 `TryCommitPlay` 状态完成后的装配点。
 - **展开器契约**：`ITargetExpander` 为纯函数（`IReadOnlyList<int> Expand(int anchorId)`），由 CardPlayAssembler 从效果形状构造（`AreaExpander` → `BoardGeometry.GetArea`）；`TargetSelector` 点击时调用并校验输出 ⊆ ValidIds，任一输出不合法即按无效点击处理。数据仍是数据（形状为可序列化枚举），扩展器只是它的运行时适配。
 
 ### 4.3 与触发系统的衔接（规划）

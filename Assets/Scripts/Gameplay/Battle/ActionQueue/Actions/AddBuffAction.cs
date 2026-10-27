@@ -9,7 +9,7 @@ namespace Gameplay.Battle.ActionQueue.Actions
     public class AddBuffAction : GameAction
     {
         private readonly int _playerId;         // 载体（容器键）
-        private readonly int _ownerPlayerId;    // 授予方（Build 时解析：出牌上下文 = LocalPlayerId；AI 直调时显式传敌方侧）
+        private readonly int _ownerPlayerId;    // 授予方（Build 时取 EffectSourceContext；AI 直调显式传授予方）
         private readonly BuffDataSo _buffData;
 
         public AddBuffAction(int playerId, int ownerPlayerId, BuffDataSo buffData)

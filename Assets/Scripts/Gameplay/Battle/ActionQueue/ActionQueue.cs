@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using Utils.EventBus;
 
 namespace Gameplay.Battle.ActionQueue
 {
@@ -23,6 +24,21 @@ namespace Gameplay.Battle.ActionQueue
         private bool _paused;
         private GAEntry _current;
         private bool _executing;
+        private int _submissionDepth;
+        private readonly List<GAEntry> _submissionReactions = new();
+        private readonly List<GAEntry> _submissionActions = new();
+        public bool IsCollectingSubmission => _submissionDepth > 0;
+        public void BeginSubmission() => _submissionDepth++;
+        public void EndSubmission()
+        {
+            if (_submissionDepth <= 0) throw new InvalidOperationException("Unbalanced submission");
+            if (--_submissionDepth > 0) return;
+            for (int i = _submissionReactions.Count - 1; i >= 0; i--) _queue.AddFirst(_submissionReactions[i]);
+            foreach (var entry in _submissionActions) _queue.AddLast(entry);
+            _submissionReactions.Clear();
+            _submissionActions.Clear();
+            if (!_isRunning && _queue.Count > 0) DriveQueue().Forget();
+        }
 
         public bool IsRunning => _isRunning;
 
@@ -41,7 +57,9 @@ namespace Gameplay.Battle.ActionQueue
                 return;
             }
 
-            _queue.AddLast(new GAEntry { Action = action, Depth = 0 });
+            var entry = new GAEntry { Action = action, Depth = 0 };
+            if (IsCollectingSubmission) { _submissionActions.Add(entry); return; }
+            _queue.AddLast(entry);
             if (!_isRunning)
                 DriveQueue().Forget();
         }
@@ -61,7 +79,9 @@ namespace Gameplay.Battle.ActionQueue
                 return;
             }
 
-            _queue.AddFirst(new GAEntry { Action = action, Depth = depth });
+            var entry = new GAEntry { Action = action, Depth = depth };
+            if (IsCollectingSubmission) { _submissionReactions.Add(entry); return; }
+            _queue.AddFirst(entry);
             if (!_isRunning)
                 DriveQueue().Forget();
         }
@@ -79,6 +99,12 @@ namespace Gameplay.Battle.ActionQueue
                 return;
             }
 
+            if (IsCollectingSubmission)
+            {
+                foreach (var action in actions) if (action != null)
+                    _submissionReactions.Add(new GAEntry { Action = action, Depth = depth });
+                return;
+            }
             // 逆序 AddFirst：链表前端插入会反转顺序，倒序遍历保持批内原序
             for (int i = actions.Count - 1; i >= 0; i--)
             {
@@ -99,55 +125,72 @@ namespace Gameplay.Battle.ActionQueue
 
         public void Clear()
         {
-            if (_executing && _current.Action != null)
-                _current.Action.Cancel(_context);
-            _queue.Clear();
-            _paused = false;
+            try
+            {
+                if (_executing && _current.Action != null) _current.Action.Cancel(_context);
+            }
+            finally
+            {
+                _queue.Clear();
+                _submissionActions.Clear();
+                _submissionReactions.Clear();
+                _paused = false;
+            }
         }
 
         private async UniTask DriveQueue()
         {
             _isRunning = true;
-            while (_queue.Count > 0)
+            try
             {
-                await UniTask.WaitWhile(() => _paused);
-                if (_queue.Count == 0) break;
-
-                _current = _queue.First.Value;
-                _queue.RemoveFirst();
-                var entry = _current;
-
-                if (!entry.Action.Validate(_context))
+                EventBus<CardPlayStateChangedEvent>.Publish(new CardPlayStateChangedEvent());
+                while (_queue.Count > 0)
                 {
-                    Debug.LogWarning($"[ActionQueue] {entry.Action.GetType().Name} Validate 失败，已跳过");
-                    continue;
-                }
+                    await UniTask.WaitWhile(() => _paused);
+                    if (_queue.Count == 0) break;
 
-                _executing = true;
-                GameActionResult result;
-                try
-                {
-                    result = await entry.Action.ExecuteAsync(_context);
-                }
-                finally
-                {
-                    _executing = false;
-                }
+                    _current = _queue.First.Value;
+                    _queue.RemoveFirst();
+                    var entry = _current;
 
-                Debug.Log($"[ActionQueue] {entry.Action.GetType().Name} → {result.ResultKind} | {result.Description}");
-
-                if (ShouldSettle(entry))
-                {
-                    Debug.Log($"[ActionQueue] 结算点（depth {entry.Depth} 批界完成）");
-                    if (_isBattleOver(_context))
+                    if (!entry.Action.Validate(_context))
                     {
-                        Debug.Log("[ActionQueue] 结算：战斗结束，清空剩余队列");
-                        Clear();
-                        break;
+                        Debug.LogWarning($"[ActionQueue] {entry.Action.GetType().Name} Validate 失败，已跳过");
+                        continue;
+                    }
+
+                    _executing = true;
+                    GameActionResult result;
+                    try
+                    {
+                        result = await entry.Action.ExecuteAsync(_context);
+                    }
+                    finally
+                    {
+                        _executing = false;
+                    }
+
+                    Debug.Log($"[ActionQueue] {entry.Action.GetType().Name} → {result.ResultKind} | {result.Description}");
+
+                    if (ShouldSettle(entry))
+                    {
+                        Debug.Log($"[ActionQueue] 结算点（depth {entry.Depth} 批界完成）");
+                        if (_isBattleOver(_context))
+                        {
+                            Debug.Log("[ActionQueue] 结算：战斗结束，清空剩余队列");
+                            Clear();
+                            break;
+                        }
                     }
                 }
             }
-            _isRunning = false;
+            catch (Exception exception) { Clear(); Debug.LogException(exception); }
+            finally
+            {
+                _isRunning = false;
+                _executing = false;
+                EventBus<CardPlayStateChangedEvent>.Publish(new CardPlayStateChangedEvent());
+            }
         }
 
         private bool ShouldSettle(GAEntry completed)

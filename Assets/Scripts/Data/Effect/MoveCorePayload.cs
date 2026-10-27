@@ -11,10 +11,10 @@ namespace Data.Effect
     [AddTypeMenu("Data/Effect/MoveCore")]
     public sealed class MoveCorePayload : NodeAreaPayload
     {
-        public override IGameAction Build(IReadOnlyList<int> selectedIds)
+        public override IGameAction Build(IReadOnlyList<int> selectedIds, EffectSourceContext sourceContext)
         {
             if (selectedIds == null || selectedIds.Count < 2) return null;
-            return new MoveCoreAction(selectedIds[0], selectedIds[1], BattleManager.Instance.LocalPlayerId);
+            return new MoveCoreAction(selectedIds[0], selectedIds[1], sourceContext.OwnerPlayerId);
         }
     }
 }

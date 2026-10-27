@@ -127,6 +127,7 @@ Docs/
 - `card/card-ugui-view-design.md` — 卡牌视图 UGUI 重构设计规格（v3.0，替代 card-view-architecture.md 的渲染层描述）
 - `card/card-manager-architecture.md` — CardManager 卡牌生命周期与区域管理架构设计（status: reviewing）
 - `card/cost-system-architecture.md` — CostSystem 代价系统架构设计：代价合法性判定（CanPlay / CanCompletePayment 静态纯函数），HandView 会话外 Playable 绿色描边 + TargetResolver 动态候选（status: reviewing）
+- `card/card-cost-buff-design.md` — 临时属性修改与 Buff 来源生命周期设计及实现：OnAdd 登记、双 Responder、ActionContext 单次费用、统一提交（代码已接入，Unity 场景待验收）
 - `card/card-play-action-step-design.md` — ActionStep 出牌异步步骤编排设计：IActionStep 接口、SelectCostStep/SelectTargetStep、UniTask 桥接（status: draft）
 - `card/card-ui-show-panel-architecture.md` — 卡牌展示面板（CardUIShowPanel）架构：ShowCardPanel.prefab 滚动网格 + CardUI 卡牌格、池化展示、数据源无关 Open(list)（status: implemented）
 - `target/target-system-architecture.md` — TargetSystem 目标选择系统架构 v5.0：背景与 Target 分离（Mask 下移）、TargetingReason 显示规则、InteractState 视图交互三态、Core 随机位移（status: reviewing）
@@ -153,6 +154,11 @@ Docs/
 ### ui-mockups/
 - `battlefield-ui-demo.html` — 5×5 棋盘 + 三色叠层 UI 演示
 - `card-ui-demo.html` — 卡牌 UI 演示（代价表达 / 花色显示 / 余烬环）
+
+### plan/
+- `2026-10-26-card-cost-buff-design.md` — 本次设计讨论、用户修订与校验记录
+- `2026-10-26-card-modifier-implementation-prompt.md` — 按最新约束整理的下一轮代码实现提示词
+- `2026-10-26-card-modifier-implementation.md` — 卡牌 Modifier 实施、验证证据与 Unity 验收限制
 
 ### plan/archive/
 - `2026-06-10-card-play-targeting.md`

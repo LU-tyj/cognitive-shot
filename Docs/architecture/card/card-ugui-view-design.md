@@ -1,12 +1,23 @@
 ---
 title: "卡牌视图 UGUI 重构设计规格"
 status: reviewing
-last_updated: 2026-09-20
+last_updated: 2026-10-26
 last_published: null
 related: [card-view-architecture.md, card-play-targeting-design.md, ../target/target-system-architecture.md, ../../gdd/systems/04-card-system.md, ../../gdd/core/02-core-rules.md]
 ---
 
 # 卡牌视图 UGUI 重构设计规格
+
+## 2026-10-26 实现同步
+
+HandView 在 Buff/Modifier、手牌、HP、回合、出牌及队列状态变化时标 dirty，LateUpdate 合并一次 RefreshCardStates。数值来自同一个 CardResolver，支付高亮共用 CostSystem，预览不构造 ResolvedCost/ActionContext。进入选择会话继续保持 Playable=false。
+
+CardViewController.ApplyCostPresentation 转发数值/原始花色到 CardView.RenderCost；元数据绑定不再直接读取模板费用。CardUIView 静态展示只读 CardModel 基础值。两者均显示 0c/HP；N<M 保留重复原始槽并明确“任选N个”，宝石容量不足用摘要显示完整要求，不截断支付规则。现有只有宝石的 prefab 由视图运行时创建 CostSummary 文本，沿用名称字体；没有重做布局。
+
+HandView.RetainForUse 暂留已提交视图，SyncHand 从手牌集合移除但不回收，动画回调 ReleaseAfterUse。Reset 清模型、CardId、选择/会话/费用提示；集中事件订阅 OnDisable 退订，保留视图在销毁时释放。
+
+独立编译已通过。实际文字可读性（含中文字体）、费用标签位置/重叠、动画时序和池化复用仍需 Unity Play Mode 视觉验收，见 [实施记录](../../plan/2026-10-26-card-modifier-implementation.md)。
+
 
 **项目：** Cognitive Shot
 **版本：** v3.1（出牌手势统一 + 会话视图契约）

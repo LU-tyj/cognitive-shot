@@ -14,7 +14,9 @@ namespace Data.Effect
         [SerializeField] private int _count = 1;
         public int Count => _count;
 
-        public override IGameAction Build(IReadOnlyList<int> selectedIds)
+        public override bool ValidateConfiguration() => base.ValidateConfiguration() && _count > 0;
+
+        public override IGameAction Build(IReadOnlyList<int> selectedIds, EffectSourceContext sourceContext)
             => new DrawCardAction(_count);
     }
 }

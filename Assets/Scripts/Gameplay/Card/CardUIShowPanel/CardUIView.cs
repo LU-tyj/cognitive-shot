@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Data.Card;
 using TMPro;
 using UnityEngine;
+using Gameplay.Card.Modifiers;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using DG.Tweening;
@@ -36,6 +37,7 @@ namespace Gameplay.Card.CardUIShowPanel
         private static readonly Color AnyCostColor = new(0.816f, 0.816f, 0.847f);           // 无色槽
         
         private Tween _tween;
+        private TMP_Text _costSummary;
         
         #region Unity 生命周期
         private void Start()
@@ -60,29 +62,50 @@ namespace Gameplay.Card.CardUIShowPanel
             if (_artImage != null) _artImage.sprite = model.CardIcon;
 
             ApplyCostGems(model);
+            RenderCostSummary(model);
             ApplySuitGems(model.Suits);
             ApplyRarity(model.Rarity);
         }
+
         #endregion
 
         #region 卡牌数据辅助方法
         private void ApplyCostGems(CardModel model)
         {
             if (_costPanel != null)
-                _costPanel.gameObject.SetActive(model.Cost.DiscardCount > 0 || model.Cost.HpCost > 0);
+                _costPanel.gameObject.SetActive(true);
 
-            var order = model.CostGemOrder;
+            int discard = model.GetBaseStat(CardStatType.DiscardCount);
+            int visibleSlots = discard == 0 ? 0 : Math.Max(discard, model.RequiredSuits.Count);
             for (int i = 0; i < _costGems.Count; i++)
             {
-                if (i >= order.Count)
-                {
-                    _costGems[i].gameObject.SetActive(false);
-                    continue;
-                }
-
-                _costGems[i].gameObject.SetActive(true);
-                _costGems[i].color = order[i].HasValue ? SuitColor(order[i].Value) : AnyCostColor;
+                bool visible = i < visibleSlots;
+                _costGems[i].gameObject.SetActive(visible);
+                if (visible) _costGems[i].color = i < model.RequiredSuits.Count
+                    ? SuitColor(model.RequiredSuits[i]) : AnyCostColor;
             }
+        }
+
+        private void RenderCostSummary(CardModel model)
+        {
+            if (_costSummary == null && _costPanel != null)
+            {
+                var label = new GameObject("CostSummary", typeof(RectTransform), typeof(TextMeshProUGUI));
+                label.transform.SetParent(_costPanel, false);
+                _costSummary = label.GetComponent<TextMeshProUGUI>();
+                _costSummary.font = _nameText != null ? _nameText.font : TMP_Settings.defaultFontAsset;
+                _costSummary.fontSize = 16;
+                _costSummary.color = Color.white;
+                _costSummary.raycastTarget = false;
+                var rect = label.GetComponent<RectTransform>();
+                rect.anchorMin = new Vector2(0, 0);
+                rect.anchorMax = new Vector2(1, 0);
+                rect.pivot = new Vector2(0.5f, 1);
+                rect.anchoredPosition = new Vector2(0, -4);
+                rect.sizeDelta = new Vector2(180, 70);
+            }
+            if (_costSummary != null) _costSummary.text = CardView.FormatCostSummary(
+                model.GetBaseStat(CardStatType.DiscardCount), model.GetBaseStat(CardStatType.HpCost), model.RequiredSuits, _costGems.Count);
         }
 
         private void ApplySuitGems(CardSuit suits)

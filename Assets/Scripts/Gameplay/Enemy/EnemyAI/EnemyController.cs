@@ -66,8 +66,7 @@ namespace Gameplay.Enemy.EnemyAI
             // 敌方容器与运行时一并懒构建：首回合意图展示先于一切出牌，玩家授予敌方 buff 时容器必已注册
             if (_buffContainer == null && battleManager.BuffManager != null)
             {
-                _buffContainer = new BuffContainer(1 - battleManager.LocalPlayerId);
-                battleManager.BuffManager.RegisterContainer(_buffContainer);
+                _buffContainer = battleManager.BuffManager.GetOrCreateContainer(1 - battleManager.LocalPlayerId);
             }
 
             _runtime = new EnemyAIRuntime(

@@ -1,5 +1,8 @@
 using Gameplay.Battle.Buff;
+using Data.Buff;
 using UnityEngine;
+using Utils.EventBus;
+using Gameplay.Card.Modifiers;
 
 namespace Managers
 {
@@ -9,12 +12,30 @@ namespace Managers
     /// </summary>
     public class RunManager : SceneSingleton<RunManager>
     {
+        [SerializeField] private BuffEventDataSo _buffEvents;
+        [SerializeField, Min(1)] private int _initialHp = 25;
+        private int _playerId = -1;
+        public int CurrentHp { get; private set; }
+        public bool IsRunOver => CurrentHp <= 0;
+        public CardModifierManager CardModifierManager => BuffManager.Modifiers;
+        public CardResolver CardResolver => BuffManager.Resolver;
+        public void InitializePlayer(int playerId)
+        {
+            if (_playerId >= 0 && _playerId != playerId) throw new System.InvalidOperationException("Run player changed");
+            _playerId = playerId;
+        }
+        public bool TryGetCurrentHp(int playerId, out int hp)
+        { hp = CurrentHp; return _playerId == playerId && _playerId >= 0; }
+        internal void ApplyHpCost(int playerId, int cost) { CurrentHp -= cost; }
+        internal void PublishHpChanged() => EventBus<PlayerHpChangedEvent>.Publish(
+            new PlayerHpChangedEvent { PlayerId = _playerId, CurrentHp = CurrentHp });
         public BuffManager BuffManager { get; private set; }
 
         protected override void Awake()
         {
             base.Awake();
-            BuffManager = new BuffManager();
+            CurrentHp = Mathf.Max(1, _initialHp);
+            BuffManager = new BuffManager(_buffEvents);
         }
 
         protected override void OnDestroy()

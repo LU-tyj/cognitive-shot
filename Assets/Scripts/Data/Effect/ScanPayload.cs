@@ -15,7 +15,7 @@ namespace Data.Effect
         [SerializeField] private OverlayType _overlayType;
         public OverlayType OverlayType => _overlayType;
 
-        public override IGameAction Build(IReadOnlyList<int> selectedIds)
+        public override IGameAction Build(IReadOnlyList<int> selectedIds, EffectSourceContext sourceContext)
             => new ScanNodeAction(ToArray(selectedIds), _overlayType);
     }
 }

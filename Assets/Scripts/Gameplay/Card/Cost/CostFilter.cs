@@ -1,29 +1,15 @@
 using System.Collections.Generic;
-using Gameplay.Card.Zones;
+using Gameplay.Card.ActionSteps;
 using Gameplay.Target;
-using Managers;
-
 namespace Gameplay.Card.Cost
 {
-    /// <summary>代价会话候选过滤器：判定委托 CostSystem（cost-system-architecture.md §2.2）。</summary>
     public sealed class CostFilter : ITargetFilter
     {
-        private readonly CostData _cost;
-        private readonly int _excludeEntityId;
-
-        public CostFilter(CostData cost, int excludeEntityId)
-        {
-            _cost = cost;
-            _excludeEntityId = excludeEntityId;
-        }
-
-        public bool IsValid(int candidateEntityId, IReadOnlyCollection<int> selectedIds)
-            => CostSystem.CanCompletePayment(_cost, selectedIds, candidateEntityId,
-                                             CardManager.Instance.HandModels, _excludeEntityId);
-
-        public ITargetFilter Clone()
-        {
-            return new CostFilter(_cost, _excludeEntityId);
-        }
+        private readonly ActionContext _context;
+        private readonly CostSystem _costs;
+        public CostFilter(ActionContext context, CostSystem costs) { _context = context; _costs = costs; }
+        public bool IsValid(int candidateEntityId, IReadOnlyCollection<int> selectedIds) =>
+            _costs.CanCompletePayment(_context, selectedIds, candidateEntityId);
+        public ITargetFilter Clone() => new CostFilter(_context, _costs);
     }
 }

@@ -11,9 +11,11 @@ namespace Data.Effect
     {
         [SerializeField] private TargetSpec _targetSpec = new();
 
+        public virtual bool ValidateConfiguration() => _targetSpec != null;
+
         public TargetSpec TargetSpec => _targetSpec;
 
-        public abstract IGameAction Build(IReadOnlyList<int> selectedIds);
+        public abstract IGameAction Build(IReadOnlyList<int> selectedIds, EffectSourceContext sourceContext);
 
         /// <summary>MemberwiseClone + TargetSpec 深拷贝；子类新增可变引用字段须重写。</summary>
         public virtual IEffect Clone()

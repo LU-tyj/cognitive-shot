@@ -15,12 +15,17 @@ namespace Gameplay.Battle.Buff
 
         private readonly Dictionary<BuffEvent, BuffEventSubscription> _subscriptions = new();
 
-        public BuffEventHandler(BuffManager manager)
+        public BuffEventHandler(BuffManager manager, BuffEventDataSo eventData = null)
         {
-            var data = Resources.Load<BuffEventDataSo>(DataPath);
+            var data = eventData != null ? eventData : Resources.Load<BuffEventDataSo>(DataPath);
             if (data == null)
             {
-                Debug.LogWarning($"[BuffEventHandler] 未找到 {DataPath} 资产，buff 事件不路由");
+                Debug.LogWarning($"[BuffEventHandler] 未配置配对表且未找到 {DataPath}，使用五个标准领域事件映射");
+                _subscriptions[BuffEvent.CardPlayed] = BuffEventSubscription.Create(typeof(CardPlayedEvent), BuffEvent.CardPlayed, manager);
+                _subscriptions[BuffEvent.PlayerTurnStarted] = BuffEventSubscription.Create(typeof(PlayerTurnStartedEvent), BuffEvent.PlayerTurnStarted, manager);
+                _subscriptions[BuffEvent.PlayerTurnEnded] = BuffEventSubscription.Create(typeof(PlayerTurnEndedEvent), BuffEvent.PlayerTurnEnded, manager);
+                _subscriptions[BuffEvent.NodeDestroyed] = BuffEventSubscription.Create(typeof(NodeDestroyedEvent), BuffEvent.NodeDestroyed, manager);
+                _subscriptions[BuffEvent.DrawFailed] = BuffEventSubscription.Create(typeof(DrawFailedEvent), BuffEvent.DrawFailed, manager);
                 return;
             }
             foreach (var mapping in data.Mappings)
@@ -79,7 +84,11 @@ namespace Gameplay.Battle.Buff
 
         private static BuffEventSubscription CreateGeneric<T>(BuffEvent evt, BuffManager manager) where T : struct, IEvent
         {
-            var binding = new EventBinding<T>(_ => manager.Dispatch(evt));
+            var binding = new EventBinding<T>(payload =>
+            {
+                if (payload is CardPlayedEvent played) manager.Dispatch(evt, played);
+                else if (evt != BuffEvent.CardPlayed) manager.Dispatch(evt);
+            });
             EventBus<T>.Subscribe(binding);
             return new BuffEventSubscription(
                 () => EventBus<T>.Unsubscribe(binding),

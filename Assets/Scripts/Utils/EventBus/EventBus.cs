@@ -14,8 +14,12 @@ namespace Utils.EventBus
 
             foreach (var binding in snapshot) {
                 if (bindings.Contains(binding)) {
-                    binding.OnEvent.Invoke(@event);
-                    binding.OnEventNoArgs.Invoke();
+                    // Facts are already committed. A presentation subscriber must not abort remaining
+                    // notifications or prevent the committed card's effects from being submitted.
+                    try { binding.OnEvent.Invoke(@event); }
+                    catch (System.Exception exception) { Debug.LogException(exception); }
+                    try { binding.OnEventNoArgs.Invoke(); }
+                    catch (System.Exception exception) { Debug.LogException(exception); }
                 }
             }
         }

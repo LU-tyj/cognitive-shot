@@ -1,4 +1,7 @@
 using System.Collections.Generic;
+using System;
+using Gameplay.Card.Modifiers;
+using Gameplay.Card.Runtime;
 using Gameplay.Card.Cost;
 using Gameplay.Target;
 using Managers;
@@ -11,7 +14,7 @@ namespace Gameplay.Card.Zones
     /// <summary>
     /// 手牌视图：订阅 CardZoneChangedEvent（From/To 含 Hand）→ 拉 CardManager 手牌快照 →
     /// 按 CardId 全量 diff → 池化增删 → Spline 重排。模型列表顺序 = 手牌显示顺序。
-    /// 可打出轴叠加回合门控：PlayerTurnStarted/Ended 翻转 _isPlayerTurn，非玩家回合全手牌不可打（仅 Hover）。
+    /// 可打出轴叠加回合门控：PlayerTurnStarted/Ended 触发刷新，行动权限读 BattleManager，非玩家回合全手牌不可打（仅 Hover）。
     /// </summary>
     public class HandView : MonoBehaviour
     {
@@ -29,9 +32,15 @@ namespace Gameplay.Card.Zones
         private EventBinding<CardZoneChangedEvent> onZoneChanged;
         private EventBinding<PlayerTurnStartedEvent> onTurnStarted;
         private EventBinding<PlayerTurnEndedEvent> onTurnEnded;
-        private bool _isPlayerTurn;
+        private bool _statesDirty = true;
+        private bool _targeting;
+        private EventBinding<BuffChangedEvent> _onBuffChanged;
+        private EventBinding<CardModifiersChangedEvent> _onModifiersChanged;
+        private EventBinding<PlayerHpChangedEvent> _onHpChanged;
+        private EventBinding<CardPlayStateChangedEvent> _onPlayStateChanged;
 
         private CardViewPool pool;
+        private readonly HashSet<CardViewController> _retained = new();
 
         public int CardCount => cards.Count;
 
@@ -41,6 +50,10 @@ namespace Gameplay.Card.Zones
             onZoneChanged = new EventBinding<CardZoneChangedEvent>(OnZoneChanged);
             onTurnStarted = new EventBinding<PlayerTurnStartedEvent>(OnTurnStarted);
             onTurnEnded = new EventBinding<PlayerTurnEndedEvent>(OnTurnEnded);
+            _onBuffChanged = new EventBinding<BuffChangedEvent>(_ => _statesDirty = true);
+            _onModifiersChanged = new EventBinding<CardModifiersChangedEvent>(_ => _statesDirty = true);
+            _onHpChanged = new EventBinding<PlayerHpChangedEvent>(_ => _statesDirty = true);
+            _onPlayStateChanged = new EventBinding<CardPlayStateChangedEvent>(_ => _statesDirty = true);
 
             // 兜底查找：优先父级 Canvas，其次场景中任意 Canvas
             if (canvas == null)
@@ -69,6 +82,10 @@ namespace Gameplay.Card.Zones
             EventBus<CardZoneChangedEvent>.Subscribe(onZoneChanged);
             EventBus<PlayerTurnStartedEvent>.Subscribe(onTurnStarted);
             EventBus<PlayerTurnEndedEvent>.Subscribe(onTurnEnded);
+            EventBus<CardPlayStateChangedEvent>.Subscribe(_onPlayStateChanged);
+            EventBus<PlayerHpChangedEvent>.Subscribe(_onHpChanged);
+            EventBus<CardModifiersChangedEvent>.Subscribe(_onModifiersChanged);
+            EventBus<BuffChangedEvent>.Subscribe(_onBuffChanged);
         }
 
         private void OnDisable()
@@ -76,8 +93,19 @@ namespace Gameplay.Card.Zones
             EventBus<CardZoneChangedEvent>.Unsubscribe(onZoneChanged);
             EventBus<PlayerTurnStartedEvent>.Unsubscribe(onTurnStarted);
             EventBus<PlayerTurnEndedEvent>.Unsubscribe(onTurnEnded);
+            EventBus<CardPlayStateChangedEvent>.Unsubscribe(_onPlayStateChanged);
+            EventBus<PlayerHpChangedEvent>.Unsubscribe(_onHpChanged);
+            EventBus<CardModifiersChangedEvent>.Unsubscribe(_onModifiersChanged);
+            EventBus<BuffChangedEvent>.Unsubscribe(_onBuffChanged);
         }
         #endregion
+
+        private void LateUpdate()
+        {
+            if (!_statesDirty) return;
+            _statesDirty = false;
+            RefreshCardStates();
+        }
 
         private void OnZoneChanged(CardZoneChangedEvent e)
         {
@@ -87,14 +115,12 @@ namespace Gameplay.Card.Zones
 
         private void OnTurnStarted(PlayerTurnStartedEvent _)
         {
-            _isPlayerTurn = true;
-            RefreshPlayable();
+            _statesDirty = true;
         }
 
         private void OnTurnEnded(PlayerTurnEndedEvent _)
         {
-            _isPlayerTurn = false;
-            RefreshPlayable();
+            _statesDirty = true;
         }
 
         private void SyncHand()
@@ -110,7 +136,7 @@ namespace Gameplay.Card.Zones
             for (int i = cards.Count - 1; i >= 0; i--)
             {
                 if (modelIds.Contains(cards[i].CardId)) continue;
-                pool.Release(cards[i]);
+                if (!_retained.Contains(cards[i])) pool.Release(cards[i]);
                 cards.RemoveAt(i);
             }
 
@@ -136,20 +162,35 @@ namespace Gameplay.Card.Zones
             }
 
             UpdateCardPositions();
-            RefreshPlayable();
+            _statesDirty = true;
         }
 
         // ── 可打出预显示 ─────────────────────────────────────────
 
         /// <summary>按当前手牌快照重算全手牌可打性（自动时机 + Tester 手动触发共用入口）。
         /// 回合门控：非玩家回合一律不可打（IsPlayable=false，仅可 Hover）；费用判定只在玩家回合内生效。</summary>
-        public void RefreshPlayable()
+        public void RefreshPlayable() => _statesDirty = true;
+        public void RefreshCardStates()
         {
             var manager = CardManager.Instance;
-            if (manager == null) return;
+            var run = RunManager.Instance;
+            if (manager == null || run == null) return;
+            bool canAct = !_targeting && BattleManager.Instance?.CanPlayerAct == true &&
+                !BattleManager.Instance.ActionQueue.IsRunning && CardPlayer.Instance?.IsBusy != true;
             foreach (var card in cards)
-                card.SetPlayable(_isPlayerTurn &&
-                    CostSystem.CanPlay(card.Model.Cost, manager.HandModels, 0, card.CardId));
+            {
+                try
+                {
+                    int discard = run.CardResolver.GetFinalStat(card.Model, CardStatType.DiscardCount);
+                    int hp = run.CardResolver.GetFinalStat(card.Model, CardStatType.HpCost);
+                    card.ApplyCostPresentation(discard, hp, card.Model.RequiredSuits);
+                    bool payable = run.TryGetCurrentHp(card.Model.OwnerPlayerId, out int currentHp) &&
+                        CostSystem.CanPlay(discard, hp, card.Model.RequiredSuits, manager.HandModels,
+                            currentHp, card.CardId, card.Model.OwnerPlayerId);
+                    card.SetPlayable(canAct && payable);
+                }
+                catch (OverflowException) { card.SetPlayable(false); }
+            }
         }
 
         // ── 选择会话分发（唯一经 HandTargetingAdapter 调用） ─────────────────────
@@ -157,6 +198,7 @@ namespace Gameplay.Card.Zones
         /// <summary>会话开始：全手牌关 Playable 轴；Cost 会话按 ValidIds 分发，Effect 会话非发起卡全暗化。发起卡（IsPlayed）豁免。</summary>
         public void EnterTargetMode(TargetingSessionContext context)
         {
+            _targeting = true;
             foreach (var card in cards)
                 card.SetPlayable(false);
 
@@ -171,12 +213,13 @@ namespace Gameplay.Card.Zones
 
         public void ExitTargetMode()
         {
+            _targeting = false;
             foreach (var card in cards)
             {
                 card.SetInteractState(InteractState.Normal);
                 card.SetTargetingContext(null);
             }
-            RefreshPlayable();
+            _statesDirty = true;
         }
 
         /// <summary>重解析后对交互态变化的卡重设（Cost 会话动态候选集）。</summary>
@@ -190,6 +233,18 @@ namespace Gameplay.Card.Zones
                 if (card.InteractState != state)
                     card.SetInteractState(state);
             }
+        }
+
+        public void RetainForUse(CardViewController view) => _retained.Add(view);
+        public void ReleaseAfterUse(CardViewController view)
+        {
+            if (!_retained.Remove(view)) return;
+            if (view != null) pool?.Release(view);
+        }
+        private void OnDestroy()
+        {
+            foreach (var view in _retained) if (view != null) pool?.Release(view);
+            _retained.Clear();
         }
 
         public bool TryGetCardView(int cardId, out CardViewController view)

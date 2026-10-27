@@ -110,28 +110,58 @@ namespace Gameplay.Card
             if (_tagText != null) _tagText.text = TypeLabel(data.Type);
             if (_artImage != null) _artImage.sprite = data.CardIcon;
 
-            ApplyCostGems(data);
             ApplySuitGems(data.Suits);
             ApplyRarity(data.Rarity);
         }
 
-        private void ApplyCostGems(CardDataSo data)
+        private TMP_Text _costSummary;
+        public void RenderCost(int discardCount, int hpCost, IReadOnlyList<CardSuit> suits)
         {
-            if (_costPanel != null)
-                _costPanel.gameObject.SetActive(data.Cost.DiscardCount > 0 || data.Cost.HpCost > 0);
-
-            var order = data.Cost.GetGemOrder();
+            if (_costPanel != null) _costPanel.gameObject.SetActive(true);
+            int visibleSlots = discardCount == 0 ? 0 : System.Math.Max(discardCount, suits.Count);
             for (int i = 0; i < _costGems.Count; i++)
             {
-                if (i >= order.Count)
-                {
-                    _costGems[i].gameObject.SetActive(false);
-                    continue;
-                }
-
-                _costGems[i].gameObject.SetActive(true);
-                _costGems[i].color = order[i].HasValue ? SuitColor(order[i].Value) : AnyCostColor;
+                bool visible = i < visibleSlots;
+                _costGems[i].gameObject.SetActive(visible);
+                if (visible) _costGems[i].color = i < suits.Count ? SuitColor(suits[i]) : AnyCostColor;
             }
+            EnsureCostSummary();
+            if (_costSummary == null) return;
+            _costSummary.text = FormatCostSummary(discardCount, hpCost, suits, _costGems.Count);
+        }
+        public static string FormatCostSummary(int discardCount, int hpCost, IReadOnlyList<CardSuit> suits, int gemCapacity)
+        {
+            string summary = $"{discardCount}c";
+            if (hpCost > 0) summary += $" + {hpCost} HP";
+            if (discardCount > 0 && discardCount < suits.Count)
+                summary += $" · 任选{discardCount}个花色：{string.Join("/", suits)}";
+            else if (discardCount > 0 && System.Math.Max(discardCount, suits.Count) > gemCapacity)
+                summary += $" · {string.Join("/", suits)} + {System.Math.Max(0, discardCount - suits.Count)}任意";
+            return summary;
+        }
+        private void EnsureCostSummary()
+        {
+            if (_costSummary != null || _costPanel == null) return;
+            // Existing prefabs have gems only. A local text label provides HP/choice/overflow details
+            // without requiring a scene or prefab migration.
+            var label = new GameObject("CostSummary", typeof(RectTransform), typeof(TextMeshProUGUI));
+            label.transform.SetParent(_costPanel, false);
+            _costSummary = label.GetComponent<TextMeshProUGUI>();
+            _costSummary.font = _nameText != null ? _nameText.font : TMP_Settings.defaultFontAsset;
+            _costSummary.fontSize = 16;
+            _costSummary.color = Color.white;
+            _costSummary.raycastTarget = false;
+            var rect = label.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0, 0);
+            rect.anchorMax = new Vector2(1, 0);
+            rect.pivot = new Vector2(0.5f, 1);
+            rect.anchoredPosition = new Vector2(0, -4);
+            rect.sizeDelta = new Vector2(180, 70);
+        }
+        public void ClearCostPresentation()
+        {
+            if (_costSummary != null) _costSummary.text = string.Empty;
+            foreach (var gem in _costGems) gem.gameObject.SetActive(false);
         }
 
         private void ApplySuitGems(CardSuit suits)

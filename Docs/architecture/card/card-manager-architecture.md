@@ -1,7 +1,7 @@
 ---
 title: "CardManager 卡牌生命周期与区域管理架构设计"
 status: reviewing
-last_updated: 2026-08-20
+last_updated: 2026-10-27
 last_published: null
 related:
   - card-view-architecture.md
@@ -14,6 +14,17 @@ related:
 ---
 
 # CardManager 卡牌生命周期与区域管理架构设计
+
+## 2026-10-26 实现同步
+
+当前卡牌费用事实源为 CardModel 的实例基础值和原始花色只读副本，见 [Modifier 设计](card-cost-buff-design.md)。CardModel 已移除 BaseCost/Cost/CostGemOrder 的运行时快捷入口；CardDataSo 的 `_baseCost` 仅保留序列化兼容。
+
+新增内部 `CanApplyPlayedCard`、`ApplyConsumedCards`、`ApplyPlayedCard` 与事后通知入口。CardPlayer 在任何资源变更之前校验出牌卡和支付集合；低层 Apply 只操作已验证引用，不触发中途回调。公开 PlayCard/ConsumeCards 保留给既有管理器/测试入口，玩家正常出牌必须经过统一提交。
+
+支付/出牌状态完成后才发区域和弃牌事件；HandView.RetainForUse 解决动画期间区域 diff 的提前回池问题。初始牌库在 InitBattle 按实际 LocalPlayerId 绑定归属。
+
+费用/HP 和提交行为已通过引擎替身执行器及 Unity 引用程序集独立编译；真实区域视图/动画/场景仍未验证。详见 [实施记录](../../plan/2026-10-26-card-modifier-implementation.md)。下方旧章节的公开 API 契约继续保留，出牌编排以本节为准。
+
 
 **项目：** Cognitive Shot
 **版本：** v1.0
@@ -184,7 +195,8 @@ public struct EmberChangedEvent   : IEvent { public int Ember; }        // Ember
 
 | 类 | 职责 |
 |---|---|
-| `DiscardZoneView` | 订阅事件 → 拉取弃牌堆快照 → 计数文本（+顶牌缩略图，MVP 用 TMP 计数）。只读。未来余烬取回平铺 UI 挂此扩展 |
+| `DiscardZoneView` | 订阅事件 → 拉取弃牌堆快照 → 更新弃牌计数；保持只读。 |
+| `EmberRetrieveController` | 监听取回按钮，使用 ShowCardPanel 的可选选牌回调展示 DiscardModels；通过 BattleManager.TryRetrieveCard 取回，右键取消，成功后关闭。费用在 BattleManager.RetrieveCost 配置（默认 4，Ember ≥ 费用）。 |
 | `PlayedZoneView` | 同上，已打出区计数 |
 | `DeckView` | 牌库计数 |
 

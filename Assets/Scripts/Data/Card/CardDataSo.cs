@@ -39,7 +39,7 @@ namespace Data.Card
         [SerializeField] private string _cardDescription;
         [SerializeField] private Sprite _cardIcon;
         [SerializeField] private Sprite _cardBack;
-        [SerializeField] private int _baseCost;
+        [SerializeField, HideInInspector] private int _baseCost; // Legacy asset field; runtime reads Cost only.
         [SerializeField] private CardType _type = CardType.Attack;
         [SerializeField] private CardSuit _suits;
         [SerializeField] private CardRarity _rarity = CardRarity.None;
@@ -52,7 +52,6 @@ namespace Data.Card
         public string CardDescription => _cardDescription;
         public Sprite CardIcon => _cardIcon;
         public Sprite CardBack => _cardBack;
-        public int BaseCost => _baseCost;
         public CardType Type => _type;
         public CardSuit Suits => _suits;
         public CardRarity Rarity => _rarity;

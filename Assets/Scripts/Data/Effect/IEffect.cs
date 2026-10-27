@@ -10,7 +10,7 @@ namespace Data.Effect
         TargetSpec TargetSpec { get; }
 
         /// <summary>目标已确定的纯翻译；无法构建时返回 null（装配层跳过并警告）。</summary>
-        IGameAction Build(IReadOnlyList<int> selectedIds);
+        IGameAction Build(IReadOnlyList<int> selectedIds, EffectSourceContext sourceContext);
 
         /// <summary>运行时深拷贝：资产引用共享，可变参数逐实例复制。</summary>
         IEffect Clone();

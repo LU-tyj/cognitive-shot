@@ -19,6 +19,7 @@ namespace Gameplay.Target
         private ITargetingViewAdapter _activeAdapter;
         private TargetingSessionContext _context;
         private UniTaskCompletionSource<TargetResult> _tcs;
+        private bool _isFinishing;
 
         // 已选组（一次点选展开为一组）；SelectedIds 是组的扁平投影供视图读取
         private readonly List<List<int>> _groups = new();
@@ -124,7 +125,7 @@ namespace Gameplay.Target
             var result = new List<int>(area.Count);
             foreach (var id in area)
             {
-                if (!_context.ValidIds.Contains(id)) return null;
+                if (!_context.ValidIds.Contains(id)) continue;
                 result.Add(id);
             }
             return result;
@@ -159,23 +160,28 @@ namespace Gameplay.Target
         // 顺序约定：Ended 广播 → 清理 + 关 Mask/箭头 → 完成 TCS（await 方收到结果或取消异常）
         private void Finish(bool canceled = false)
         {
-            EventBus<TargetingSessionEnded>.Publish(new TargetingSessionEnded());
-
-            var context = _context;
-            var tcs = _tcs;
-            _context = null;
-            _activeAdapter = null;
-            _tcs = null;
-            _groups.Clear();
-
-            HideArrow();
-            HideMask();
-
-            if (canceled)
-                tcs.TrySetCanceled();
-            else
-                tcs.TrySetResult(new TargetResult(context.Source,
+            if (_context == null || _isFinishing) return;
+            _isFinishing = true;
+            try
+            {
+                // End notifications can invalidate fees/resources and request cancellation again.
+                // Keep the existing notification order while making that re-entry harmless.
+                EventBus<TargetingSessionEnded>.Publish(new TargetingSessionEnded());
+                var context = _context;
+                var tcs = _tcs;
+                _context = null;
+                _activeAdapter = null;
+                _tcs = null;
+                _groups.Clear();
+                HideArrow();
+                HideMask();
+                // Completion may synchronously enter the next step and start a new session.
+                _isFinishing = false;
+                if (canceled) tcs.TrySetCanceled();
+                else tcs.TrySetResult(new TargetResult(context.Source,
                     TargetResolver.ResolveTargets(context.Source, context.SelectedIds)));
+            }
+            finally { _isFinishing = false; }
         }
 
         private void ShowMask()

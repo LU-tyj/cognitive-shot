@@ -1,7 +1,7 @@
 ---
 title: 战斗效果执行系统架构（GameAction / ActionQueue）
 status: draft
-last_updated: 2026-09-08
+last_updated: 2026-10-26
 last_published: null
 related:
   - ../turn/turn-system-architecture.md
@@ -18,6 +18,17 @@ related:
 
 # 战斗效果执行系统架构（GameAction / ActionQueue）
 
+## 2026-10-26 实现同步
+
+新增 `BeginSubmission/EndSubmission` 同步收集协议：提交期间 Enqueue 暂存顶层动作，InsertFront/InsertFrontBatch 暂存反应；结束时反应按产生顺序放前，本卡动作顺序放后，统一启动驱动。嵌套收集只在最外层放行；必须在 finally 结束。旧 Pause/Resume 仍只是暂停执行，不能代替提交收集。
+
+DriveQueue 的异常路径清队列，finally 释放 IsRunning/_executing。Clear 即使当前 Cancel 抛异常也在 finally 清待执行、收集列表与暂停标志。队列启动/结束发布 CardPlayStateChangedEvent，让异步动作结束后的手牌高亮能恢复。
+
+提交已变为：支付与区域/来源响应同步完成 → 通知 → 效果装配入队 → 表现动画。动画回调只回收视图；原 PaymentSession.Commit/动画回调提交方案失效。最后一次 Buff 即时效果可以在来源卸载后执行，但迟到 AddModifierAction 必须拒绝失效来源。
+
+当前验证包括跨事件反应保序、异步队列结束通知、失败支付停止及异常门控释放；真实 PlayerLoop/场景退出中的异步取消仍未运行，见 [实施记录](../../plan/2026-10-26-card-modifier-implementation.md)。
+
+
 **项目：** Cognitive Shot
 **状态：** Draft（构思稿，待讨论确认后实施）
 
@@ -27,7 +38,7 @@ related:
 
 ### 1.1 背景与定位
 
-出牌流程以 ActionStep 链收尾于「提交边界」（Payment.Commit → 打出动画 → PlayCard，见 card-play-action-step-design.md）。本文档定义提交之后的**效果执行层**：效果如何被装载、排序、执行与记录。
+出牌流程以 ActionStep 链收尾于「提交边界」（ApplyPayment → ApplyPlayedCard → ConsumeUsedSources → 事后通知，见 card-play-action-step-design.md）。本文档定义提交之后的**效果执行层**：效果如何被装载、排序、执行与记录。
 
 分工一句话：**ActionStep 等输入，ActionQueue 执行效果。**
 

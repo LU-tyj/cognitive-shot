@@ -11,21 +11,16 @@ namespace Gameplay.Card.ActionSteps
     /// 候选动态重判由 CostFilter + TargetSelector 重解析承担。</summary>
     public sealed class SelectCostStep : IActionStep<TargetResult>
     {
-        private readonly CostData _cost;
-        private readonly int _excludeEntityId;
+        private readonly CostSystem _costs;
         private TargetingSessionRequest _request;
 
-        public SelectCostStep(CostData cost, int excludeEntityId)
-        {
-            _cost = cost;
-            _excludeEntityId = excludeEntityId;
-        }
+        public SelectCostStep(CostSystem costs) { _costs = costs; }
 
         public void OnEnter(ActionContext ctx)
         {
             _request = new TargetingSessionRequest
             {
-                Source = new HandCostTargetSource(ctx.PlayedCard.OwnerPlayerId, _excludeEntityId, _cost),
+                Source = new HandCostTargetSource(ctx, _costs),
                 Reason = TargetingReason.Cost,
                 HasCost = true,
                 ArrowOrigin = null,
@@ -47,11 +42,11 @@ namespace Gameplay.Card.ActionSteps
             public ITargetExpander Expander => null;
             public IReadOnlyList<ITargetFilter> Filters { get; }
 
-            public HandCostTargetSource(int playerId, int excludeEntityId, CostData cost)
+            public HandCostTargetSource(ActionContext ctx, CostSystem costs)
             {
-                SourcePlayerId = playerId;
-                RequiredCount = cost.DiscardCount;
-                Filters = new ITargetFilter[] { new CostFilter(cost, excludeEntityId) };
+                SourcePlayerId = ctx.PlayedCard.OwnerPlayerId;
+                RequiredCount = ctx.ResolvedCost.DiscardCount;
+                Filters = new ITargetFilter[] { new CostFilter(ctx, costs) };
             }
         }
     }

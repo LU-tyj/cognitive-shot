@@ -43,13 +43,15 @@ namespace Data.Buff
         {
             var list = new List<IEffect>(Effects.Count);
             foreach (var effect in Effects)
-                if (effect != null)
-                    list.Add(effect.Clone());
+                list.Add(effect?.Clone());
             return list;
         }
 
         private void OnValidate()
         {
+            if ((TriggerResponder != null && TriggerResponder.Every < 1) ||
+                (TickResponder != null && TickResponder.Every < 1))
+                Debug.LogError($"[BuffData] {name}: Every 必须 >= 1", this);
             if (TickResponder != null && TickResponder.Event == BuffEvent.OnAdd)
                 Debug.LogError($"[BuffData] {name}: 寿命响应不能为 OnAdd", this);
             if (TriggerResponder == null && TickResponder == null)
@@ -58,7 +60,7 @@ namespace Data.Buff
                 Debug.LogWarning($"[BuffData] {name}: 有 Effects 但无 TriggerResponder，效果永不执行", this);
             if (MaxStack >= 0 && TickResponder == null)
                 Debug.LogWarning($"[BuffData] {name}: 无 TickResponder 时 MaxStack 不生效", this);
-            if (MaxStack >= 0 && TickResponder != null && TickResponder.Count < 0)
+            if (MaxStack >= 0 && TickResponder != null && TickResponder.Count <= 0)
                 Debug.LogWarning($"[BuffData] {name}: 永久寿命不可叠加，MaxStack 不生效", this);
         }
     }

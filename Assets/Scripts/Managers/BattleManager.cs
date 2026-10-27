@@ -9,6 +9,8 @@ using Gameplay.Battle.Turn;
 using Gameplay.Data;
 using Gameplay.Enemy.EnemyAI;
 using Gameplay.Player;
+using Gameplay.Card.Runtime;
+using Gameplay.Battle.Turn.States;
 using Gameplay.Target;
 using UnityEngine;
 using Utils.EventBus;
@@ -24,8 +26,10 @@ namespace Managers
         public BuffManager BuffManager { get; private set; }
         public int LocalPlayerId { get; private set; }
 
-        public int Ember => _emberManager != null ? _emberManager.Ember : 0;
+        public bool CanPlayerAct => _turnManager?.CurrentState is PlayerTurnState && !IsBattleOver &&
+            RunManager.Instance != null && !RunManager.Instance.IsRunOver;
 
+        public int Ember => _emberManager != null ? _emberManager.Ember : 0;
         private const int CoreCountPerSide = 3;   // 本次战斗双方核心数（精英/BOSS 战改动入口）
         private int _nextCoreId = 1;
 
@@ -52,6 +56,7 @@ namespace Managers
 
         protected override void OnDestroy()
         {
+            CardPlayer.Instance?.CancelPendingPlay();
             BuffManager?.SetQueue(null);                    // 队列随战斗销毁：断开引用防悬垂
             BuffManager?.ClearScope(BuffScope.Battle);      // 清场兜底：EndBattle 未走通时 Battle 域不残留（Run 域归 RunManager）
             ActionQueue?.Clear();
@@ -139,6 +144,8 @@ namespace Managers
         /// <summary>纯广播。非 PlayerTurn 时该事件无监听者，天然无操作。</summary>
         public void EndPlayerTurn()
         {
+            if (ActionQueue.IsRunning || ActionQueue.IsCollectingSubmission) return;
+            CardPlayer.Instance?.CancelPendingPlay();
             EventBus<PlayerTurnEndRequestedEvent>.Publish(new PlayerTurnEndRequestedEvent());
             Debug.Log("[BattleManager] 玩家回合结束请求已广播");
         }
@@ -146,6 +153,7 @@ namespace Managers
         /// <summary>玩家回合出口（PlayerTurnState.OnExit 调用）：清理回合级 Ephemeral + 广播回合结束事实。</summary>
         public void OnPlayerTurnExited()
         {
+            CardPlayer.Instance?.CancelPendingPlay();
             BattlefieldModel?.ClearEphemeralAreas();
             EventBus<PlayerTurnEndedEvent>.Publish(new PlayerTurnEndedEvent());
         }
@@ -162,6 +170,8 @@ namespace Managers
 
         public void EndBattle()
         {
+            CardPlayer.Instance?.CancelPendingPlay();
+            ActionQueue.Clear();
             bool playerWin = CountAliveRealCores(1) == 0;
             BuffManager?.ClearScope(BuffScope.Battle);   // 两侧容器 Battle 域清空，容器与 Run 域 buff 保留
             Debug.Log($"[BattleManager] BattleEnd: {(playerWin ? "胜利" : "失败")}");

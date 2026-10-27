@@ -1,4 +1,21 @@
+---
+title: EventBus 事件总线
+status: implemented
+last_updated: 2026-10-26
+last_published: null
+related: [../card/card-cost-buff-design.md]
+---
+
 # S17 EventBus 事件总线
+
+## 2026-10-26 实现同步
+
+CardPlayedEvent 已扩充 PlayerId、CardId、CardType、只读 UsedModifierSourceIds，内部 ProcessedBy 标记同次提交已处理的 BuffManager。BuffEventHandler 保留实际载荷，不能只转发事件枚举或用空样例假装成功出牌。
+
+发布仍使用订阅快照。每个 binding 的有参/无参回调分别捕获并记录异常，继续发送，避免单个视图监听者异常打断已提交出牌的后续效果。它是事后事实通知，不承担支付事务回滚；跨系统的只读查询、显式服务注入和同步提交直接调用按当前 CardPlayer/CostSystem 契约执行，原“所有通信禁止直接调用”不适用于这些领域边界。
+
+已用抛异常 CardPlayed 监听者复现并验证：支付和区域完成后，本卡效果仍入队且提交门控释放。引擎内 Console/UI 回调仍需 Unity 验收；见 [实施记录](../../plan/2026-10-26-card-modifier-implementation.md)。
+
 
 **项目：** Cognitive Shot
 **版本：** v1.0
@@ -11,7 +28,7 @@
 
 EventBus 是项目的基础通信层（L1），为所有上层系统提供**类型安全、零配置的发布-订阅机制**。系统间通过事件（`IEvent` 实现）解耦，发送方不知道谁在监听，订阅方不依赖发送方。
 
-核心约束：**所有跨系统通信必须经过 EventBus**，禁止系统间直接方法调用。
+核心约束：**跨系统事后通知经过 EventBus**；查询、服务依赖和统一提交采用显式直接调用。
 
 ---
 

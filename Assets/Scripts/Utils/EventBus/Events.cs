@@ -1,4 +1,7 @@
 using Data.Enemy;
+using Data.Card;
+using System.Collections.Generic;
+using Gameplay.Battle.Buff;
 using Gameplay.Card;
 using Gameplay.Card.Zones;
 using Gameplay.Target;
@@ -43,7 +46,14 @@ namespace Utils.EventBus
     public struct CardPlayedEvent : IEvent
     {
         public int CardId;
+        public int PlayerId;
+        public CardType CardType;
+        public IReadOnlyCollection<long> UsedModifierSourceIds;
+        internal BuffManager ProcessedBy;
     }
+    public struct CardModifiersChangedEvent : IEvent { public int PlayerId; }
+    public struct PlayerHpChangedEvent : IEvent { public int PlayerId; public int CurrentHp; }
+    public struct CardPlayStateChangedEvent : IEvent { }
 
     public struct DrawFailedEvent : IEvent
     {

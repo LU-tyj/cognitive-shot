@@ -1,4 +1,7 @@
 using UnityEngine;
+using System.Collections.Generic;
+using Data.Card;
+using Gameplay.Card.Modifiers;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -155,6 +158,7 @@ namespace Gameplay.Card
             if (_view != null)
                 _view.ApplyCardData(model.Data);
 
+            ApplyCostPresentation(model.GetBaseStat(CardStatType.DiscardCount), model.GetBaseStat(CardStatType.HpCost), model.RequiredSuits);
             _fsm.ForceSetState(_fsm.IdleState);
         }
 
@@ -178,6 +182,8 @@ namespace Gameplay.Card
             _interactState = InteractState.Normal;
             _sessionContext = null;
 
+            _view.ClearCostPresentation();
+            CardId = 0;
             _model = null;
         }
 
@@ -202,6 +208,9 @@ namespace Gameplay.Card
         }
 
         /// <summary>可打出轴（唯一写入者 HandView）：IsPlayable + 绿色描边。</summary>
+        public void ApplyCostPresentation(int discardCount, int hpCost, IReadOnlyList<CardSuit> suits) =>
+            _view?.RenderCost(discardCount, hpCost, suits);
+
         public void SetPlayable(bool playable)
         {
             IsPlayable = playable;

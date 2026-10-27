@@ -10,7 +10,7 @@ namespace Data.Effect
     [AddTypeMenu("Data/Effect/Damage")]
     public sealed class DamagePayload : NodeAreaPayload
     {
-        public override IGameAction Build(IReadOnlyList<int> selectedIds)
+        public override IGameAction Build(IReadOnlyList<int> selectedIds, EffectSourceContext sourceContext)
             => new DamageNodeAction(ToArray(selectedIds));
     }
 }

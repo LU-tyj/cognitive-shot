@@ -7,6 +7,7 @@ namespace Gameplay.Battle.Buff
     /// <summary>buff 运行时单元：数据深拷贝 + 两个响应器逐实例状态。由 BuffDataSo.CreateRuntime 创建，一次性使用。</summary>
     public sealed class BuffRuntime
     {
+        public long InstanceId { get; internal set; }
         public int PlayerId { get; }               // 载体（容器键）
         public int OwnerPlayerId { get; }          // 授予方
         public BuffDataSo Data { get; internal set; }
