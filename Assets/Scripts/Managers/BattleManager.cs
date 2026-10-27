@@ -27,6 +27,8 @@ namespace Managers
         public ProbabilityManager ProbabilityManager { get; private set; }
         public BuffManager BuffManager { get; private set; }
         public int LocalPlayerId { get; private set; }
+        public int PlayerRemainingCores => CountAliveRealCores(LocalPlayerId);
+        public int EnemyRemainingCores => CountAliveRealCores(1 - LocalPlayerId);
 
         public bool CanPlayerAct => _turnManager?.CurrentState is PlayerTurnState && !IsBattleOver &&
             RunManager.Instance != null && !RunManager.Instance.IsRunOver;
