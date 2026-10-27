@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 94a8c8684fc1a4e7d9043122f1bf83a5, type: 3}
+  m_Name: CoreTurnDrawValidation
+  m_EditorClassIdentifier: Assembly-CSharp::Data.Buff.BuffDataSo
+  BuffName: "\u6838\u5FC3\u5B58\u6D3B\u62BD\u724C\uFF08\u9A8C\u8BC1\uFF09"
+  BuffDescription: "\u7ED1\u5B9A\u6838\u5FC3\u5B58\u5728\u671F\u95F4\uFF0C\u6BCF\u4E2A\u5F52\u5C5E\u73A9\u5BB6\u56DE\u5408\u5F00\u59CB\u62BD
+    1 \u5F20\u3002\u9A8C\u8BC1\u7528\uFF0C\u65E0\u6B63\u5F0F\u5361\u724C\u5F15\u7528\u3002"
+  BuffIcon: {fileID: 0}
+  MaxStack: -1
+  Priority: 0
+  Effects:
+  - rid: 7324978953136111786
+  TriggerResponder:
+    rid: 7324978953136111787
+  TickResponder:
+    rid: -2
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 7324978953136111786
+      type: {class: DrawCardPayload, ns: Data.Effect, asm: Assembly-CSharp}
+      data:
+        _targetSpec:
+          _targetType: 0
+          _selectionMode: 0
+          _targetCount: 0
+          _filters: []
+        _count: 1
+    - rid: 7324978953136111787
+      type: {class: BuffResponder, ns: Data.Buff, asm: Assembly-CSharp}
+      data:
+        Event: 2
+        Every: 1
+        Count: -1
+        OnlyCarrierPlayer: 1
+        OnlyDestroyedByOpponent: 0
+        RequireUsedModifierSource: 0
+        FilterCardType: 0
+        RequiredCardType: 0
+        Remaining: 0

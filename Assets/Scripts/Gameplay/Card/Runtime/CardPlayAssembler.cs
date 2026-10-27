@@ -166,7 +166,7 @@ namespace Gameplay.Card.Runtime
             if (model == null) return false;
             foreach (var node in model.NodeModels)
             {
-                if (node.IsDestroyed || !node.Cores.Any(c => c.CoreId == selectedIds[0] && c.IsReal && c.OwnerPlayerId == ownerPlayerId)) continue;
+                if (node.IsDestroyed || !node.Cores.Any(c => c.CoreId == selectedIds[0] && c.OwnerPlayerId == ownerPlayerId)) continue;
                 fromNode = node;
                 break;
             }
@@ -183,7 +183,7 @@ namespace Gameplay.Card.Runtime
         {
             if (!TryGetMoveDestinations(payload, ownerPlayerId, selectedIds, out var fromNode, out var candidates)) return Array.Empty<int>();
             int toNodeId = candidates[RandomManager.Instance.GetNextInt(RngSystem.CoreMove, 0, candidates.Count)];
-            return new[] { fromNode.NodeId, toNodeId };
+            return new[] { fromNode.NodeId, toNodeId, selectedIds[0] };
         }
     }
 }

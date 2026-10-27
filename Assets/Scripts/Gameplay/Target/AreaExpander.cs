@@ -14,6 +14,16 @@ namespace Gameplay.Target
         }
 
         public IReadOnlyList<int> Expand(int anchorId)
-            => BoardGeometry.GetArea(anchorId, _shape);
+        {
+            // A four-node 2x2 card keeps its footprint at the bottom/right edge.
+            // Shift the anchor inward instead of silently turning it into a 1/2-node scan.
+            if (_shape == AreaShape.Grid2x2 && BoardGeometry.GridRows >= 2 && BoardGeometry.GridCols >= 2)
+            {
+                var (row, col) = BoardGeometry.IdToRowCol(anchorId);
+                anchorId = BoardGeometry.RowColToId(System.Math.Min(row, BoardGeometry.GridRows - 2),
+                    System.Math.Min(col, BoardGeometry.GridCols - 2));
+            }
+            return BoardGeometry.GetArea(anchorId, _shape);
+        }
     }
 }

@@ -169,6 +169,34 @@ class Tests
             Check(!panel.IsOpen); Equal(0,ember.Ember); Check(f.Cards.HandModels.Contains(card)); Equal(0,f.Cards.DiscardCount);
             view.OnPointerClick(new(){button=UnityEngine.EventSystems.PointerEventData.InputButton.Left}); Equal(0,ember.Ember); InvokeLifecycle(panel,"OnDestroy");
         });
+        Test("Same template core bindings never merge or cross-clean",()=>{
+            using var f=new Fixture();var trace=new List<string>();var data=BuffDefinition(new[]{new TraceEffect(trace,"death")});
+            data.TriggerResponder=Responder(BuffEvent.NodeDestroyed,0);data.TickResponder=Responder(BuffEvent.NodeDestroyed,1);
+            var a=data.CreateRuntime(0,0,91);var b=data.CreateRuntime(0,0,92);f.Buffs.AddBuff(a,BuffScope.Battle);f.Buffs.AddBuff(b,BuffScope.Battle);
+            Equal(2,f.Buffs.GetBuffs(0).Count);Check(a.InstanceId!=b.InstanceId);f.Queue.BeginSubmission();
+            f.Buffs.Dispatch(BuffEvent.NodeDestroyed,new NodeDestroyedEvent{NodeId=17,DestroyedCores=new[]{new Gameplay.Data.Node.CoreInfo{CoreId=91}}});
+            Check(!f.Buffs.IsSourceActive(a.InstanceId)&&f.Buffs.IsSourceActive(b.InstanceId));Equal(0,trace.Count);f.Queue.EndSubmission();Equal("death",string.Join(",",trace));
+            Check(data.TriggerResponder.Remaining==0&&data.TickResponder.Remaining==1);
+        });
+        Test("Bound turn effects only match carrier player and stop on removal",()=>{
+            using var f=new Fixture();var trace=new List<string>();var data=BuffDefinition(new[]{new TraceEffect(trace,"turn")});data.TriggerResponder=Responder(BuffEvent.PlayerTurnStarted,0);data.TickResponder=null;
+            f.Buffs.GetOrCreateContainer(1);var a=data.CreateRuntime(1,0,50);f.Buffs.AddBuff(a,BuffScope.Battle);
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent{PlayerId=0});Equal(0,trace.Count);
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent{PlayerId=1});Equal(1,trace.Count);
+            EventBus<CoreRemovedEvent>.Publish(new CoreRemovedEvent{CoreId=50});EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent{PlayerId=1});Equal(1,trace.Count);
+        });
+        Test("Buff reactions follow registration regardless of priority or instance id",()=>{
+            using var f=new Fixture();var trace=new List<string>();foreach(var pair in new[]{("first",-100),("second",100)}){var data=BuffDefinition(new[]{new TraceEffect(trace,pair.Item1)});data.Priority=pair.Item2;data.TriggerResponder=Responder(BuffEvent.PlayerTurnStarted,0);data.TickResponder=null;f.Buffs.AddBuff(data.CreateRuntime(0,0),BuffScope.Battle);}
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent{PlayerId=0});Equal("first,second",string.Join(",",trace));
+        });
+        Test("One node resolves cores in placement order before buff registration order",()=>{
+            using var f=new Fixture();var trace=new List<string>();foreach(var pair in new[]{("second-core",20),("first-core",30)}){var data=BuffDefinition(new[]{new TraceEffect(trace,pair.Item1)});data.TriggerResponder=Responder(BuffEvent.NodeDestroyed,0);data.TickResponder=null;f.Buffs.AddBuff(data.CreateRuntime(0,0,pair.Item2),BuffScope.Battle);}
+            EventBus<NodeDestroyedEvent>.Publish(new NodeDestroyedEvent{NodeId=5,DestroyedCores=new[]{new Gameplay.Data.Node.CoreInfo{CoreId=30},new Gameplay.Data.Node.CoreInfo{CoreId=20}}});Equal("first-core,second-core",string.Join(",",trace));
+        });
+        Test("Opponent-only death filter requires explicit enemy attacker",()=>{
+            using var f=new Fixture();var trace=new List<string>();var data=BuffDefinition(new[]{new TraceEffect(trace,"enemy")});data.TriggerResponder=Responder(BuffEvent.NodeDestroyed,0);data.TriggerResponder.OnlyDestroyedByOpponent=true;data.TickResponder=null;f.Buffs.AddBuff(data.CreateRuntime(0,0),BuffScope.Battle);
+            foreach(int? attacker in new int?[]{null,0,1})EventBus<NodeDestroyedEvent>.Publish(new NodeDestroyedEvent{NodeId=7,AttackerPlayerId=attacker});Equal("enemy",string.Join(",",trace));
+        });
         Console.WriteLine($"{_passed} passed; {_failed} failed");
         if(_failed>0) Environment.Exit(1);
     }

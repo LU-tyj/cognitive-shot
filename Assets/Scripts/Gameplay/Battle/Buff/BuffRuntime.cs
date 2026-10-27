@@ -8,6 +8,7 @@ namespace Gameplay.Battle.Buff
     public sealed class BuffRuntime
     {
         public long InstanceId { get; internal set; }
+        public int? BoundCoreId { get; }
         public int PlayerId { get; }               // 载体（容器键）
         public int OwnerPlayerId { get; }          // 授予方
         public BuffDataSo Data { get; internal set; }
@@ -17,8 +18,9 @@ namespace Gameplay.Battle.Buff
         public BuffResponder TickResponder { get; }   // Remaining = 叠加值
 
         public BuffRuntime(int playerId, int ownerPlayerId, BuffDataSo data,
-            List<IEffect> effects, BuffResponder triggerResponder, BuffResponder tickResponder)
+            List<IEffect> effects, BuffResponder triggerResponder, BuffResponder tickResponder, int? boundCoreId = null)
         {
+            BoundCoreId = boundCoreId;
             PlayerId = playerId;
             OwnerPlayerId = ownerPlayerId;
             Data = data;

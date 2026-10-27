@@ -12,12 +12,15 @@ namespace Gameplay.Battle.ActionQueue
         public int Depth;
     }
 
-    /// <summary>效果执行队列：FIFO + 前端插队（反应型效果），深度批界结算。纯 C#，BattleManager 持有。</summary>
+    /// <summary>效果执行队列：普通动作 FIFO；所有已产生反应 FIFO，先于待执行普通动作结算。纯 C#，BattleManager 持有。</summary>
     public class ActionQueue
     {
         public const int MaxReactionDepth = 8;
 
         private readonly LinkedList<GAEntry> _queue = new();
+        // A single queue: reactions occupy its prefix, in production order.
+        // Keep a node marker rather than infer ordering from identity or chain depth.
+        private LinkedListNode<GAEntry> _reactionTail;
         private readonly GameContext _context;
         private readonly Func<GameContext, bool> _isBattleOver;
         private bool _isRunning;
@@ -33,7 +36,7 @@ namespace Gameplay.Battle.ActionQueue
         {
             if (_submissionDepth <= 0) throw new InvalidOperationException("Unbalanced submission");
             if (--_submissionDepth > 0) return;
-            for (int i = _submissionReactions.Count - 1; i >= 0; i--) _queue.AddFirst(_submissionReactions[i]);
+            foreach (var entry in _submissionReactions) AppendReaction(entry);
             foreach (var entry in _submissionActions) _queue.AddLast(entry);
             _submissionReactions.Clear();
             _submissionActions.Clear();
@@ -81,12 +84,12 @@ namespace Gameplay.Battle.ActionQueue
 
             var entry = new GAEntry { Action = action, Depth = depth };
             if (IsCollectingSubmission) { _submissionReactions.Add(entry); return; }
-            _queue.AddFirst(entry);
+            AppendReaction(entry);
             if (!_isRunning)
                 DriveQueue().Forget();
         }
 
-        /// <summary>保序批量前端插入（一个事件的反应 = 一个批次，统一 depth、单点上限检查）。
+        /// <summary>在待执行普通动作之前追加反应（跨批 FIFO，统一 depth、单点上限检查）。
         /// 队列空闲时 depth 0——与后续顶层效果同批结算；执行中 depth = 当前执行 depth + 1（反应）。</summary>
         public void InsertFrontBatch(IReadOnlyList<IGameAction> actions)
         {
@@ -105,18 +108,20 @@ namespace Gameplay.Battle.ActionQueue
                     _submissionReactions.Add(new GAEntry { Action = action, Depth = depth });
                 return;
             }
-            // 逆序 AddFirst：链表前端插入会反转顺序，倒序遍历保持批内原序
-            for (int i = actions.Count - 1; i >= 0; i--)
+            foreach (var action in actions)
             {
-                if (actions[i] == null)
-                {
-                    Debug.LogWarning("[ActionQueue] 忽略 null 行动");
-                    continue;
-                }
-                _queue.AddFirst(new GAEntry { Action = actions[i], Depth = depth });
+                if (action == null) continue;
+                AppendReaction(new GAEntry { Action = action, Depth = depth });
             }
             if (!_isRunning)
                 DriveQueue().Forget();
+        }
+
+        private void AppendReaction(GAEntry entry)
+        {
+            _reactionTail = _reactionTail == null
+                ? _queue.AddFirst(entry)
+                : _queue.AddAfter(_reactionTail, entry);
         }
 
         public void Pause() => _paused = true;
@@ -132,6 +137,7 @@ namespace Gameplay.Battle.ActionQueue
             finally
             {
                 _queue.Clear();
+                _reactionTail = null;
                 _submissionActions.Clear();
                 _submissionReactions.Clear();
                 _paused = false;
@@ -149,13 +155,16 @@ namespace Gameplay.Battle.ActionQueue
                     await UniTask.WaitWhile(() => _paused);
                     if (_queue.Count == 0) break;
 
-                    _current = _queue.First.Value;
+                    var first = _queue.First;
+                    _current = first.Value;
+                    if (first == _reactionTail) _reactionTail = null;
                     _queue.RemoveFirst();
                     var entry = _current;
 
                     if (!entry.Action.Validate(_context))
                     {
                         Debug.LogWarning($"[ActionQueue] {entry.Action.GetType().Name} Validate 失败，已跳过");
+                        if (SettleIfReady(entry)) break;
                         continue;
                     }
 
@@ -172,16 +181,7 @@ namespace Gameplay.Battle.ActionQueue
 
                     Debug.Log($"[ActionQueue] {entry.Action.GetType().Name} → {result.ResultKind} | {result.Description}");
 
-                    if (ShouldSettle(entry))
-                    {
-                        Debug.Log($"[ActionQueue] 结算点（depth {entry.Depth} 批界完成）");
-                        if (_isBattleOver(_context))
-                        {
-                            Debug.Log("[ActionQueue] 结算：战斗结束，清空剩余队列");
-                            Clear();
-                            break;
-                        }
-                    }
+                    if (SettleIfReady(entry)) break;
                 }
             }
             catch (Exception exception) { Clear(); Debug.LogException(exception); }
@@ -193,10 +193,22 @@ namespace Gameplay.Battle.ActionQueue
             }
         }
 
+        private bool SettleIfReady(GAEntry completed)
+        {
+            if (!ShouldSettle(completed)) return false;
+            Debug.Log($"[ActionQueue] 结算点（depth {completed.Depth}，已产生反应结清）");
+            if (!_isBattleOver(_context)) return false;
+            Debug.Log("[ActionQueue] 结算：战斗结束，清空剩余队列");
+            Clear();
+            return true;
+        }
+
         private bool ShouldSettle(GAEntry completed)
         {
             if (_queue.Count == 0) return true;
-            return _queue.First.Value.Depth < completed.Depth;
+            // FIFO children can be shallower than the last completed reaction.
+            // Depth limits chain growth only; it must never choose settlement order.
+            return _reactionTail == null && completed.Depth > 0;
         }
     }
 }

@@ -46,7 +46,7 @@ namespace Data.Enemy
         public IGameAction Build(IReadOnlyList<int> lockedTargets)
             => lockedTargets == null || lockedTargets.Count == 0
                 ? null
-                : new DamageNodeAction(lockedTargets.ToArray());
+                : new DamageNodeAction(lockedTargets.ToArray(), 1 - (Managers.BattleManager.Instance?.LocalPlayerId ?? 0));
     }
 
     /// <summary>侦察意图：Top-K 概率选点，探查目标节点（扫描叠层对双方可见）。</summary>

@@ -26,8 +26,10 @@ namespace Gameplay.Battle.Turn
             At(_playerTurn, _enemyTurn, new FuncPredicate(() => _playerTurn.IsComplete));
             At(_enemyTurn, _intent, new FuncPredicate(() => _enemyTurn.IsComplete));
 
-            // 全局中断：任一方核心全灭 → BattleEnd
-            Any(_battleEnd, new FuncPredicate(() => bm.IsBattleOver));
+            // A core can die before its captured death reactions finish. Let the
+            // queue reach its settlement boundary before EndBattle clears it.
+            Any(_battleEnd, new FuncPredicate(() => bm.IsBattleOver &&
+                !bm.ActionQueue.IsRunning && !bm.ActionQueue.IsCollectingSubmission));
         }
 
         public void StartBattle() => SetState(_combatInit);

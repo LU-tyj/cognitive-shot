@@ -10,12 +10,14 @@ namespace Gameplay.Battle.ActionQueue.Actions
         private readonly int _fromNodeId;
         private readonly int _toNodeId;
         private readonly int _ownerPlayerId;
+        private readonly int? _coreId;
 
-        public MoveCoreAction(int fromNodeId, int toNodeId, int ownerPlayerId)
+        public MoveCoreAction(int fromNodeId, int toNodeId, int ownerPlayerId, int? coreId = null)
         {
             _fromNodeId = fromNodeId;
             _toNodeId = toNodeId;
             _ownerPlayerId = ownerPlayerId;
+            _coreId = coreId;
         }
 
         public override bool Validate(GameContext ctx)
@@ -40,7 +42,7 @@ namespace Gameplay.Battle.ActionQueue.Actions
         private CoreInfo? FindOwnCore(NodeModel node)
         {
             foreach (var core in node.Cores)
-                if (core.IsReal && core.OwnerPlayerId == _ownerPlayerId)
+                if (core.OwnerPlayerId == _ownerPlayerId && (!_coreId.HasValue || core.CoreId == _coreId.Value))
                     return core;
             return null;
         }

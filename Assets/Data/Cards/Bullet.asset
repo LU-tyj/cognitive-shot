@@ -27,7 +27,9 @@ MonoBehaviour:
     _hpCost: 0
   _effects:
   - rid: 675392912644899084
-  _isTransient: 0
+  _discardEffects: []
+  _emberBudget: 0
+  _isTransient: 1
   references:
     version: 2
     RefIds:

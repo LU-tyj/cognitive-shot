@@ -7,5 +7,6 @@ namespace Gameplay.Battle.ActionQueue
     {
         public BattleFieldModel BattleField;
         public ActionQueue Queue;
+        public Gameplay.Battle.Buff.BuffManager Buffs;
     }
 }

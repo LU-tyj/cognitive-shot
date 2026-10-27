@@ -20,6 +20,8 @@ namespace Data.Buff
 
         [Tooltip("CardPlayed 仅匹配载体玩家")]
         public bool OnlyCarrierPlayer = true;
+        [Tooltip("核心死亡只匹配敌方攻击；未指定攻击方的移除不会匹配")]
+        public bool OnlyDestroyedByOpponent;
         [Tooltip("CardPlayed 必须采用此 Modifier 来源（下一张牌来源需开启）")]
         public bool RequireUsedModifierSource;
         public bool FilterCardType;

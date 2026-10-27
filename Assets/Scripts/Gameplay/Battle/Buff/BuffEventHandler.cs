@@ -84,11 +84,7 @@ namespace Gameplay.Battle.Buff
 
         private static BuffEventSubscription CreateGeneric<T>(BuffEvent evt, BuffManager manager) where T : struct, IEvent
         {
-            var binding = new EventBinding<T>(payload =>
-            {
-                if (payload is CardPlayedEvent played) manager.Dispatch(evt, played);
-                else if (evt != BuffEvent.CardPlayed) manager.Dispatch(evt);
-            });
+            var binding = new EventBinding<T>(payload => manager.Dispatch(evt, payload));
             EventBus<T>.Subscribe(binding);
             return new BuffEventSubscription(
                 () => EventBus<T>.Unsubscribe(binding),

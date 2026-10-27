@@ -13,10 +13,22 @@ MonoBehaviour:
   m_Name: DefaultCardManagerConfig
   m_EditorClassIdentifier: Assembly-CSharp::Data.Card.CardManagerConfig
   _initialDeck:
-  - _card: {fileID: 11400000, guid: 0ddc9741d6fab48b6bbbc9d82360108f, type: 2}
-    _count: 5
   - _card: {fileID: 11400000, guid: a2383936da3694538bf901093846ad13, type: 2}
-    _count: 5
+    _count: 2
+  - _card: {fileID: 11400000, guid: 0451b73dc8f864063a67b530814cbbf3, type: 2}
+    _count: 2
+  - _card: {fileID: 11400000, guid: 0ddc9741d6fab48b6bbbc9d82360108f, type: 2}
+    _count: 2
+  - _card: {fileID: 11400000, guid: d975507f1e0fb47c1976188c0462a51a, type: 2}
+    _count: 3
+  - _card: {fileID: 11400000, guid: 0d4aef44770b943dc8c8e378e60c9c12, type: 2}
+    _count: 2
+  - _card: {fileID: 11400000, guid: e25426b571c3e4f1c9c96df56801efec, type: 2}
+    _count: 1
+  - _card: {fileID: 11400000, guid: de00f4106dac14ff7890327e5fe3d567, type: 2}
+    _count: 1
+  - _card: {fileID: 11400000, guid: d8a2ab892b9694628b8aec414c70c4bd, type: 2}
+    _count: 2
   _bulletCard: {fileID: 11400000, guid: 5653db8f4ddfa400abef4a451769da39, type: 2}
   _initialHandSize: 5
   _maxHandSize: 10

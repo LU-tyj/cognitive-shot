@@ -14,7 +14,8 @@ namespace Data.Effect
         public override IGameAction Build(IReadOnlyList<int> selectedIds, EffectSourceContext sourceContext)
         {
             if (selectedIds == null || selectedIds.Count < 2) return null;
-            return new MoveCoreAction(selectedIds[0], selectedIds[1], sourceContext.OwnerPlayerId);
+            return new MoveCoreAction(selectedIds[0], selectedIds[1], sourceContext.OwnerPlayerId,
+                selectedIds.Count > 2 ? selectedIds[2] : (int?)null);
         }
     }
 }

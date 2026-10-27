@@ -13,6 +13,7 @@ namespace Gameplay.Card
     {
         private readonly CardDataSo _data;
         private readonly List<IEffect> _effects;
+        private readonly List<IEffect> _discardEffects;
         private readonly int _discardCount;
         private readonly int _hpCost;
         public IReadOnlyList<CardSuit> RequiredSuits { get; }
@@ -27,6 +28,7 @@ namespace Gameplay.Card
 
         public CardDataSo Data             => _data;
         public IReadOnlyList<IEffect> Effects => _effects;
+        public IReadOnlyList<IEffect> DiscardEffects => _discardEffects;
         public string CardName             => _data.CardName;
         public string CardDescription      => _data.CardDescription;
         public Sprite CardIcon             => _data.CardIcon;
@@ -48,6 +50,9 @@ namespace Gameplay.Card
             {
                 _effects.Add(effect?.Clone());
             }
+            _discardEffects = new List<IEffect>();
+            foreach (var effect in data.DiscardEffects)
+                _discardEffects.Add(effect?.Clone());
         }
 
         public int EntityId => CardId;

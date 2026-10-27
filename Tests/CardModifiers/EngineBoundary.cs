@@ -119,9 +119,10 @@ namespace Utils.EventBus
     public struct CardZoneChangedEvent:IEvent { public int CardId; public Gameplay.Card.Zones.CardZone FromZone; public Gameplay.Card.Zones.CardZone ToZone; }
     public struct CardDiscardedEvent:IEvent { public int CardId; public Gameplay.Card.Zones.DiscardReason Reason; }
     public struct PlayerHpChangedEvent:IEvent { public int PlayerId; public int CurrentHp; }
-    public struct PlayerTurnStartedEvent:IEvent {}
-    public struct PlayerTurnEndedEvent:IEvent {}
-    public struct NodeDestroyedEvent:IEvent {}
+    public struct PlayerTurnStartedEvent:IEvent { public int PlayerId; }
+    public struct PlayerTurnEndedEvent:IEvent { public int PlayerId; }
+    public struct CoreRemovedEvent:IEvent { public int CoreId; public int NodeId; }
+    public struct NodeDestroyedEvent:IEvent { public int NodeId; public bool HitCore; public IReadOnlyList<Gameplay.Data.Node.CoreInfo> DestroyedCores; public int? AttackerPlayerId; }
     public struct DrawFailedEvent:IEvent { public int FailedCount; }
     public struct CardPlayStateChangedEvent:IEvent {}
     public struct BuffChangedEvent:IEvent { public int PlayerId; }

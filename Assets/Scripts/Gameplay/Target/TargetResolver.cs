@@ -50,7 +50,7 @@ namespace Gameplay.Target
                     yield break;
                 case TargetType.SelfCore:
                     foreach (var (node, core) in Cores())
-                        if (core.IsReal && core.OwnerPlayerId == BattleManager.Instance.LocalPlayerId && !node.IsDestroyed)
+                        if (core.OwnerPlayerId == source.SourcePlayerId && !node.IsDestroyed)
                             yield return core.CoreId;
                     yield break;
                 case TargetType.AnyCore:

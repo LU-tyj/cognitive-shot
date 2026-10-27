@@ -1,7 +1,7 @@
 ---
 title: Buff 系统架构（BuffDataSo / BuffRuntime / BuffManager）
 status: implemented
-last_updated: 2026-10-26
+last_updated: 2026-10-27
 last_published: null
 related:
   - ../card/card-cost-buff-design.md
@@ -58,7 +58,7 @@ CardPlayed 条件通过 OnlyCarrierPlayer、RequireUsedModifierSource、FilterCa
  → CardModifierManager.RegisterBatch
 ```
 
-EffectSourceContext 只有 SourceId、OwnerPlayerId、CarrierPlayerId、EffectIndex。普通卡牌效果 SourceId=0；有效 Buff 才有正 ID。目标单独传 Build。AddBuffPayload 使用显式授予方，不猜 LocalPlayerId。
+EffectSourceContext 保存 SourceId、OwnerPlayerId、CarrierPlayerId、EffectIndex，并可携带 BoundCoreId 与完整 TriggerEvent；TriggerNodeId 从死亡事件快照读取。普通卡牌效果 SourceId=0；有效 Buff 才有正 ID。目标单独传 Build。AddBuffPayload 使用显式授予方，不猜 LocalPlayerId。
 
 AddModifierPayload 使用 SerializeReference/SubclassSelector 的 List<IModifier>；可配置载体全部卡牌、载体某 CardType，或显式 BoundCardId。缺失具体卡牌绑定时拒绝，不猜当前卡。
 
@@ -68,7 +68,7 @@ GetApplicableModifiers 对完整适用规则组等价的有限下一张牌来源
 
 ## 成功出牌与最后一次效果
 
-CardPlayer 同步提交调用 ConsumeUsedSources，按 Priority 降序、InstanceId 稳定顺序处理提交前已有 CardPlayed 桶。采用来源按 SourceId 去重，Trigger/Tick 各匹配一次，先复制合法最后一次效果及 EffectSourceContext，再卸载耗尽来源；效果 Build/随机解析/入队留到状态完成之后。
+CardPlayer 同步提交调用 ConsumeUsedSources，按事件桶登记顺序处理提交前已有 CardPlayed 桶。采用来源按 SourceId 去重，Trigger/Tick 各匹配一次，先复制合法最后一次效果及 EffectSourceContext，再卸载耗尽来源；效果 Build/随机解析/入队留到状态完成之后。
 
 CardPlayedEvent 保留 PlayerId/CardId/CardType/UsedModifierSourceIds；内部 ProcessedBy 标记已经在提交内处理的管理器。后续事件适配保留载荷并跳过同一管理器，不能重复扣次数或推进 Every。
 
@@ -91,3 +91,22 @@ BuffEventDataSo 配对表仍支持 `[BuffEventType]` 的 IEvent 类型下拉。R
 [实施记录](../../plan/2026-10-26-card-modifier-implementation.md) 包含行为检查和独立编译证据。覆盖挂载先于立即登记、合并不重挂/不重置 Every、全清理路径、迟到 Action、跨 Run ID、同价来源稳定选取、零费采用、最后一次双响应、后续通知不重放和容器复用。
 
 Unity 实际场景、Inspector 多态编辑、Play Mode、战斗切换和 BuffMarker/UI 视觉尚未验证。本次没有新增或绑定玩法卡牌/Buff 内容资产；Run 外没有战斗队列时的即时效果执行仍沿用原有边界，不承诺战斗外 GA 调度。
+
+
+## 核心绑定与死亡快照（2026-10-27）
+
+`BuffDataSo.CreateRuntime(playerId, ownerPlayerId, boundCoreId)` 的可空绑定属于运行时实例；配置资产不保存 CoreId。`InstanceId` / `EffectSourceContext.SourceId` 仍专指 Buff 来源，`BoundCoreId` 专指核心。合并键额外包含 BoundCoreId，不同核心的同模板 Buff 独立；Effects、Responder 及 Every 计数均逐实例深拷贝。
+
+`PlaceCorePayload` 配置真假、颜色与有序 Buff 模板列表。`PlaceCoreAction` 先由 BattleFieldModel 分配核心 ID 并放置，再按列表顺序为该核心挂载 Buff。GameContext.Buffs 支持组合根注入，与既有 BattleManager 服务保持同一实例。
+
+DestroyNode 在节点变更前复制有序 CoreInfo 列表；节点摧毁完成后发布 `NodeDestroyedEvent(NodeId, HitCore, DestroyedCores, AttackerPlayerId)`。事件路由转发完整 IEvent；绑定死亡响应只匹配快照中的核心 ID。可选 `OnlyDestroyedByOpponent` 必须有攻击方且不同于核心归属才响应；地雷与照明弹资产启用此限制（GDD §4.6 假核心说明：被敌方摧毁时触发；工作簿卡牌表的「被摧毁」为缩写，冲突裁定记录于核对记录）。不同节点沿攻击目标顺序、同节点核心沿放入顺序、同核心 Buff 沿登记顺序捕获效果。
+
+Manager 先复制命中即时效果与完整触发上下文，再移除该核心全部绑定 Buff 及其 Modifier，最后装配并提交动作。动作不因 Buff 已失效而丢失；持续 Modifier 仍必须检查有效来源。移动只搬移同一 CoreInfo，不发布移除/死亡；取回、普通移除与 ResetAll 发布 CoreRemoved 清理绑定，不触发死亡。不存在的核心与非法移动不产生默认核心。
+
+`CoreDeathPayload` 组装保存死亡节点的 CoreDeathAction。执行时按上、右、下、左枚举四邻，排除中心、越界及已毁节点。随机轰炸仅有合法候选时从 RandomManager/BuffTarget 抽一次；无候选不消耗随机数、不重抽。蓝色假核心逐个探查邻节点，PresenceOnly 扫描只显示 0/1，后续核心数量变化重算仍保持存在性信息。
+
+回合事件包含 PlayerId，OnlyCarrierPlayer 同样过滤回合开始/结束，未匹配的回合不推进 Every。存活核心可用普通 PlayerTurnStarted + DrawCardPayload 模板验证扩展性，未加入正式卡池。当前实际抽牌服务仍为玩家 CardManager；敌方 AI 没有独立牌库。
+
+所有反应继续进入同一 ActionQueue；Priority 为兼容保留的资产字段，不控制结算。事件桶和全局清理列表均保存登记顺序。反应批次遵从 FIFO，先发生的待结算反应先于执行其间新增反应；队列详见 effect-system-architecture.md。
+
+行为验证在 Unity Editor 6000.2.10f1 实际执行（编辑模式 8 项、播放模式 10 项全部通过，含真实 CardManager 抽牌链路与真实 TargetSelector 瞄准交互），入口为 `Assets/Editor/CoreBuffCardValidation.cs`（Tools/Cognitive Shot/Verify Core Buff Runtime）。逐项结果与卡牌核对记录见 `Docs/plan/2026-10-27-core-buffs-card-data.md`。

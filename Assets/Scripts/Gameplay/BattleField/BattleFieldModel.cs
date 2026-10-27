@@ -13,6 +13,8 @@ namespace Gameplay.Data
         private readonly Dictionary<int, ScanAreaData> _scanAreas = new();
         private readonly Dictionary<int, List<int>> _nodeToScanGroups = new();
         private int _nextScanGroupId = 1;
+        private int _nextCoreId = 1;
+        public int AllocateCoreId() => _nextCoreId++;
 
         #region 变更事件（Controller 订阅，驱动 View 同步）
         /// <summary>扫描区域添加。AddScanArea() 成功后广播。</summary>
@@ -51,6 +53,9 @@ namespace Gameplay.Data
             ClearAreas(OverlayType.Persistent);
             _nextScanGroupId = 1;
 
+            foreach (var node in NodeModels)
+                foreach (var core in node.Cores.ToArray())
+                    EventBus<CoreRemovedEvent>.Publish(new CoreRemovedEvent { CoreId = core.CoreId, NodeId = node.NodeId });
             int count = _gridRows * _gridCols;
             UnsubscribeAllNodes();
             for (int i = 0; i < count; i++)
@@ -143,7 +148,7 @@ namespace Gameplay.Data
 
         #region Overlay 处理方法
         public (int scanGroupId, int[] affectedNodeIds) AddScanArea(
-            IEnumerable<NodeModel> nodes, OverlayType type, int coreCount)
+            IEnumerable<NodeModel> nodes, OverlayType type, int coreCount, bool presenceOnly = false)
         {
             int groupId = _nextScanGroupId++;
             var nodeIds = new HashSet<int>();
@@ -153,7 +158,8 @@ namespace Gameplay.Data
             {
                 ScanGroupId = groupId,
                 Type = type,
-                CoreCount = coreCount,
+                CoreCount = presenceOnly ? (coreCount > 0 ? 1 : 0) : coreCount,
+                PresenceOnly = presenceOnly,
                 CoveredNodeIds = nodeIds
             };
             _scanAreas[groupId] = area;
@@ -168,7 +174,7 @@ namespace Gameplay.Data
             }
 
             var affectedNodeIds = nodeIds.ToArray();
-            ScanAreaAdded?.Invoke(groupId, type, coreCount, affectedNodeIds.Select(id => NodeModels[id]).ToArray());
+            ScanAreaAdded?.Invoke(groupId, type, area.CoreCount, affectedNodeIds.Select(id => NodeModels[id]).ToArray());
             return (groupId, affectedNodeIds);
         }
 
@@ -241,6 +247,7 @@ namespace Gameplay.Data
             {
                 var area = _scanAreas[gid];
                 int newCount = CountCoresInNodes(GetNodesByScanGroup(gid));
+                if (area.PresenceOnly) newCount = newCount > 0 ? 1 : 0;
                 if (newCount == area.CoreCount) continue;
                 area.CoreCount = newCount;
                 changed.Add(gid);
@@ -254,15 +261,20 @@ namespace Gameplay.Data
         #region Core 处理方法
         public void PlaceCore(int nodeId, CoreInfo core)
         {
+            _nextCoreId = Math.Max(_nextCoreId, core.CoreId + 1);
             NodeModels[nodeId].AddCore(core);
             NodesChanged?.Invoke(new[] { nodeId });
         }
 
         public (NodeModel from, NodeModel to) MoveCore(int fromNodeId, int toNodeId, int coreId)
         {
+            if (fromNodeId < 0 || fromNodeId >= NodeModels.Length ||
+                toNodeId < 0 || toNodeId >= NodeModels.Length) return (null, null);
             var from = NodeModels[fromNodeId];
             var to = NodeModels[toNodeId];
-            var core = from.Cores.FirstOrDefault(c => c.CoreId == coreId);
+            if (fromNodeId == toNodeId || from.IsDestroyed || to.IsDestroyed || !from.FindCore(coreId))
+                return (from, to);
+            var core = from.Cores.First(c => c.CoreId == coreId);
             from.RemoveCore(coreId);
             to.AddCore(core);
             NodesChanged?.Invoke(new[] { fromNodeId, toNodeId });
@@ -271,14 +283,17 @@ namespace Gameplay.Data
 
         public NodeModel RemoveCore(int nodeId, int coreId)
         {
-            NodeModels[nodeId].RemoveCore(coreId);
+            if (!NodeModels[nodeId].RemoveCore(coreId)) return NodeModels[nodeId];
+            EventBus<CoreRemovedEvent>.Publish(new CoreRemovedEvent { CoreId = coreId, NodeId = nodeId });
             NodesChanged?.Invoke(new[] { nodeId });
             return NodeModels[nodeId];
         }
 
-        public void DestroyNode(int nodeId)
+        public void DestroyNode(int nodeId, int? attackerPlayerId = null)
         {
             var node = NodeModels[nodeId];
+            if (node.IsDestroyed) return;
+            var cores = Array.AsReadOnly(node.Cores.ToArray());
             bool hitCore = node.HasAnyCore;
             bool wasDetected = node.InfoState == InfoState.Detected;
 
@@ -295,6 +310,8 @@ namespace Gameplay.Data
             {
                 NodeId = nodeId,
                 HitCore = hitCore,
+                DestroyedCores = cores,
+                AttackerPlayerId = attackerPlayerId,
             });
         }
         #endregion

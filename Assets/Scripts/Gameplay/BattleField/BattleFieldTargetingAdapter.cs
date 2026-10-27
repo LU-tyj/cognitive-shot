@@ -1,12 +1,15 @@
 using Gameplay.Target;
 using UnityEngine;
 using Utils.EventBus;
+using Data.Card;
+using Gameplay.Card;
+using Gameplay.Card.Runtime;
 
 namespace Gameplay.Data
 {
     /// <summary>战场会话桥接：SessionStarted/Ended 经 BattleFieldView 容器级入口分发；
     /// 转发 NodeClickedEvent 至 TargetSelector（合法性经 ValidIds 校验）。
-    /// 仅注册 AnyNode——SelfCore/AnyCore 待 CoreView 落地后接入。</summary>
+    /// SelfCore 会话通过核心所在节点展示和点击，领域会话仍持有核心 ID。</summary>
     public class BattleFieldTargetingAdapter : MonoBehaviour, ITargetingViewAdapter
     {
         [SerializeField] private BattleFieldView _battleFieldView;
@@ -15,6 +18,7 @@ namespace Gameplay.Data
         private EventBinding<TargetingSessionEnded> _onSessionEnded;
         private EventBinding<NodeClickedEvent> _onNodeClicked;
         private bool _registered;
+        private TargetingSessionContext _session;
 
         #region Unity Lifecycle
         private void Awake()
@@ -53,6 +57,7 @@ namespace Gameplay.Data
             if (_registered || TargetSelector.Instance == null)
                 return;
             TargetSelector.Instance.RegisterAdapter(TargetType.AnyNode, this);
+            TargetSelector.Instance.RegisterAdapter(TargetType.SelfCore, this);
             _registered = true;
         }
 
@@ -61,19 +66,49 @@ namespace Gameplay.Data
             if (!_registered)
                 return;
             TargetSelector.Instance?.UnregisterAdapter(TargetType.AnyNode);
+            TargetSelector.Instance?.UnregisterAdapter(TargetType.SelfCore);
             _registered = false;
         }
 
         private void OnSessionStarted(TargetingSessionStarted e)
-            => _battleFieldView?.EnterTargetMode(e.Context);
+        {
+            _session = e.Context;
+            _battleFieldView?.EnterTargetMode(ToBoardContext(e.Context));
+        }
 
         private void OnSessionEnded()
-            => _battleFieldView?.ExitTargetMode();
+        { _session = null; _battleFieldView?.ExitTargetMode(); }
 
         private void OnNodeClicked(NodeClickedEvent e)
-            => TargetSelector.Instance?.OnTargetClicked(e.NodeId);
+        {
+            if (_session?.Source.TargetType == TargetType.SelfCore)
+            {
+                var node = _battleFieldView?.Model?.GetNode(e.NodeId);
+                if (node == null) return;
+                foreach (var core in node.Cores)
+                    if (_session.ValidIds.Contains(core.CoreId))
+                    { TargetSelector.Instance?.OnTargetClicked(core.CoreId); return; }
+                return;
+            }
+            TargetSelector.Instance?.OnTargetClicked(e.NodeId);
+        }
 
         public void OnValidSetChanged(TargetingSessionContext context)
-            => _battleFieldView?.OnValidSetChanged(context);
+            => _battleFieldView?.OnValidSetChanged(ToBoardContext(context));
+
+        private TargetingSessionContext ToBoardContext(TargetingSessionContext context)
+        {
+            if (context.Source.TargetType != TargetType.SelfCore || _battleFieldView?.Model == null) return context;
+            var display = new TargetingSessionContext(context.Reason, new CardTargetSource(context.Source.SourcePlayerId,
+                new TargetSpec(TargetType.AnyNode, Gameplay.Card.SelectionMode.Targeted, 1), null));
+            foreach (var node in _battleFieldView.Model.NodeModels)
+                foreach (var core in node.Cores)
+                {
+                    if (context.ValidIds.Contains(core.CoreId)) display.ValidIds.Add(node.NodeId);
+                    if (context.SelectedIds.Contains(core.CoreId) && !display.SelectedIds.Contains(node.NodeId))
+                        display.SelectedIds.Add(node.NodeId);
+                }
+            return display;
+        }
     }
 }

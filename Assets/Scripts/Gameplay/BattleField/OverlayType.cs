@@ -23,6 +23,7 @@ namespace Gameplay.Data
         public int OwnerPlayerId;
         public int CoreId;
         public bool IsReal;
+        public global::Data.Card.CardSuit Color;
 
         public int EntityId => CoreId;
     }
@@ -32,6 +33,7 @@ namespace Gameplay.Data
         public int ScanGroupId;
         public OverlayType Type;
         public int CoreCount;
+        public bool PresenceOnly;
         public HashSet<int> CoveredNodeIds;
     }
 }

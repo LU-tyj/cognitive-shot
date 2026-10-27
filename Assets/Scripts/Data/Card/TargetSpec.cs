@@ -20,6 +20,10 @@ namespace Data.Card
         public int TargetCount => _targetCount;
         public IReadOnlyList<ITargetFilter> Filters => _filters != null ? _filters : Array.Empty<ITargetFilter>();
 
+        public TargetSpec() { }
+        public TargetSpec(TargetType targetType, SelectionMode mode, int count)
+        { _targetType = targetType; _selectionMode = mode; _targetCount = count; }
+
         public TargetSpec Clone()
         {
             return new TargetSpec

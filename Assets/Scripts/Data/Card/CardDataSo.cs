@@ -45,6 +45,8 @@ namespace Data.Card
         [SerializeField] private CardRarity _rarity = CardRarity.None;
         [SerializeField] private CostData _cost = new();
         [SerializeReference, SubclassSelector] private List<IEffect> _effects = new();
+        [SerializeReference, SubclassSelector] private List<IEffect> _discardEffects = new();
+        [SerializeField] private float _emberBudget;
         [SerializeField] private bool _isTransient;
 
         public string CardId => _cardId;
@@ -57,6 +59,8 @@ namespace Data.Card
         public CardRarity Rarity => _rarity;
         public CostData Cost => _cost;
         public IReadOnlyList<IEffect> Effects => _effects;
+        public IReadOnlyList<IEffect> DiscardEffects => _discardEffects;
+        public float EmberBudget => _emberBudget;
         public bool IsTransient => _isTransient;
 
         public CardModel ToModel()

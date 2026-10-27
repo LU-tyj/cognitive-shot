@@ -1,7 +1,7 @@
 ---
 title: 战斗效果执行系统架构（GameAction / ActionQueue）
 status: draft
-last_updated: 2026-10-26
+last_updated: 2026-10-27
 last_published: null
 related:
   - ../turn/turn-system-architecture.md
@@ -17,6 +17,19 @@ related:
 ---
 
 # 战斗效果执行系统架构（GameAction / ActionQueue）
+
+## 2026-10-27 FIFO 反应结算实现
+
+以下现行约定取代下文旧版的前插、按深度下降结算和规划状态：
+
+- 所有普通动作及反应仍在同一个 LinkedList 中。反应占待执行队列前缀，`_reactionTail` 标记最后一个待执行反应；新批次追加在它之后、普通动作之前。`InsertFront` 的旧 API 名保留兼容，语义统一为追加反应。
+- A、B 已产生，A 执行时产生 C，执行顺序为 A、B、C，再继续普通动作。不同事件、同事件 Buff 登记、配置效果列表均保持产生顺序；Priority、InstanceId 不参与排序。
+- Depth 只用于连锁上限（8），不决定先后或战斗边界。反应前缀结清，或者整个队列排空时检查胜负。Validate 跳过最后一条反应也执行边界检查，避免漏检后继续普通动作。
+- `BeginSubmission/EndSubmission` 在最外层一次提交反应与普通动作，嵌套收集保持原子性；Clear 同时清除反应标记与收集列表。
+- 核心死亡使用 `CoreDeathPayload → CoreDeathAction`，携带死亡位置快照。随机四邻轰炸在执行时按北、东、南、西检查合法候选，使用 BuffTarget 玩法随机源；无候选不消耗随机数。已经触发的即时动作不依赖来源 Buff 仍存活。
+- `GameContext.Buffs` 可注入当前 BuffManager，核心生成后按配置列表挂载绑定 Buff，不创建其他触发管理器。
+
+队列回归检查：`python3 Tests/ActionQueue/run.py`，覆盖跨批 FIFO、A/B/C、嵌套提交、胜负边界、深度上限、清队列重入及无效反应末尾。测试直接链接生产 ActionQueue，只替换引擎/调度边界；Unity 实测结果另见 [本次实施记录](../../plan/2026-10-27-core-buffs-card-data.md)。
 
 ## 2026-10-26 实现同步
 
@@ -68,8 +81,8 @@ GameAction（下称 GA）的定义：**战斗中「有序、可被反应插入�
 | # | 决策 | 依据 |
 |---|------|------|
 | 1 | Execute 为异步接口 `UniTask<GameActionResult>`，MVP 具体 GA 全部同步完成 | 接口一次到位：未来敌方回合演出 / 特效等待直接 await，无需改接口 |
-| 2 | 双端队列 + 前端插队（反应型效果），**不引入 Priority** | FIFO + 前端插队覆盖全部 MVP 场景；Priority 是第二个排序轴，当前无消费方 |
-| 3 | 深度结算（GAEntry.depth）：当前条目执行完毕且（下一条目 depth < 当前 depth 或队列清空）→ 结算一次 | 结算内容 = 胜负判定（用户决议）；批界 = 一个顶层行动 + 其全部链式反应 |
+| 2 | 单链表，反应 FIFO 前缀，不引入 Priority | 已产生反应先于普通动作；后产生反应不可越过已有反应 |
+| 3 | 反应前缀结清或队列清空时检查胜负 | Depth 只限制连锁增长；FIFO 下深度下降不代表反应结清 |
 | 4 | 结算只清队列，**不广播胜负**——胜负转移与广播由 TurnFSM 每帧 `Any()` 承担 | 避免与 BM.EndBattle 双重广播；队列不触碰状态机标志 |
 | 5 | 弃牌触发效果先于本卡自身效果（触发先行） | 支付 Commit 先于效果入队，FIFO 自然顺序即触发先行；零额外机制 |
 | 6 | **GA 永远携带确定目标（原子操作）**；随机目标解析只有两种位置：① 打出时由 CardPlayer 决定；② 主 GA 决定其子 GA 的目标 | 效果执行与目标解析分离：单一效果类、无重复代码；解析职责集中在两处（§2.1） |

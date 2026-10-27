@@ -113,8 +113,10 @@ Docs/
 - `07-economy-growth-system.md` — 第七章 · 经济与成长系统
 
 ### gdd/
-- `cognitive-shot-full-gdd.html` — GDD 展示发布版（当前 v2.12，2026-09-22 发布）
+- `cognitive-shot-full-gdd.html` — GDD 展示发布版（2026-10-26 发布，含当前八章内容）
 - `timeline/README.md` — 时间计划目录说明
+
+GDD 八章源文件与展示版已同步，包含有效弃牌数量与代价花色关系，正文不保留版本和修改过程记录。
 
 ### architecture/
 - `code-module-architecture.html` — 架构总览 v6.0：3 层 12 系统，Manager of Managers
@@ -133,6 +135,7 @@ Docs/
 - `target/target-system-architecture.md` — TargetSystem 目标选择系统架构 v5.0：背景与 Target 分离（Mask 下移）、TargetingReason 显示规则、InteractState 视图交互三态、Core 随机位移（status: reviewing）
 - `infrastructure/input-ui-management-design.md` — InputManager/UIManager 交互与层级管理构思（待定，MVP 不落地，status: draft）
 - `battlefield/battlefield-architecture.md` — BattleField 架构：NodeModel/NodeView/BattleFieldModel/BattleFieldView 四类两层设计
+- `battlefield/battlefield-display-editor-setup.md` — 粉笔战场显示的历史手动接线方案（对应代码已撤回，待定）
 - `battlefield/battlefield-display-design.md` — 战场格子交互显示设计规格：NodeView/BattleFieldView 统一接口、区域断框/引线/高光方案、扫描时间线与粉笔吹散动画（status: draft）
 - `turn/turn-system-architecture.md` — 回合系统架构：TurnFSM 五状态编排、BattleManager 门面、ActionQueue
 - `turn/turn-system-design.md` — 回合系统实现方案：CombatInit 部署流程、玩家回合结束 UI、敌方回合与 IntentState 占位、事件语义化（status: reviewing）
@@ -153,10 +156,17 @@ Docs/
 
 ### ui-mockups/
 - `battlefield-ui-demo.html` — 5×5 棋盘 + 三色叠层 UI 演示
+- `battlefield-chalk-preview.html` — 黑白粉笔战场交互提案：外置情报簿、独立扫描符号、区域联动、重叠压力与回合末吹散（视觉原型）
 - `card-ui-demo.html` — 卡牌 UI 演示（代价表达 / 花色显示 / 余烬环）
 
 ### plan/
+- `2026-10-27-core-buffs-card-data.md` — 核心绑定 Buff 扩展、工作簿 8 卡构建、Unity 实机验证与工作簿→资产核对记录
+- `2026-10-27-battlefield-overlay-redesign.md` — Node 本地显示与 BattleField 全局扫描/意图/选区/特效层的重设计（待实施）
+- `2026-10-27-battlefield-display-code-implementation.md` — 战场显示代码实施与验证历史（代码已按用户要求撤回）
+- `2026-10-27-battlefield-display-implementation.md` — 第一版战场粉笔视觉的 Unity 接入构思、接口与分阶段验收（status: draft）
+- `2026-10-27-battlefield-chalk-preview.md` — 战场粉笔视觉原型设计取舍与交互验证记录
 - `2026-10-27-ember-retrieve-implementation.md` — Ember 按钮选牌取回实施、场景接线与 Unity 集成验证记录
+- `2026-10-26-gdd-cost-rules-cleanup.md` — GDD 代价规则补充、正文清理与校验记录
 - `2026-10-26-card-cost-buff-design.md` — 本次设计讨论、用户修订与校验记录
 - `2026-10-26-card-modifier-implementation-prompt.md` — 按最新约束整理的下一轮代码实现提示词
 - `2026-10-26-card-modifier-implementation.md` — 卡牌 Modifier 实施、验证证据与 Unity 验收限制

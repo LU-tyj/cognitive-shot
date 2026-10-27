@@ -10,39 +10,32 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 84499977c041482fb682a68fbc7f1398, type: 3}
-  m_Name: TestDamageCard
+  m_Name: "c7 \u7167\u660E\u5F39"
   m_EditorClassIdentifier: Assembly-CSharp::Data.Card.CardDataSo
-  _cardId: c1
-  _cardName: Test
-  _cardDescription: This is discription.
+  _cardId: c7
+  _cardName: "\u7167\u660E\u5F39"
+  _cardDescription: "\u653E\u7F6E 1 \u4E2A\u84DD\u8272\u5047\u6838\u5FC3\u3002\u88AB\u6467\u6BC1\u65F6\uFF1A\u63A2\u67E5\u76F8\u90BB\u8282\u70B9\uFF084
+    \u65B9\u5411\u5341\u5B57\uFF0C\u22644 \u8282\u70B9\uFF09"
   _cardIcon: {fileID: 21300000, guid: 6777982b4d7adf04887cd8a88fce5729, type: 3}
   _cardBack: {fileID: -306235182, guid: 54526c3284d494fbaa833ac0db32031e, type: 3}
   _baseCost: 0
-  _type: 0
-  _suits: 4
-  _rarity: 0
+  _type: 1
+  _suits: 10
+  _rarity: 3
   _cost:
     _discardCount: 1
-    _requiredSuits: 04000000
+    _requiredSuits: 02000000
     _hpCost: 0
   _effects:
-  - rid: 675392912644899090
-  - rid: 675392912644899108
+  - rid: 7324978953136111776
+  _discardEffects: []
+  _emberBudget: 2
   _isTransient: 0
   references:
     version: 2
     RefIds:
-    - rid: 675392912644899090
-      type: {class: DrawCardPayload, ns: Data.Effect, asm: Assembly-CSharp}
-      data:
-        _targetSpec:
-          _targetType: 0
-          _selectionMode: 0
-          _targetCount: 0
-          _filters: []
-        _count: 2
-    - rid: 675392912644899108
-      type: {class: DamagePayload, ns: Data.Effect, asm: Assembly-CSharp}
+    - rid: 7324978953136111776
+      type: {class: PlaceCorePayload, ns: Data.Effect, asm: Assembly-CSharp}
       data:
         _targetSpec:
           _targetType: 1
@@ -50,3 +43,7 @@ MonoBehaviour:
           _targetCount: 1
           _filters: []
         _areaShape: 0
+        _isReal: 0
+        _color: 2
+        _buffs:
+        - {fileID: 11400000, guid: 0310be9cd9918424f8cf93b2cc2076b9, type: 2}

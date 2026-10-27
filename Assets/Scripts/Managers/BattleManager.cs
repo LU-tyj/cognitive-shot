@@ -107,6 +107,7 @@ namespace Managers
             else
             {
                 BuffManager = runManager.BuffManager;
+                _context.Buffs = BuffManager;
                 BuffManager.SetQueue(ActionQueue);
             }
             // 玩家容器由 PlayerController 自初始化：容器键 = LocalPlayerId，须在 Id 就绪后创建注册（Awake 时未知）
@@ -159,7 +160,7 @@ namespace Managers
 
         public void StartPlayerTurn()
         {
-            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent());
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent { PlayerId = LocalPlayerId });
             Debug.Log("[BattleManager] PlayerTurn: 抽牌 + 子弹（CardManager 订阅事件处理）");
         }
 
@@ -177,7 +178,7 @@ namespace Managers
         {
             CardPlayer.Instance?.CancelPendingPlay();
             BattlefieldModel?.ClearEphemeralAreas();
-            EventBus<PlayerTurnEndedEvent>.Publish(new PlayerTurnEndedEvent());
+            EventBus<PlayerTurnEndedEvent>.Publish(new PlayerTurnEndedEvent { PlayerId = LocalPlayerId });
         }
 
         /// <summary>

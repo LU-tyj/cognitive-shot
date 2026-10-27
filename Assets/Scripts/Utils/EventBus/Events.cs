@@ -1,3 +1,4 @@
+using Gameplay.Data;
 using Data.Enemy;
 using Data.Card;
 using System.Collections.Generic;
@@ -19,15 +20,19 @@ namespace Utils.EventBus
     {
         public int NodeId;
         public bool HitCore;
+        public IReadOnlyList<CoreInfo> DestroyedCores;
+        public int? AttackerPlayerId;
     }
+
+    public struct CoreRemovedEvent : IEvent { public int CoreId; public int NodeId; }
 
     public struct CoresDeployedEvent : IEvent { }
 
-    public struct PlayerTurnStartedEvent : IEvent { }
+    public struct PlayerTurnStartedEvent : IEvent { public int PlayerId; }
 
     public struct PlayerTurnEndRequestedEvent : IEvent { }
 
-    public struct PlayerTurnEndedEvent : IEvent { }
+    public struct PlayerTurnEndedEvent : IEvent { public int PlayerId; }
 
     public struct CardZoneChangedEvent : IEvent
     {

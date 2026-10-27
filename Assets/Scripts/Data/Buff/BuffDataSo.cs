@@ -16,27 +16,29 @@ namespace Data.Buff
         [Tooltip("<0 = 不可叠加；0 = 无限叠加；>0 = 叠加值（Remaining）上限")]
         public int MaxStack = -1;
 
-        [Tooltip("同事件命中时，大者先执行")]
-        public int Priority;
+        [Tooltip("保留的旧字段；结算顺序使用登记顺序")]
+        public int Priority; // Legacy serialized metadata; execution follows registration order.
 
         [SerializeReference, SubclassSelector]
         public List<IEffect> Effects = new();
 
         [Tooltip("何时执行 Effects；Event = OnAdd 时挂载即执行一次。null = 纯寿命/标记")]
+        [SerializeReference]
         public BuffResponder TriggerResponder;
 
         [Tooltip("寿命：每次命中消耗 1 点 Remaining（= 叠加值），耗尽移除整个 buff。null = 无限寿命")]
+        [SerializeReference]
         public BuffResponder TickResponder;
 
         /// <summary>数据 → 运行时实例的唯一边界：逐实例深拷贝 + Reset（资产保持只读）。
         /// playerId = 载体（己方 = LocalPlayerId，敌方 = 1 − LocalPlayerId），ownerPlayerId = 授予方。</summary>
-        public BuffRuntime CreateRuntime(int playerId, int ownerPlayerId)
+        public BuffRuntime CreateRuntime(int playerId, int ownerPlayerId, int? boundCoreId = null)
         {
             var trigger = TriggerResponder?.Clone();
             var tick = TickResponder?.Clone();
             trigger?.Reset();
             tick?.Reset();
-            return new BuffRuntime(playerId, ownerPlayerId, this, CloneEffects(), trigger, tick);
+            return new BuffRuntime(playerId, ownerPlayerId, this, CloneEffects(), trigger, tick, boundCoreId);
         }
 
         private List<IEffect> CloneEffects()

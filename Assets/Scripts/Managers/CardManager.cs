@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using Data.Card;
+using Data.Effect;
+using Gameplay.Battle.ActionQueue;
 using Gameplay.Card;
 using Gameplay.Card.Zones;
 using UnityEngine;
@@ -275,15 +277,12 @@ namespace Managers
                 toConsume.Add(card);
             }
 
-            foreach (var card in toConsume)
-            {
-                _hand.Remove(card);
-                _discard.Add(card);
-                card.CurrentZone = CardZone.Discard;
-                PublishZoneChanged(card.CardId, CardZone.Hand, CardZone.Discard);
-                EventBus<CardDiscardedEvent>.Publish(
-                    new CardDiscardedEvent { CardId = card.CardId, Reason = DiscardReason.Consumed });
-            }
+            // Complete all zone mutations before any discard reaction can execute.
+            ApplyConsumedCards(toConsume);
+            var queue = BattleManager.Instance?.ActionQueue;
+            queue?.BeginSubmission();
+            try { PublishConsumedCards(toConsume); }
+            finally { queue?.EndSubmission(); }
 
             return true;
         }
@@ -303,7 +302,7 @@ namespace Managers
             foreach (var card in cards)
             {
                 PublishZoneChanged(card.CardId, CardZone.Hand, CardZone.Discard);
-                EventBus<CardDiscardedEvent>.Publish(new CardDiscardedEvent { CardId = card.CardId, Reason = DiscardReason.Consumed });
+                PublishDiscarded(card, DiscardReason.Consumed);
             }
         }
         internal void PublishPlayedCard(CardModel card) => PublishZoneChanged(card.CardId, CardZone.Hand, CardZone.Played);
@@ -375,10 +374,27 @@ namespace Managers
                 _discard.Add(card);
                 card.CurrentZone = CardZone.Discard;
                 PublishZoneChanged(card.CardId, fromZone, CardZone.Discard);
-                EventBus<CardDiscardedEvent>.Publish(
-                    new CardDiscardedEvent { CardId = card.CardId, Reason = DiscardReason.Overflow });
+                PublishDiscarded(card, DiscardReason.Overflow);
                 Debug.Log($"[CardManager] 手牌已满，{card.CardName} 溢出进弃牌堆");
             }
+        }
+
+        private static void PublishDiscarded(CardModel card, DiscardReason reason)
+        {
+            EventBus<CardDiscardedEvent>.Publish(new CardDiscardedEvent { CardId = card.CardId, Reason = reason });
+            // The workbook says "when discarded", covering payment and hand overflow.
+            // Battle cleanup uses ZoneChanged only and never invokes this path.
+            var queue = BattleManager.Instance?.ActionQueue;
+            if (queue == null || card.DiscardEffects.Count == 0) return;
+            var actions = new List<IGameAction>();
+            for (int i = 0; i < card.DiscardEffects.Count; i++)
+            {
+                var effect = card.DiscardEffects[i];
+                var action = effect?.Build(System.Array.Empty<int>(),
+                    new EffectSourceContext(0, card.OwnerPlayerId, card.OwnerPlayerId, i));
+                if (action != null) actions.Add(action);
+            }
+            queue.InsertFrontBatch(actions);
         }
 
         private static void PublishZoneChanged(int cardId, CardZone from, CardZone to)

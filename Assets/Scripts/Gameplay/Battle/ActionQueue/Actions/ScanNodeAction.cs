@@ -9,27 +9,33 @@ namespace Gameplay.Battle.ActionQueue.Actions
     {
         private readonly int[] _nodeIds;
         private readonly OverlayType _type;
+        private readonly bool _presenceOnly;
 
-        public ScanNodeAction(int[] nodeIds, OverlayType type)
+        public ScanNodeAction(int[] nodeIds, OverlayType type, bool presenceOnly = false)
         {
             _nodeIds = nodeIds;
             _type = type;
+            _presenceOnly = presenceOnly;
         }
 
         public override bool Validate(GameContext ctx)
         {
             if (ctx.BattleField == null || _nodeIds == null || _nodeIds.Length == 0) return false;
-            return _nodeIds.All(id => !ctx.BattleField.GetNode(id).IsDestroyed);
+            return _nodeIds.Any(id => id >= 0 && id < ctx.BattleField.NodeModels.Length &&
+                !ctx.BattleField.GetNode(id).IsDestroyed);
         }
 
         public override UniTask<GameActionResult> ExecuteAsync(GameContext ctx)
         {
-            var nodes = _nodeIds.Select(id => ctx.BattleField.GetNode(id)).ToArray();
+            var nodes = _nodeIds.Where(id => id >= 0 && id < ctx.BattleField.NodeModels.Length)
+                .Select(id => ctx.BattleField.GetNode(id)).Where(node => !node.IsDestroyed).ToArray();
+            if (nodes.Length == 0)
+                return UniTask.FromResult(new GameActionResult(GameActionResult.Kind.Skipped, "无合法扫描节点"));
             int coreCount = ctx.BattleField.CountCoresInNodes(nodes);
-            ctx.BattleField.AddScanArea(nodes, _type, coreCount);
+            ctx.BattleField.AddScanArea(nodes, _type, coreCount, _presenceOnly);
             return UniTask.FromResult(new GameActionResult(
                 GameActionResult.Kind.Success,
-                $"扫描 {_nodeIds.Length} 节点, 类型 {_type}, 发现核心 {coreCount}"));
+                $"扫描 {_nodeIds.Length} 节点, 类型 {_type}, 发现核心 {(_presenceOnly ? (coreCount > 0 ? 1 : 0) : coreCount)}"));
         }
     }
 }
