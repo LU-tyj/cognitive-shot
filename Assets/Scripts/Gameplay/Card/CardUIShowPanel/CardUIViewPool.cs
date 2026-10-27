@@ -4,8 +4,7 @@ using Utils;
 namespace Gameplay.Card.CardUIShowPanel
 {
     /// <summary>
-    /// ObjectPool&lt;CardUIView&gt; 薄封装。CardUIView 无交互状态，
-    /// Get 时 ApplyCardData 全量覆盖，Release 不需 Reset。
+    /// ObjectPool&lt;CardUIView&gt; 薄封装。取用绑定数据，回收时清理点击回调和悬停动画。
     /// </summary>
     public class CardUIViewPool
     {
@@ -20,12 +19,15 @@ namespace Gameplay.Card.CardUIShowPanel
         {
             var view = _pool.Get();
             if (view == null) return null;
+            view.ResetInteraction();
             view.ApplyCardData(model);
             return view;
         }
 
         public void Release(CardUIView view)
         {
+            if (view == null) return;
+            view.ResetInteraction();
             _pool.Release(view);
         }
     }

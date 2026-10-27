@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -35,7 +36,7 @@ namespace Gameplay.Card.CardUIShowPanel
         /// <summary>
         /// 按传入列表重建网格：回收多余格 → 复用/新取逐格绑定 → 同帧重建布局 → 滚动归顶。
         /// </summary>
-        public void ShowCards(IReadOnlyList<CardModel> cards)
+        public void ShowCards(IReadOnlyList<CardModel> cards, Action<int> onCardSelected = null)
         {
             if (_pool == null) return;
             if (cards == null)
@@ -65,6 +66,7 @@ namespace Gameplay.Card.CardUIShowPanel
                     if (view == null) continue;
                     _activeViews.Add(view);
                 }
+                view.SetSelectionHandler(onCardSelected);
             }
 
             // GridLayoutGroup + ContentSizeFitter 同帧生效，ScrollRect 立即获得新滚动范围

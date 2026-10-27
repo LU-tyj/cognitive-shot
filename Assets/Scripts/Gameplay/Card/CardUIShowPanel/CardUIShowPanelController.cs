@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -14,6 +15,12 @@ namespace Gameplay.Card.CardUIShowPanel
         [SerializeField] private GameObject _visualRoot;   // BagBackground
 
         private CardUIShowPanelModel _model;
+        private Action<int> _onCardSelected;
+        private int _sessionVersion;
+        private bool _isOpen;
+
+        public bool IsOpen => _isOpen && _visualRoot != null && _visualRoot.activeInHierarchy;
+        public event Action Closed;
 
         private void Awake()
         {
@@ -23,7 +30,13 @@ namespace Gameplay.Card.CardUIShowPanel
 
         private void OnDestroy()
         {
-            _model.CardsChanged -= OnCardsChanged;
+            Close();
+            if (_model != null) _model.CardsChanged -= OnCardsChanged;
+        }
+
+        private void OnDisable()
+        {
+            if (_isOpen) Close();
         }
 
         private void OnCardsChanged()
@@ -34,18 +47,34 @@ namespace Gameplay.Card.CardUIShowPanel
                 return;
             }
 
-            _view.ShowCards(_model.Cards);
+            int version = _sessionVersion;
+            Action<int> handler = _onCardSelected;
+            _view.ShowCards(_model.Cards, handler == null ? null : id =>
+            {
+                if (IsOpen && version == _sessionVersion) handler(id);
+            });
         }
 
         /// <summary>打开面板：激活视觉根 → 写入快照 → （CardsChanged）→ 视图重建。</summary>
-        public void Open(IReadOnlyList<CardModel> cards)
+        public void Open(IReadOnlyList<CardModel> cards) => Open(cards, null);
+
+        /// <summary>选牌模式：点击只报告实例 id，具体规则由调用方处理。未传回调即只读浏览。</summary>
+        public void Open(IReadOnlyList<CardModel> cards, Action<int> onCardSelected)
         {
             if (_visualRoot == null)
             {
                 Debug.LogError("[CardUIShowPanelController] 未配置 _visualRoot", this);
                 return;
             }
+            if (cards == null)
+            {
+                Debug.LogError("[CardUIShowPanelController] 卡牌列表不能为 null", this);
+                return;
+            }
 
+            _sessionVersion++;
+            _onCardSelected = onCardSelected;
+            _isOpen = true;
             _visualRoot.SetActive(true);
             _model.SetCards(cards);
         }
@@ -53,10 +82,15 @@ namespace Gameplay.Card.CardUIShowPanel
         /// <summary>关闭面板：回收卡牌格 → 隐藏视觉根。由外部按钮调用。</summary>
         public void Close()
         {
+            bool wasOpen = _isOpen;
+            _isOpen = false;
+            _sessionVersion++;
+            _onCardSelected = null;
             if (_view != null)
                 _view.Clear();
             if (_visualRoot != null)
                 _visualRoot.SetActive(false);
+            if (wasOpen) Closed?.Invoke();
         }
     }
 }

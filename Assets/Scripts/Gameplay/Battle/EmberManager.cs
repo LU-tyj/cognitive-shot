@@ -11,7 +11,7 @@ namespace Gameplay.Battle
     /// </summary>
     public class EmberManager : IDisposable
     {
-        public const int RetrieveCost = 4;
+        public const int DefaultRetrieveCost = 4;
 
         private readonly EventBinding<CardDiscardedEvent> _onCardDiscarded;
         private readonly EventBinding<PlayerTurnStartedEvent> _onPlayerTurnStarted;
@@ -19,11 +19,20 @@ namespace Gameplay.Battle
 
         private int _ember;
         private bool _isPlayerTurn;
+        private bool _isRetrieving;
+        private int _retrieveCost = DefaultRetrieveCost;
 
         public int Ember => _ember;
-
-        public EmberManager()
+        public int RetrieveCost
         {
+            get => _retrieveCost;
+            set => _retrieveCost = Math.Max(1, value);
+        }
+        public bool CanRetrieve => !_isRetrieving && _isPlayerTurn && _ember >= RetrieveCost;
+
+        public EmberManager(int retrieveCost = DefaultRetrieveCost)
+        {
+            RetrieveCost = retrieveCost;
             _onCardDiscarded = new EventBinding<CardDiscardedEvent>(OnCardDiscarded);
             _onPlayerTurnStarted = new EventBinding<PlayerTurnStartedEvent>(OnPlayerTurnStarted);
             _onPlayerTurnEnded = new EventBinding<PlayerTurnEndedEvent>(OnPlayerTurnEnded);
@@ -41,15 +50,22 @@ namespace Gameplay.Battle
 
         public bool TryRetrieve(int cardId)
         {
-            if (_ember < RetrieveCost) return false;
-            if (!_isPlayerTurn) return false;
+            if (!CanRetrieve) return false;
 
             var manager = CardManager.Instance;
-            if (manager == null || !manager.RetrieveCard(cardId)) return false;
+            if (manager == null) return false;
 
-            _ember -= RetrieveCost;
-            EventBus<EmberChangedEvent>.Publish(new EmberChangedEvent { Ember = _ember });
-            return true;
+            // 区域事件同步广播，监听者可能再次请求取回或修改费用。
+            int cost = RetrieveCost;
+            _isRetrieving = true;
+            try
+            {
+                if (!manager.RetrieveCard(cardId)) return false;
+                _ember -= cost;
+                EventBus<EmberChangedEvent>.Publish(new EmberChangedEvent { Ember = _ember });
+                return true;
+            }
+            finally { _isRetrieving = false; }
         }
 
         public void Dispose()

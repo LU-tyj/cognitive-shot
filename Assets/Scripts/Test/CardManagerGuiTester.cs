@@ -57,7 +57,7 @@ namespace Test
                 if (battleManager == null)
                     GUILayout.Label("余烬 —（BattleManager 未加载，余烬不可用）");
                 else
-                    GUILayout.Label($"余烬 {battleManager.Ember}（取回需 4）");
+                    GUILayout.Label($"余烬 {battleManager.Ember}（取回需 {battleManager.RetrieveCost}）");
             }
 
             GUILayout.Space(8);

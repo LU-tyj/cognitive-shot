@@ -14,7 +14,10 @@ with tempfile.TemporaryDirectory(prefix='card-modifier-tests-') as temp:
         'Gameplay/Battle/ActionQueue/GameContext.cs', 'Gameplay/Battle/ActionQueue/GameAction.cs',
         'Gameplay/Battle/ActionQueue/GameActionResult.cs', 'Gameplay/Battle/ActionQueue/Actions/AddModifierAction.cs',
         'Utils/EventBus/EventBus.cs', 'Utils/EventBus/EventBinding.cs',
-
+        'Gameplay/Battle/EmberManager.cs',
+        'Gameplay/Card/CardUIShowPanel/CardUIShowPanelModel.cs',
+        'Gameplay/Card/CardUIShowPanel/CardUIShowPanelController.cs',
+        'Gameplay/Card/CardUIShowPanel/CardUIView.cs'
     ]
     sources = [*Path(__file__).parent.glob('*.cs')]
     for pattern in patterns:

@@ -89,10 +89,92 @@ class Tests
         Test("AddBuff uses explicit grantor instead of local player", () => {using var f=new Fixture();var add=new AddBuffPayload();Set(add,"_buff",BuffDefinition(new[]{Payload()}));var action=add.Build(new[]{0},new EffectSourceContext(0,1,1,0));action.ExecuteAsync(f.Game).GetAwaiter().GetResult();Equal(1,f.Buffs.GetBuffs(0)[0].OwnerPlayerId);});
         Test("Owner-dependent effects never merge different grantors", () => {using var f=new Fixture();var nested=new AddBuffPayload();Set(nested,"_buff",BuffDefinition(Array.Empty<IEffect>()));Set(Field(nested,"_targetSpec"),"_targetType",Gameplay.Target.TargetType.SelfCarrier);var data=BuffDefinition(new[]{nested});f.Buffs.AddBuff(data.CreateRuntime(0,0),BuffScope.Battle);f.Buffs.AddBuff(data.CreateRuntime(0,1),BuffScope.Battle);Equal(2,f.Buffs.GetBuffs(0).Count(b=>ReferenceEquals(b.Data,data)));});
         Test("Candidates are not completable when actual HP became insufficient", () => {using var f=new Fixture();var ctx=f.Context(Card(1,7));var pay=Card(0);f.Hand.Add(pay);f.Run.ApplyHpCost(0,20);Check(!f.Costs.CanCompletePayment(ctx,Array.Empty<int>(),pay.CardId));});
+        Test("Ember exactly equal to configured cost retrieves the original instance", () => {
+            using var f=new Fixture(); using var ember=new Gameplay.Battle.EmberManager();
+            ember.RetrieveCost=2; EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent());
+            var a=Card(0); var b=Card(0); f.Hand.AddRange(new[]{a,b}); Check(f.Cards.ConsumeCards(new[]{a.CardId,b.CardId}));
+            Check(ember.CanRetrieve && ember.TryRetrieve(a.CardId)); Equal(0,ember.Ember);
+            Check(ReferenceEquals(a,f.Cards.HandModels.Single(c=>c.CardId==a.CardId))); Equal(CardZone.Hand,a.CurrentZone);
+            Check(!ember.TryRetrieve(a.CardId)); Equal(0,ember.Ember);
+        });
+        Test("Ember insufficient funds and outside turn leave cards and funds unchanged", () => {
+            using var f=new Fixture(); using var ember=new Gameplay.Battle.EmberManager();
+            var card=Card(0); f.Hand.Add(card); Check(f.Cards.ConsumeCards(new[]{card.CardId}));
+            ember.RetrieveCost=1; Check(!ember.CanRetrieve && !ember.TryRetrieve(card.CardId)); Equal(1,ember.Ember);
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent()); ember.RetrieveCost=2;
+            Check(!ember.CanRetrieve && !ember.TryRetrieve(card.CardId)); Equal(CardZone.Discard,card.CurrentZone); Equal(1,ember.Ember);
+        });
+        Test("Ember runtime cost changes control both eligibility and payment", () => {
+            using var f=new Fixture(); using var ember=new Gameplay.Battle.EmberManager();
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent()); var card=Card(0); f.Hand.Add(card); Check(f.Cards.ConsumeCards(new[]{card.CardId}));
+            Check(!ember.CanRetrieve); ember.RetrieveCost=1; Check(ember.CanRetrieve && ember.TryRetrieve(card.CardId)); Equal(0,ember.Ember);
+            ember.RetrieveCost=-3; Equal(1,ember.RetrieveCost);
+        });
+        Test("Ember failed stale selection and full hand never pay", () => {
+            using var f=new Fixture(); using var ember=new Gameplay.Battle.EmberManager(); ember.RetrieveCost=1;
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent()); var card=Card(0); f.Hand.Add(card); Check(f.Cards.ConsumeCards(new[]{card.CardId}));
+            Check(!ember.TryRetrieve(-1)); Equal(1,ember.Ember);
+            while(f.Hand.Count<f.Cards.MaxHandSize) f.Hand.Add(Card(0));
+            Check(!ember.TryRetrieve(card.CardId)); Equal(1,ember.Ember); Equal(CardZone.Discard,card.CurrentZone);
+        });
+        Test("Ember event reentry cannot spend the same balance twice", () => {
+            using var f=new Fixture(); using var ember=new Gameplay.Battle.EmberManager(); ember.RetrieveCost=2;
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent()); var a=Card(0); var b=Card(0); f.Hand.AddRange(new[]{a,b}); Check(f.Cards.ConsumeCards(new[]{a.CardId,b.CardId}));
+            bool reentered=false; var binding=new EventBinding<CardZoneChangedEvent>(e=>{if(e.ToZone==CardZone.Hand) reentered=ember.TryRetrieve(b.CardId);}); EventBus<CardZoneChangedEvent>.Subscribe(binding);
+            try { Check(ember.TryRetrieve(a.CardId)); Check(!reentered); Equal(0,ember.Ember); Equal(CardZone.Discard,b.CurrentZone); }
+            finally { EventBus<CardZoneChangedEvent>.Unsubscribe(binding); }
+        });
+        Test("Ember cancellation by turn end cannot retrieve or pay", () => {
+            using var f=new Fixture(); using var ember=new Gameplay.Battle.EmberManager(); ember.RetrieveCost=1;
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent()); var card=Card(0); f.Hand.Add(card); Check(f.Cards.ConsumeCards(new[]{card.CardId}));
+            EventBus<PlayerTurnEndedEvent>.Publish(new PlayerTurnEndedEvent()); Check(!ember.CanRetrieve && !ember.TryRetrieve(card.CardId)); Equal(1,ember.Ember);
+        });
+        Test("Selection panel snapshots candidates and forwards selected instance id", () => {
+            var panel=new Gameplay.Card.CardUIShowPanel.CardUIShowPanelController(); var view=new Gameplay.Card.CardUIShowPanel.CardUIShowPanelView();
+            Set(panel,"_view",view); Set(panel,"_visualRoot",new UnityEngine.GameObject()); InvokeLifecycle(panel,"Awake");
+            var cards=new List<CardModel>{Card(0)}; int chosen=0; panel.Open(cards,id=>chosen=id); cards.Clear();
+            Equal(1,view.Cards.Count); view.Selection(view.Cards[0].CardId); Equal(view.Cards[0].CardId,chosen);
+            panel.Close(); InvokeLifecycle(panel,"OnDestroy");
+        });
+        Test("Panel close invalidates stale callbacks and ordinary browsing stays read only", () => {
+            var panel=new Gameplay.Card.CardUIShowPanel.CardUIShowPanelController(); var view=new Gameplay.Card.CardUIShowPanel.CardUIShowPanelView();
+            var root=new UnityEngine.GameObject(); root.SetActive(false); Set(panel,"_view",view); Set(panel,"_visualRoot",root); InvokeLifecycle(panel,"Awake");
+            int clicks=0,closed=0; panel.Closed+=()=>closed++; var cards=new[]{Card(0)};
+            panel.Open(cards,_=>clicks++); var old=view.Selection; panel.Close(); panel.Close(); old(cards[0].CardId); Equal(0,clicks); Equal(1,closed);
+            panel.Open(cards); old(cards[0].CardId); Equal(0,clicks); Check(view.Selection==null); panel.Close(); InvokeLifecycle(panel,"OnDestroy");
+        });
+        Test("Card grid left click selects its bound id while right click and browsing do nothing", () => {
+            var view=GridCard(Card(0)); int clicks=0,selected=0;
+            view.OnPointerClick(new(){button=UnityEngine.EventSystems.PointerEventData.InputButton.Left});
+            view.SetSelectionHandler(id=>{clicks++;selected=id;});
+            view.OnPointerClick(new(){button=UnityEngine.EventSystems.PointerEventData.InputButton.Right});
+            view.OnPointerClick(new(){button=UnityEngine.EventSystems.PointerEventData.InputButton.Middle}); Equal(0,clicks);
+            view.OnPointerClick(new(){button=UnityEngine.EventSystems.PointerEventData.InputButton.Left}); Equal(1,clicks); Equal(view.CardId,selected);
+        });
+        Test("Recycled card grid clears callbacks and resets hover scale before reuse", () => {
+            var view=GridCard(Card(0)); int oldClicks=0,newId=0,newClicks=0; view.SetSelectionHandler(_=>oldClicks++);
+            view.transform.localScale=new UnityEngine.Vector3(1.5f,1.5f,1.5f); view.ResetInteraction();
+            Equal(1f,view.transform.localScale.x); view.OnPointerClick(new(){button=UnityEngine.EventSystems.PointerEventData.InputButton.Left}); Equal(0,oldClicks);
+            var next=Card(0); view.ApplyCardData(next); view.SetSelectionHandler(id=>{newId=id;newClicks++;});
+            view.OnPointerClick(new(){button=UnityEngine.EventSystems.PointerEventData.InputButton.Left}); Equal(next.CardId,newId); Equal(0,oldClicks);
+            InvokeLifecycle(view,"OnDisable"); view.OnPointerClick(new(){button=UnityEngine.EventSystems.PointerEventData.InputButton.Left}); Equal(0,oldClicks); Equal(1,newClicks);
+        });
+        Test("Actual card click through panel moves original discard into hand and pays once", () => {
+            using var f=new Fixture(); using var ember=new Gameplay.Battle.EmberManager(); ember.RetrieveCost=1;
+            EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent()); var card=Card(0); f.Hand.Add(card); Check(f.Cards.ConsumeCards(new[]{card.CardId}));
+            var panel=new Gameplay.Card.CardUIShowPanel.CardUIShowPanelController(); var grid=new Gameplay.Card.CardUIShowPanel.CardUIShowPanelView();
+            Set(panel,"_view",grid); Set(panel,"_visualRoot",new UnityEngine.GameObject()); InvokeLifecycle(panel,"Awake");
+            panel.Open(f.Cards.DiscardModels,id=>{if(ember.TryRetrieve(id))panel.Close();}); var view=GridCard(card); view.SetSelectionHandler(grid.Selection);
+            view.OnPointerClick(new(){button=UnityEngine.EventSystems.PointerEventData.InputButton.Left});
+            Check(!panel.IsOpen); Equal(0,ember.Ember); Check(f.Cards.HandModels.Contains(card)); Equal(0,f.Cards.DiscardCount);
+            view.OnPointerClick(new(){button=UnityEngine.EventSystems.PointerEventData.InputButton.Left}); Equal(0,ember.Ember); InvokeLifecycle(panel,"OnDestroy");
+        });
         Console.WriteLine($"{_passed} passed; {_failed} failed");
         if(_failed>0) Environment.Exit(1);
     }
     static void InvokeLifecycle(object instance,string method) => FindMethod(instance.GetType(),method).Invoke(instance,Array.Empty<object>());
+    static Gameplay.Card.CardUIShowPanel.CardUIView GridCard(CardModel card)
+    {var view=new Gameplay.Card.CardUIShowPanel.CardUIView();Set(view,"_costGems",new List<UnityEngine.UI.Image>());Set(view,"_suitGems",new List<UnityEngine.UI.Image>());view.ApplyCardData(card);return view;}
     static MethodInfo FindMethod(Type type,string name) {for(var t=type;t!=null;t=t.BaseType){var method=t.GetMethod(name,BindingFlags.NonPublic|BindingFlags.Instance);if(method!=null)return method;}throw new Exception("Missing method "+name);}
     static bool Commit(Gameplay.Card.Runtime.CardPlayer player,ActionContext ctx,CardViewController view,Fixture f) =>
         (bool)typeof(Gameplay.Card.Runtime.CardPlayer).GetMethod("TryCommitPlay",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(player,new object[]{ctx,view,f.Costs,f.Battle,f.Run});

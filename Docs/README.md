@@ -156,6 +156,7 @@ Docs/
 - `card-ui-demo.html` — 卡牌 UI 演示（代价表达 / 花色显示 / 余烬环）
 
 ### plan/
+- `2026-10-27-ember-retrieve-implementation.md` — Ember 按钮选牌取回实施、场景接线与 Unity 集成验证记录
 - `2026-10-26-card-cost-buff-design.md` — 本次设计讨论、用户修订与校验记录
 - `2026-10-26-card-modifier-implementation-prompt.md` — 按最新约束整理的下一轮代码实现提示词
 - `2026-10-26-card-modifier-implementation.md` — 卡牌 Modifier 实施、验证证据与 Unity 验收限制

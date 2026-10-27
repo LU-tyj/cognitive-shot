@@ -11,7 +11,7 @@ using DG.Tweening;
 namespace Gameplay.Card.CardUIShowPanel
 {
     /// <summary>
-    /// 卡牌格视觉绑定（只读展示）。无输入处理、无 FSM、无动态特效；
+    /// 卡牌格视觉绑定。可选点击回调由展示面板绑定，不包含取回或出牌规则；
     /// 绑定逻辑与 CardView.ApplyCardData 一致，入口为 CardModel。
     /// </summary>
     public class CardUIView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
@@ -38,16 +38,13 @@ namespace Gameplay.Card.CardUIShowPanel
         
         private Tween _tween;
         private TMP_Text _costSummary;
+        private Action<int> _onSelected;
+
+        public int CardId { get; private set; }
         
         #region Unity 生命周期
-        private void Start()
-        {
-            if (_tween != null)
-            {
-                _tween.Kill();
-                _tween =  null;
-            }
-        }
+        private void OnDisable() => ResetInteraction();
+        private void OnDestroy() => _tween?.Kill();
         #endregion
         
         #region 公开方法 —— 初始化卡牌数据
@@ -56,6 +53,7 @@ namespace Gameplay.Card.CardUIShowPanel
             if (model == null)
                 return;
 
+            CardId = model.CardId;
             if (_nameText != null) _nameText.text = model.CardName;
             if (_descText != null) _descText.text = model.CardDescription;
             if (_tagText != null) _tagText.text = TypeLabel(model.Type);
@@ -67,6 +65,15 @@ namespace Gameplay.Card.CardUIShowPanel
             ApplyRarity(model.Rarity);
         }
 
+        public void SetSelectionHandler(Action<int> onSelected) => _onSelected = onSelected;
+
+        public void ResetInteraction()
+        {
+            _onSelected = null;
+            _tween?.Kill();
+            _tween = null;
+            transform.localScale = Vector3.one;
+        }
         #endregion
 
         #region 卡牌数据辅助方法
@@ -194,7 +201,8 @@ namespace Gameplay.Card.CardUIShowPanel
         
         public void OnPointerClick(PointerEventData eventData)
         {
-            
+            if (eventData.button == PointerEventData.InputButton.Left)
+                _onSelected?.Invoke(CardId);
         }
         #endregion
     }

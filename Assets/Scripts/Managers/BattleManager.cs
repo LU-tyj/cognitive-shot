@@ -20,6 +20,8 @@ namespace Managers
 {
     public class BattleManager : SceneSingleton<BattleManager>
     {
+        [SerializeField, Min(1)] private int _retrieveCost = EmberManager.DefaultRetrieveCost;
+
         public ActionQueue ActionQueue { get; private set; }
         public BattleFieldModel BattlefieldModel { get; private set; }
         public ProbabilityManager ProbabilityManager { get; private set; }
@@ -30,6 +32,22 @@ namespace Managers
             RunManager.Instance != null && !RunManager.Instance.IsRunOver;
 
         public int Ember => _emberManager != null ? _emberManager.Ember : 0;
+        public int RetrieveCost
+        {
+            get => _retrieveCost;
+            set
+            {
+                _retrieveCost = Mathf.Max(1, value);
+                if (_emberManager != null) _emberManager.RetrieveCost = _retrieveCost;
+            }
+        }
+
+        public bool CanRetrieveCards => CanPlayerAct &&
+            ActionQueue != null && !ActionQueue.IsRunning && !ActionQueue.IsCollectingSubmission &&
+            CardPlayer.Instance?.IsBusy != true && _emberManager?.CanRetrieve == true &&
+            CardManager.Instance != null && CardManager.Instance.DiscardCount > 0 &&
+            CardManager.Instance.HandCount < CardManager.Instance.MaxHandSize;
+
         private const int CoreCountPerSide = 3;   // 本次战斗双方核心数（精英/BOSS 战改动入口）
         private int _nextCoreId = 1;
 
@@ -51,8 +69,10 @@ namespace Managers
             _context = new GameContext();
             ActionQueue = new ActionQueue(_context, IsBattleOverCheck);
             _turnManager = new TurnManager(this);
-            _emberManager = new EmberManager();
+            _emberManager = new EmberManager(RetrieveCost);
         }
+
+        private void OnValidate() => RetrieveCost = _retrieveCost;
 
         protected override void OnDestroy()
         {
@@ -122,11 +142,11 @@ namespace Managers
         }
 
         /// <summary>
-        /// 余烬取回：EmberManager 校验（余烬 ≥4 + 己方回合）→ CardManager 区域转移，失败无副作用。
+        /// 余烬取回：行动门控 → EmberManager 校验并扣费 → CardManager 区域转移，失败不扣费。
         /// </summary>
         public bool TryRetrieveCard(int cardId)
         {
-            return _emberManager != null && _emberManager.TryRetrieve(cardId);
+            return CanRetrieveCards && _emberManager.TryRetrieve(cardId);
         }
 
         public void RevealEnemyIntent()
