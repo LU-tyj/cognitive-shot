@@ -47,7 +47,7 @@ namespace Gameplay.Card.Runtime
                 var effect = effects[i];
                 if (effect == null)
                 {
-                    Debug.LogWarning($"[CardPlayAssembler] {card.CardName} 第 {i} 条效果为空，跳过");
+                    Debug.LogWarning($"[CardPlayAssembler] {card.CardName} effect #{i} is null, skipped");
                     continue;
                 }
 
@@ -58,7 +58,7 @@ namespace Gameplay.Card.Runtime
                 IGameAction ga = effect.Build(ids, new EffectSourceContext(0, card.OwnerPlayerId, card.OwnerPlayerId, i));
                 if (ga == null)
                 {
-                    Debug.LogWarning($"[CardPlayAssembler] {card.CardName} 效果装配失败（目标不足），跳过");
+                    Debug.LogWarning($"[CardPlayAssembler] {card.CardName} effect assembly failed (insufficient targets), skipped");
                     continue;
                 }
 
@@ -125,7 +125,7 @@ namespace Gameplay.Card.Runtime
                 {
                     if (targetStepIndex < 0 || targetStepIndex >= ctx.StepResults.Count)
                     {
-                        Debug.LogWarning($"[CardPlayAssembler] {card.CardName} 缺少步骤结果，目标解析失败");
+                        Debug.LogWarning($"[CardPlayAssembler] {card.CardName} missing step result, target resolution failed");
                         return Array.Empty<int>();
                     }
                     var selected = ctx.StepResults[targetStepIndex].TargetIds;
@@ -138,7 +138,7 @@ namespace Gameplay.Card.Runtime
                     return RandomTargetResolver.Resolve(
                         spec, new CardTargetSource(card.OwnerPlayerId, spec, null), RngSystem.CardTarget);
                 default:
-                    Debug.LogWarning($"[CardPlayAssembler] {card.CardName} 的选择模式 {spec.SelectionMode} 未支持，目标解析为空");
+                    Debug.LogWarning($"[CardPlayAssembler] {card.CardName} selection mode {spec.SelectionMode} unsupported, target resolution empty");
                     return Array.Empty<int>();
             }
         }

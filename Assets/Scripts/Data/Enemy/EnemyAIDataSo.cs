@@ -21,12 +21,12 @@ namespace Data.Enemy
         {
             if (MainChain == null)
             {
-                Debug.LogWarning("[EnemyAIData] 主链未配置", this);
+                Debug.LogWarning("[EnemyAIData] Main chain not configured", this);
                 return;
             }
 
             var ids = new HashSet<string>();
-            ValidateChain(MainChain, "主链", 0, ids);
+            ValidateChain(MainChain, "Main Chain", 0, ids);
 
             for (int i = 0; i < GlobalBranches.Count; i++)
             {
@@ -34,20 +34,20 @@ namespace Data.Enemy
                 if (branch == null) continue;
                 branch.Trigger?.Validate();
                 if (branch.Response != null)
-                    ValidateChain(branch.Response, $"全局分支[{i}]", 1, ids);
+                    ValidateChain(branch.Response, $"Global Branch[{i}]", 1, ids);
                 else
-                    Debug.LogWarning($"[EnemyAIData] 全局分支[{i}] 未配置响应链", this);
+                    Debug.LogWarning($"[EnemyAIData] Global Branch[{i}] has no response chain", this);
             }
         }
 
         private static void ValidateChain(IntentChain chain, string label, int depth, HashSet<string> ids)
         {
             if (!string.IsNullOrEmpty(chain.Id) && !ids.Add(chain.Id))
-                Debug.LogWarning($"[EnemyAIData] 链 Id 重复: {chain.Id}");
+                Debug.LogWarning($"[EnemyAIData] Duplicate chain Id: {chain.Id}");
 
             if (chain.Turns == null || chain.Turns.Count == 0)
             {
-                Debug.LogWarning($"[EnemyAIData] {label} 的 Turns 为空");
+                Debug.LogWarning($"[EnemyAIData] {label} has empty Turns");
                 return;
             }
 
@@ -56,22 +56,22 @@ namespace Data.Enemy
                 var node = chain.Turns[i];
                 if (node == null)
                 {
-                    Debug.LogWarning($"[EnemyAIData] {label} 第 {i + 1} 回合为 null");
+                    Debug.LogWarning($"[EnemyAIData] {label} turn {i + 1} is null");
                     continue;
                 }
 
                 if (node.Steps == null || node.Steps.Count == 0 || node.Steps.TrueForAll(entry => entry?.Step == null))
-                    Debug.LogWarning($"[EnemyAIData] {label} 第 {i + 1} 回合无有效意图步骤");
+                    Debug.LogWarning($"[EnemyAIData] {label} turn {i + 1} has no valid intent steps");
 
                 if (depth + 1 > 2 && node.Branches is { Count: > 0 })
-                    Debug.LogWarning($"[EnemyAIData] {label} 第 {i + 1} 回合的节点级分支嵌套超过 2 层");
+                    Debug.LogWarning($"[EnemyAIData] {label} turn {i + 1} node-level branch nesting exceeds 2 levels");
 
                 foreach (var branch in node.Branches)
                 {
                     if (branch == null) continue;
                     branch.Trigger?.Validate();
                     if (branch.Response != null)
-                        ValidateChain(branch.Response, $"{label} 第 {i + 1} 回合分支", depth + 1, ids);
+                        ValidateChain(branch.Response, $"{label} turn {i + 1} branch", depth + 1, ids);
                 }
             }
         }

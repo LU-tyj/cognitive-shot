@@ -94,7 +94,7 @@ namespace Gameplay.Card
         private static void ValidateReference(UnityEngine.Object reference, string fieldName)
         {
             if (reference == null)
-                Debug.LogError($"[CardView] 元素引用缺失: {fieldName}，请在 Inspector 中绑定", null);
+                Debug.LogError($"[CardView] Missing element reference: {fieldName}, please bind it in the Inspector", null);
         }
         #endregion
 
@@ -134,9 +134,9 @@ namespace Gameplay.Card
             string summary = $"{discardCount}c";
             if (hpCost > 0) summary += $" + {hpCost} HP";
             if (discardCount > 0 && discardCount < suits.Count)
-                summary += $" · 任选{discardCount}个花色：{string.Join("/", suits)}";
+                summary += $" · choose any {discardCount} suits: {string.Join("/", suits)}";
             else if (discardCount > 0 && System.Math.Max(discardCount, suits.Count) > gemCapacity)
-                summary += $" · {string.Join("/", suits)} + {System.Math.Max(0, discardCount - suits.Count)}任意";
+                summary += $" · {string.Join("/", suits)} + {System.Math.Max(0, discardCount - suits.Count)} any";
             return summary;
         }
         private void EnsureCostSummary()
@@ -210,9 +210,9 @@ namespace Gameplay.Card
 
         private static string TypeLabel(CardType type) => type switch
         {
-            CardType.Attack => "攻 击",
-            CardType.Skill => "技 能",
-            CardType.Power => "能 力",
+            CardType.Attack => "Attack",
+            CardType.Skill => "Skill",
+            CardType.Power => "Power",
             _ => string.Empty,
         };
 

@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 94a8c8684fc1a4e7d9043122f1bf83a5, type: 3}
   m_Name: FlareDeath
   m_EditorClassIdentifier: Assembly-CSharp::Data.Buff.BuffDataSo
-  BuffName: "\u7167\u660E\u5F39\u63A2\u67E5"
-  BuffDescription: "\u7167\u660E\u5F39\u63A2\u67E5\uFF1A\u6838\u5FC3\u88AB\u6467\u6BC1\u65F6\u7ED3\u7B97\u3002"
+  BuffName: "Flare Scan"
+  BuffDescription: "Flare Scan: resolves when the core is destroyed."
   BuffIcon: {fileID: 0}
   MaxStack: -1
   Priority: 0

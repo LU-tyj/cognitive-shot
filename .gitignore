@@ -85,11 +85,18 @@ Icon
 /Assets/Resources.meta
 
 ############################
-# Claude Code
+# AI Agents
 ############################
 
+.agents/
 .claude/
+.codex/
+.cursor/
+.gemini/
+.windsurf/
+.superpowers/
 CLAUDE.md
+AGENTS.md
 
 ############################
 # Obsidian

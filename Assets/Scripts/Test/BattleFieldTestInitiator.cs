@@ -53,19 +53,19 @@ namespace Gameplay.Data
         private void Awake()
         {
             _rng = new System.Random();
-            _overlayTypeNames = new[] { "Ephemeral (黄/临时)", "Persistent (绿/持续)" };
-            _onPlayerTurnStarted = new EventBinding<PlayerTurnStartedEvent>(_ => _currentPhaseLabel = "玩家回合");
-            _onPlayerTurnEnded = new EventBinding<PlayerTurnEndedEvent>(_ => _currentPhaseLabel = "非玩家回合");
+            _overlayTypeNames = new[] { "Ephemeral (yellow/temp)", "Persistent (green/lasting)" };
+            _onPlayerTurnStarted = new EventBinding<PlayerTurnStartedEvent>(_ => _currentPhaseLabel = "Player Turn");
+            _onPlayerTurnEnded = new EventBinding<PlayerTurnEndedEvent>(_ => _currentPhaseLabel = "Enemy Turn");
             EventBus<PlayerTurnStartedEvent>.Subscribe(_onPlayerTurnStarted);
             EventBus<PlayerTurnEndedEvent>.Subscribe(_onPlayerTurnEnded);
 
             _gaEntries = new (string, string, System.Func<IGameAction>)[]
             {
-                ("DamageNode", "全部选中节点", BuildDamageNode),
-                ("ScanNode", "全部选中节点", BuildScanNode),
-                ("MoveCore", "前2个选中节点", BuildMoveCore),
-                ("DrawCard", "抽 1 张", () => new DrawCardAction()),
-                ("GainCard", "子弹模板 ×1", BuildGainCard),
+                ("DamageNode", "all selected nodes", BuildDamageNode),
+                ("ScanNode", "all selected nodes", BuildScanNode),
+                ("MoveCore", "first 2 selected nodes", BuildMoveCore),
+                ("DrawCard", "draw 1", () => new DrawCardAction()),
+                ("GainCard", "bullet template x1", BuildGainCard),
             };
         }
 
@@ -85,9 +85,9 @@ namespace Gameplay.Data
             if (_battleFieldController == null || _battleFieldView == null || _battleFieldController.Model == null)
                 return;
 
-            _overlayPanelRect = GUILayout.Window(0, _overlayPanelRect, DrawOverlayPanel, "叠层 / 回合控制");
-            _corePanelRect = GUILayout.Window(1, _corePanelRect, DrawCorePanel, "棋盘");
-            _buffPanelRect = GUILayout.Window(2, _buffPanelRect, DrawBuffPanel, "Buff 测试");
+            _overlayPanelRect = GUILayout.Window(0, _overlayPanelRect, DrawOverlayPanel, "Overlay / Turn Control");
+            _corePanelRect = GUILayout.Window(1, _corePanelRect, DrawCorePanel, "Grid");
+            _buffPanelRect = GUILayout.Window(2, _buffPanelRect, DrawBuffPanel, "Buff Test");
         }
 
         #region Panel 1: Overlay + Turn
@@ -96,7 +96,7 @@ namespace Gameplay.Data
             GUILayout.BeginVertical();
 
             // ── Overlay Type ──
-            GUILayout.Label("── 叠层类型 ──");
+            GUILayout.Label("── Overlay Type ──");
             _selectedOverlayIndex = GUILayout.SelectionGrid(
                 _selectedOverlayIndex, _overlayTypeNames, 1);
             _selectedOverlayType = _selectedOverlayIndex switch
@@ -108,69 +108,69 @@ namespace Gameplay.Data
             GUILayout.Space(6);
 
             // ── Manual Scan ──
-            GUILayout.Label("── 手动 Scan ──");
-            GUILayout.Label($"已选节点: {_selectedNodeIds.Count}");
+            GUILayout.Label("── Manual Scan ──");
+            GUILayout.Label($"Selected nodes: {_selectedNodeIds.Count}");
             GUILayout.BeginHorizontal();
             var oldBg = GUI.backgroundColor;
             GUI.backgroundColor = Color.green;
             if (GUILayout.Button($"Scan! ({_selectedOverlayType})", GUILayout.Height(28)))
                 ScanSelectedNodes();
             GUI.backgroundColor = oldBg;
-            if (GUILayout.Button("清除选择", GUILayout.Height(28)))
+            if (GUILayout.Button("Clear selection", GUILayout.Height(28)))
                 ClearSelection();
             GUILayout.EndHorizontal();
 
             GUILayout.Space(6);
 
             // ── Quick shapes ──
-            GUILayout.Label("── 快速形状 ──");
-            if (GUILayout.Button("选中: 整行 #2"))
+            GUILayout.Label("── Quick Shapes ──");
+            if (GUILayout.Button("Select: row #2"))
                 SelectRow(2);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("选中: 整列 #2"))
+            if (GUILayout.Button("Select: column #2"))
                 SelectColumn(2);
-            if (GUILayout.Button("选中: 十字 (2,2)"))
+            if (GUILayout.Button("Select: cross (2,2)"))
                 SelectCross(2, 2);
             GUILayout.EndHorizontal();
 
             GUILayout.Space(10);
 
             // ── Reset ──
-            GUILayout.Label("── 重置 ──");
+            GUILayout.Label("── Reset ──");
             GUI.backgroundColor = Color.red;
-            if (GUILayout.Button("清零初始化", GUILayout.Height(28)))
+            if (GUILayout.Button("Full Reset", GUILayout.Height(28)))
                 ResetAll();
             GUI.backgroundColor = oldBg;
 
             GUILayout.Space(10);
 
             // ── 回合系统 ──
-            GUILayout.Label("── 回合系统 ──");
-            GUILayout.Label($"当前阶段: {_currentPhaseLabel}");
+            GUILayout.Label("── Turn System ──");
+            GUILayout.Label($"Current phase: {_currentPhaseLabel}");
             GUI.backgroundColor = Color.cyan;
-            if (GUILayout.Button("玩家回合结束 → EnemyTurn", GUILayout.Height(28)))
+            if (GUILayout.Button("End Player Turn → EnemyTurn", GUILayout.Height(28)))
                 _battleManager?.EndPlayerTurn();
             GUI.backgroundColor = oldBg;
 
             GUILayout.Space(10);
 
             // ── GA 入队测试 ──
-            GUILayout.Label("── GA 入队测试 ──");
+            GUILayout.Label("── GA Enqueue Test ──");
             foreach (var entry in _gaEntries)
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label($"{entry.Name}（{entry.Hint}）", GUILayout.Width(190));
-                if (GUILayout.Button("入队", GUILayout.Height(22)))
+                GUILayout.Label($"{entry.Name} ({entry.Hint})", GUILayout.Width(190));
+                if (GUILayout.Button("Enqueue", GUILayout.Height(22)))
                 {
                     var action = entry.Build();
                     if (action != null && _battleManager != null)
                     {
                         _battleManager.ActionQueue.Enqueue(action);
-                        _lastAction = $"{entry.Name} 已入队";
+                        _lastAction = $"{entry.Name} enqueued";
                     }
                     else
                     {
-                        _lastAction = $"{entry.Name} 入队失败（参数不足）";
+                        _lastAction = $"{entry.Name} enqueue failed (insufficient params)";
                     }
                 }
                 GUILayout.EndHorizontal();
@@ -179,8 +179,8 @@ namespace Gameplay.Data
             GUILayout.Space(4);
 
             // ── 队列控制 ──
-            GUILayout.Label("── 队列控制 ──");
-            if (GUILayout.Button("插队测试（选2节点）", GUILayout.Height(24)))
+            GUILayout.Label("── Queue Control ──");
+            if (GUILayout.Button("InsertFront test (pick 2 nodes)", GUILayout.Height(24)))
                 EnqueueInsertFrontTest();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Pause", GUILayout.Height(24)))
@@ -194,17 +194,17 @@ namespace Gameplay.Data
             GUILayout.Space(10);
 
             // ── Status ──
-            GUILayout.Label("── 状态 ──");
+            GUILayout.Label("── Status ──");
             var model = _battleFieldController.Model;
             int detectedCount = model.NodeModels.Count(n => n.InfoState == InfoState.Detected);
             int destroyedCount = model.NodeModels.Count(n => n.IsDestroyed);
             int totalCores = model.NodeModels.Sum(n => n.TotalCoreCount);
-            GUILayout.Label($"Detected: {detectedCount} / 25");
-            GUILayout.Label($"Destroyed: {destroyedCount} / 25");
+            GUILayout.Label($"Detected: {detectedCount} / {model.NodeModels.Length}");
+            GUILayout.Label($"Destroyed: {destroyedCount} / {model.NodeModels.Length}");
             GUILayout.Label($"Total Cores: {totalCores}");
 
             if (!string.IsNullOrEmpty(_lastAction))
-                GUILayout.Label($"最近: {_lastAction}");
+                GUILayout.Label($"Last: {_lastAction}");
 
             GUILayout.EndVertical();
             GUI.DragWindow();
@@ -221,11 +221,11 @@ namespace Gameplay.Data
             var oldBg = GUI.backgroundColor;
 
             GUI.backgroundColor = _gridMode == GridMode.SelectForScan ? Color.cyan : Color.gray;
-            if (GUILayout.Button("Scan 选择模式", GUILayout.Height(24)))
+            if (GUILayout.Button("Scan Select Mode", GUILayout.Height(24)))
                 _gridMode = GridMode.SelectForScan;
 
             GUI.backgroundColor = _gridMode == GridMode.PlaceCore ? Color.yellow : Color.gray;
-            if (GUILayout.Button("Core 放置模式", GUILayout.Height(24)))
+            if (GUILayout.Button("Core Placement Mode", GUILayout.Height(24)))
                 _gridMode = GridMode.PlaceCore;
 
             GUI.backgroundColor = oldBg;
@@ -244,27 +244,29 @@ namespace Gameplay.Data
                 GUILayout.FlexibleSpace();
                 _coreIsReal = GUILayout.Toggle(_coreIsReal, "Real");
                 GUILayout.EndHorizontal();
-                GUILayout.Label($"下次 CoreId: {_nextCoreId}  |  左键=添加  |  右键=移除");
+                GUILayout.Label($"Next CoreId: {_nextCoreId}  |  LMB=add  |  RMB=remove");
             }
             else
             {
-                GUILayout.Label($"已选中 {_selectedNodeIds.Count} 个节点  |  点击节点切换选中");
+                GUILayout.Label($"Selected {_selectedNodeIds.Count} nodes  |  click node to toggle");
             }
 
             GUILayout.Space(4);
 
-            // ── 5x5 Grid ──
+            // ── N x N Grid ──
             var model = _battleFieldController.Model;
-            float cellSize = 50f;
+            int rows = BoardGeometry.GridRows;
+            int cols = BoardGeometry.GridCols;
+            float cellSize = Mathf.Clamp(220f / cols, 22f, 50f);
             float gap = 3f;
 
-            for (int row = 0; row < 5; row++)
+            for (int row = 0; row < rows; row++)
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Space(10);
-                for (int col = 0; col < 5; col++)
+                for (int col = 0; col < cols; col++)
                 {
-                    int nodeId = row * 5 + col;
+                    int nodeId = BoardGeometry.RowColToId(row, col);
                     var node = model.GetNode(nodeId);
                     bool isSelected = _selectedNodeIds.Contains(nodeId);
 
@@ -291,9 +293,9 @@ namespace Gameplay.Data
 
             // ── Batch operations ──
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("全部刷新视觉"))
+            if (GUILayout.Button("Refresh All Visuals"))
                 RefreshAllViews();
-            if (GUILayout.Button("清空全部 Core"))
+            if (GUILayout.Button("Clear All Cores"))
                 ClearAllCores();
             GUILayout.EndHorizontal();
 
@@ -353,7 +355,7 @@ namespace Gameplay.Data
         {
             if (_selectedNodeIds.Count == 0)
             {
-                _lastAction = "未选择任何节点";
+                _lastAction = "No nodes selected";
                 return;
             }
 
@@ -369,7 +371,7 @@ namespace Gameplay.Data
                 model.AddScanArea(nodes, _selectedOverlayType, model.CountCoresInNodes(nodes));
             }
 
-            _lastAction = $"{_selectedOverlayType} Scan → {_selectedNodeIds.Count} 节点 [{string.Join(",", _selectedNodeIds)}]";
+            _lastAction = $"{_selectedOverlayType} Scan → {_selectedNodeIds.Count} nodes [{string.Join(",", _selectedNodeIds)}]";
             ClearSelection();
         }
 
@@ -381,14 +383,14 @@ namespace Gameplay.Data
         private void SelectRow(int row)
         {
             ClearSelection();
-            for (int col = 0; col < 5; col++)
+            for (int col = 0; col < BoardGeometry.GridCols; col++)
                 _selectedNodeIds.Add(BoardGeometry.RowColToId(row, col));
         }
 
         private void SelectColumn(int col)
         {
             ClearSelection();
-            for (int row = 0; row < 5; row++)
+            for (int row = 0; row < BoardGeometry.GridRows; row++)
                 _selectedNodeIds.Add(BoardGeometry.RowColToId(row, col));
         }
 
@@ -421,14 +423,14 @@ namespace Gameplay.Data
 
             var core = node.Cores.Last();
             _battleFieldController.Model.RemoveCore(nodeId, core.CoreId);
-            _lastAction = $"移除 Core#{core.CoreId} ← Node#{nodeId}";
+            _lastAction = $"Removed Core#{core.CoreId} ← Node#{nodeId}";
         }
 
         private void RefreshAllViews()
         {
             foreach (var view in _battleFieldView.NodeViews)
                 view.RefreshVisuals();
-            _lastAction = "已刷新全部视觉";
+            _lastAction = "All visuals refreshed";
         }
 
         private void ClearAllCores()
@@ -442,7 +444,7 @@ namespace Gameplay.Data
                     model.RemoveCore(i, cid);
             }
             _nextCoreId = 1;
-            _lastAction = "已清空全部 Core";
+            _lastAction = "All cores cleared";
         }
         #endregion
 
@@ -480,7 +482,7 @@ namespace Gameplay.Data
             var ids = _selectedNodeIds.Take(2).ToArray();
             _battleManager.ActionQueue.Enqueue(new TestCompositeAction(ids[0]));
             _battleManager.ActionQueue.Enqueue(new DamageNodeAction(new[] { ids[1] }));
-            _lastAction = $"插队测试: 主GA插入子Damage(节点{ids[0]})，尾Damage(节点{ids[1]})";
+            _lastAction = $"InsertFront test: main GA inserted child Damage(node {ids[0]}), tail Damage(node {ids[1]})";
         }
 
         private void ResetAll()
@@ -488,7 +490,7 @@ namespace Gameplay.Data
             _battleFieldController.Model.ResetAll();
             _nextCoreId = 1;
             ClearSelection();
-            _lastAction = "已清零初始化";
+            _lastAction = "Full reset done";
         }
         #endregion
 
@@ -498,7 +500,7 @@ namespace Gameplay.Data
             GUILayout.BeginVertical();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("载体:", GUILayout.Width(40));
+            GUILayout.Label("Target:", GUILayout.Width(40));
             if (GUILayout.Button("P0", GUILayout.Width(40))) _buffTargetPlayerId = 0;
             if (GUILayout.Button("P1", GUILayout.Width(40))) _buffTargetPlayerId = 1;
             GUILayout.Label($"→ {_buffTargetPlayerId}");
@@ -506,34 +508,34 @@ namespace Gameplay.Data
 
             GUILayout.Space(6);
 
-            GUILayout.Label("── AddBuff（程序构建示例）──");
+            GUILayout.Label("── AddBuff (program-built samples) ──");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("+ 回合结束抽1\n(触发1次)"))
+            if (GUILayout.Button("+ Draw 1 on turn end\n(1 trigger)"))
                 AddSampleBuff(BuildTriggerBuffSample());
-            if (GUILayout.Button("+ 持续2回合\n(可叠加)"))
+            if (GUILayout.Button("+ Lasts 2 turns\n(stackable)"))
                 AddSampleBuff(BuildTickBuffSample());
             GUILayout.EndHorizontal();
 
-            if (GUILayout.Button("RemoveBuff（移除第一个）"))
+            if (GUILayout.Button("RemoveBuff (remove first)"))
                 RemoveFirstBuff();
             if (GUILayout.Button("ClearScope(Battle)"))
             {
                 _battleManager?.BuffManager?.ClearScope(BuffScope.Battle);
-                _lastAction = "ClearScope(Battle) 已调用";
+                _lastAction = "ClearScope(Battle) called";
             }
 
             GUILayout.Space(6);
 
-            GUILayout.Label("── 触发模拟（经 BuffEventHandler）──");
-            if (GUILayout.Button("发布 PlayerTurnEnded"))
+            GUILayout.Label("── Trigger Simulation (via BuffEventHandler) ──");
+            if (GUILayout.Button("Publish PlayerTurnEnded"))
                 _battleManager?.BuffManager?.EventHandler?.Publish(BuffEvent.PlayerTurnEnded);
-            if (GUILayout.Button("发布 CardPlayed"))
+            if (GUILayout.Button("Publish CardPlayed"))
                 _battleManager?.BuffManager?.EventHandler?.Publish(BuffEvent.CardPlayed);
 
             GUILayout.Space(6);
 
-            GUILayout.Label("── 查询 ──");
-            if (GUILayout.Button("Log Buffs 列表"))
+            GUILayout.Label("── Query ──");
+            if (GUILayout.Button("Log Buff List"))
                 LogBuffs();
 
             GUILayout.EndVertical();
@@ -544,8 +546,8 @@ namespace Gameplay.Data
         private BuffDataSo BuildTriggerBuffSample()
         {
             var so = ScriptableObject.CreateInstance<BuffDataSo>();
-            so.BuffName = "测试：回合结束抽牌";
-            so.BuffDescription = "回合结束时抽 1 张（1 次）";
+            so.BuffName = "Test: Draw on Turn End";
+            so.BuffDescription = "Draws 1 card when your turn ends (1 charge)";
             so.TriggerResponder = new BuffResponder { Event = BuffEvent.PlayerTurnEnded, Count = 1 };
             so.Effects.Add(new DrawCardPayload());
             return so;
@@ -555,8 +557,8 @@ namespace Gameplay.Data
         private BuffDataSo BuildTickBuffSample()
         {
             var so = ScriptableObject.CreateInstance<BuffDataSo>();
-            so.BuffName = "测试：持续 2 回合";
-            so.BuffDescription = "回合结束扣 1 点寿命（可叠加）";
+            so.BuffName = "Test: Lasts 2 Turns";
+            so.BuffDescription = "Loses 1 lifetime when your turn ends (stackable)";
             so.MaxStack = 0;
             so.TickResponder = new BuffResponder { Event = BuffEvent.PlayerTurnEnded, Count = 2 };
             return so;
@@ -567,7 +569,7 @@ namespace Gameplay.Data
             var manager = _battleManager?.BuffManager;
             if (manager == null)
             {
-                _lastAction = "BuffManager 未就绪";
+                _lastAction = "BuffManager not ready";
                 return;
             }
             manager.AddBuff(data.CreateRuntime(_buffTargetPlayerId, _buffTargetPlayerId), BuffScope.Battle);
@@ -581,7 +583,7 @@ namespace Gameplay.Data
             var buffs = manager.GetBuffs(_buffTargetPlayerId);
             if (buffs.Count == 0)
             {
-                _lastAction = $"P{_buffTargetPlayerId} 无 buff";
+                _lastAction = $"P{_buffTargetPlayerId} has no buffs";
                 return;
             }
             manager.RemoveBuff(buffs[0]);
@@ -616,7 +618,7 @@ namespace Gameplay.Data
                 ctx.Queue.InsertFront(new DamageNodeAction(new[] { _childNodeId }));
                 return UniTask.FromResult(new GameActionResult(
                     GameActionResult.Kind.Success,
-                    $"测试主GA：已前端插入子 DamageNodeAction(节点 {_childNodeId})"));
+                    $"Test main GA: inserted child DamageNodeAction at front (node {_childNodeId})"));
             }
         }
     }

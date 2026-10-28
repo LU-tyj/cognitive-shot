@@ -55,7 +55,7 @@ namespace UI.Buff
                     foreach (var buff in buffs)
                     {
                         if (builder.Length > 0) builder.Append('\n');
-                        builder.Append(buff.Data.BuffName).Append("：").Append(buff.Data.BuffDescription);
+                        builder.Append(buff.Data.BuffName).Append(": ").Append(buff.Data.BuffDescription);
                         if (buff.TickResponder != null && buff.TickResponder.Remaining > 0)
                             builder.Append(" ×").Append(buff.TickResponder.Remaining);
                     }

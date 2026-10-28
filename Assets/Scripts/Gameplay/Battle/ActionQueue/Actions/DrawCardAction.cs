@@ -26,12 +26,12 @@ namespace Gameplay.Battle.ActionQueue.Actions
 
             if (drawn == 0)
                 return UniTask.FromResult(new GameActionResult(
-                    GameActionResult.Kind.Skipped, "牌库为空，抽牌失败"));
+                    GameActionResult.Kind.Skipped, "Deck empty, draw failed"));
 
             bool partial = drawn < _count;
             return UniTask.FromResult(new GameActionResult(
                 partial ? GameActionResult.Kind.Skipped : GameActionResult.Kind.Success,
-                partial ? $"牌库提前耗尽，仅抽 {drawn}/{_count} 张" : $"抽牌 {drawn} 张"));
+                partial ? $"Deck ran out early, drew only {drawn}/{_count}" : $"Drew {drawn} cards"));
         }
     }
 }

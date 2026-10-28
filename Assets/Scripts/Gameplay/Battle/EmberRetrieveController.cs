@@ -141,7 +141,7 @@ namespace Gameplay.Battle
             if (_panel != null) return true;
             if (_panelPrefab == null || _canvas == null)
             {
-                Debug.LogError("[EmberRetrieveController] 请配置 ShowCardPanel Prefab 和 Canvas", this);
+                Debug.LogError("[EmberRetrieveController] Please configure ShowCardPanel Prefab and Canvas", this);
                 return false;
             }
 

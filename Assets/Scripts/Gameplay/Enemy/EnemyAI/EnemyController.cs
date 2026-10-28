@@ -41,7 +41,7 @@ namespace Gameplay.Enemy.EnemyAI
         {
             if (_data == null)
             {
-                Debug.LogWarning("[EnemyController] 未配置 EnemyAIDataSo，跳过本回合意图");
+                Debug.LogWarning("[EnemyController] EnemyAIDataSo not configured, skipping this turn's intent");
                 return;
             }
             if (_runtime == null && !TryBuildRuntime()) return;
@@ -59,7 +59,7 @@ namespace Gameplay.Enemy.EnemyAI
             if (battleManager == null || battleManager.BattlefieldModel == null ||
                 battleManager.ProbabilityManager == null || battleManager.ActionQueue == null)
             {
-                Debug.LogWarning("[EnemyController] BattleManager 未就绪，跳过本回合意图");
+                Debug.LogWarning("[EnemyController] BattleManager not ready, skipping this turn's intent");
                 return false;
             }
 

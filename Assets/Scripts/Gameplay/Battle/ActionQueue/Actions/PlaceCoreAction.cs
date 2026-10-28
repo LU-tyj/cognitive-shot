@@ -38,7 +38,7 @@ namespace Gameplay.Battle.ActionQueue.Actions
                 foreach (var buff in _buffs)
                     manager.AddBuff(buff.CreateRuntime(_owner, _owner, coreId), BuffScope.Battle);
             }
-            return UniTask.FromResult(new GameActionResult(GameActionResult.Kind.Success, "核心与绑定 Buff 已放置"));
+            return UniTask.FromResult(new GameActionResult(GameActionResult.Kind.Success, "Core and bound buffs placed"));
         }
     }
 }

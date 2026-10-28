@@ -24,7 +24,7 @@ namespace Gameplay.Battle.ActionQueue.Actions
         {
             Managers.CardManager.Instance.GainCard(_template, _count);
             return UniTask.FromResult(new GameActionResult(
-                GameActionResult.Kind.Success, $"获得 {_count} 张 {_template.CardName}"));
+                GameActionResult.Kind.Success, $"Gained {_count}x {_template.CardName}"));
         }
     }
 }

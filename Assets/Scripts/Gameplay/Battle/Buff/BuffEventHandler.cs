@@ -20,7 +20,7 @@ namespace Gameplay.Battle.Buff
             var data = eventData != null ? eventData : Resources.Load<BuffEventDataSo>(DataPath);
             if (data == null)
             {
-                Debug.LogWarning($"[BuffEventHandler] 未配置配对表且未找到 {DataPath}，使用五个标准领域事件映射");
+                Debug.LogWarning($"[BuffEventHandler] No pairing table configured and {DataPath} not found; using five standard domain event mappings");
                 _subscriptions[BuffEvent.CardPlayed] = BuffEventSubscription.Create(typeof(CardPlayedEvent), BuffEvent.CardPlayed, manager);
                 _subscriptions[BuffEvent.PlayerTurnStarted] = BuffEventSubscription.Create(typeof(PlayerTurnStartedEvent), BuffEvent.PlayerTurnStarted, manager);
                 _subscriptions[BuffEvent.PlayerTurnEnded] = BuffEventSubscription.Create(typeof(PlayerTurnEndedEvent), BuffEvent.PlayerTurnEnded, manager);
@@ -34,12 +34,12 @@ namespace Gameplay.Battle.Buff
                 var type = Type.GetType(mapping.TypeName);
                 if (type == null || !type.IsValueType || !typeof(IEvent).IsAssignableFrom(type))
                 {
-                    Debug.LogWarning($"[BuffEventHandler] 事件类型不可用：{mapping.Event} → {mapping.TypeName}");
+                    Debug.LogWarning($"[BuffEventHandler] Event type unavailable: {mapping.Event} → {mapping.TypeName}");
                     continue;
                 }
                 if (_subscriptions.TryGetValue(mapping.Event, out var previous))
                 {
-                    Debug.LogWarning($"[BuffEventHandler] 重复的 {mapping.Event} 配对，仅保留最后一行");
+                    Debug.LogWarning($"[BuffEventHandler] Duplicate {mapping.Event} pairing, keeping only the last row");
                     previous.Unsubscribe();   // 被覆盖的订阅必须退订，否则成幽灵订阅（双重 Dispatch + Dispose 漏网）
                 }
                 _subscriptions[mapping.Event] = BuffEventSubscription.Create(type, mapping.Event, manager);

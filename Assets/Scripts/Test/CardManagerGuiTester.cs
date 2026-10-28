@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Data.Card;
 using Gameplay.Card.Zones;
 using Managers;
@@ -6,26 +8,28 @@ using UnityEngine;
 namespace Test
 {
     /// <summary>
-    /// CardManager 的 IMGUI 调试面板：挂在任意 GameObject 上即可，无需按钮接线。
-    /// 开始时向牌库注入 Inject Count 张 Deck Card（相同卡）。
+    /// CardManager IMGUI debug panel: attach to any GameObject, no button wiring needed.
+    /// Injects extra cards (on top of DefaultCardManagerConfig's InitialDeck) into the deck
+    /// at Start, before the battle begins.
     /// </summary>
     public class CardManagerGuiTester : MonoBehaviour
     {
-        [SerializeField] private CardDataSo _deckCard;
-        [SerializeField] private int _injectCount = 15;
+        [Serializable]
+        public struct CardInjectionEntry
+        {
+            public CardDataSo Card;
+            [Min(0)] public int Count;
+        }
+
+        [SerializeField] private List<CardInjectionEntry> _extraCards = new();
 
         private Rect _panelRect = new Rect(630, 10, 260, 300);
 
         private void Start()
         {
-            if (_deckCard == null)
-            {
-                Debug.LogError("[CardManagerGuiTester] Deck Card 未配置，无法注入牌库", this);
-                return;
-            }
             if (CardManager.Instance == null)
             {
-                Debug.LogError("[CardManagerGuiTester] 场景中未找到 CardManager，无法注入牌库", this);
+                Debug.LogError("[CardManagerGuiTester] CardManager not found in scene, cannot inject extra cards", this);
                 return;
             }
 
@@ -34,7 +38,7 @@ namespace Test
 
         private void OnGUI()
         {
-            _panelRect = GUILayout.Window(2, _panelRect, DrawCardPanel, "卡牌管理");
+            _panelRect = GUILayout.Window(20, _panelRect, DrawCardPanel, "Card Management");
         }
 
         private void DrawCardPanel(int windowId)
@@ -44,54 +48,54 @@ namespace Test
 
             GUILayout.BeginVertical();
 
-            // ── 状态 ──
-            GUILayout.Label("── 状态 ──");
+            // ── Status ──
+            GUILayout.Label("── Status ──");
             if (manager == null)
             {
-                GUILayout.Label("CardManager 未找到（持久场景未加载？）");
+                GUILayout.Label("CardManager not found (persistent scene not loaded?)");
             }
             else
             {
-                GUILayout.Label($"牌库 {manager.DeckCount} | 手牌 {manager.HandCount}/{manager.MaxHandSize}");
-                GUILayout.Label($"弃牌 {manager.DiscardCount} | 已打出 {manager.PlayedCount}");
+                GUILayout.Label($"Deck {manager.DeckCount} | Hand {manager.HandCount}/{manager.MaxHandSize}");
+                GUILayout.Label($"Discard {manager.DiscardCount} | Played {manager.PlayedCount}");
                 if (battleManager == null)
-                    GUILayout.Label("余烬 —（BattleManager 未加载，余烬不可用）");
+                    GUILayout.Label("Ember - (BattleManager not loaded, ember unavailable)");
                 else
-                    GUILayout.Label($"余烬 {battleManager.Ember}（取回需 {battleManager.RetrieveCost}）");
+                    GUILayout.Label($"Ember {battleManager.Ember} (retrieve costs {battleManager.RetrieveCost})");
             }
 
             GUILayout.Space(8);
 
             if (manager != null)
             {
-                // ── 牌库 ──
-                GUILayout.Label("── 牌库 ──");
+                // ── Deck ──
+                GUILayout.Label("── Deck ──");
                 var oldBg = GUI.backgroundColor;
                 GUI.backgroundColor = Color.cyan;
-                if (GUILayout.Button($"注入 {_injectCount} 张", GUILayout.Height(24)))
+                if (GUILayout.Button("Inject Extra Cards", GUILayout.Height(24)))
                     InjectCards();
                 GUI.backgroundColor = oldBg;
-                if (GUILayout.Button("InitBattle（回洗+抽 5）", GUILayout.Height(24)))
+                if (GUILayout.Button("InitBattle (reshuffle + draw 5)", GUILayout.Height(24)))
                     manager.InitBattle();
-                if (GUILayout.Button("抽牌", GUILayout.Height(24)))
+                if (GUILayout.Button("Draw", GUILayout.Height(24)))
                     manager.DrawCard();
-                if (GUILayout.Button("得子弹", GUILayout.Height(24)))
+                if (GUILayout.Button("Gain Bullet", GUILayout.Height(24)))
                     manager.GainBullet();
 
                 GUILayout.Space(6);
 
-                // ── 手牌 / 弃牌堆 ──
-                GUILayout.Label("── 手牌 / 弃牌堆 ──");
+                // ── Hand / Discard ──
+                GUILayout.Label("── Hand / Discard ──");
                 GUI.backgroundColor = Color.green;
-                if (GUILayout.Button("消耗手牌第一张", GUILayout.Height(24)))
+                if (GUILayout.Button("Consume first hand card", GUILayout.Height(24)))
                     ConsumeFirstCard();
-                if (GUILayout.Button("打出手牌第一张", GUILayout.Height(24)))
+                if (GUILayout.Button("Play first hand card", GUILayout.Height(24)))
                     PlayFirstCard();
                 GUI.backgroundColor = oldBg;
-                if (GUILayout.Button("刷新可打状态", GUILayout.Height(24)))
+                if (GUILayout.Button("Refresh playable", GUILayout.Height(24)))
                     RefreshPlayable();
                 GUI.backgroundColor = Color.magenta;
-                if (GUILayout.Button("取回弃牌堆第一张", GUILayout.Height(24)))
+                if (GUILayout.Button("Retrieve first discard", GUILayout.Height(24)))
                     RetrieveFirstDiscardCard();
                 GUI.backgroundColor = oldBg;
             }
@@ -103,11 +107,15 @@ namespace Test
         private void InjectCards()
         {
             var manager = CardManager.Instance;
-            if (manager == null || _deckCard == null) return;
+            if (manager == null) return;
 
-            for (int i = 0; i < _injectCount; i++)
-                manager.AddCardToDeck(_deckCard);
-            Debug.Log($"[CardManagerGuiTester] 已向牌库注入 {_injectCount} 张 {_deckCard.CardName}（牌库 {manager.DeckCount} 张）");
+            foreach (var entry in _extraCards)
+            {
+                if (entry.Card == null || entry.Count <= 0) continue;
+                for (int i = 0; i < entry.Count; i++)
+                    manager.AddCardToDeck(entry.Card);
+                Debug.Log($"[CardManagerGuiTester] Injected {entry.Count}x {entry.Card.CardName} into deck (deck {manager.DeckCount} cards)");
+            }
         }
 
         private void ConsumeFirstCard()
@@ -115,7 +123,7 @@ namespace Test
             var manager = CardManager.Instance;
             if (manager == null || manager.HandCount == 0)
             {
-                Debug.LogWarning("[CardManagerGuiTester] 手牌为空，无法消耗");
+                Debug.LogWarning("[CardManagerGuiTester] Hand is empty, cannot consume");
                 return;
             }
 
@@ -127,12 +135,12 @@ namespace Test
             var handView = FindFirstObjectByType<HandView>();
             if (handView == null)
             {
-                Debug.LogWarning("[CardManagerGuiTester] 场景中未找到 HandView，无法刷新可打状态");
+                Debug.LogWarning("[CardManagerGuiTester] HandView not found in scene, cannot refresh playable state");
                 return;
             }
 
             handView.RefreshPlayable();
-            Debug.Log($"[CardManagerGuiTester] 手动刷新可打状态完成（手牌 {CardManager.Instance?.HandCount ?? 0} 张）");
+            Debug.Log($"[CardManagerGuiTester] Manual playable refresh done (hand {CardManager.Instance?.HandCount ?? 0} cards)");
         }
 
         private void PlayFirstCard()
@@ -140,7 +148,7 @@ namespace Test
             var manager = CardManager.Instance;
             if (manager == null || manager.HandCount == 0)
             {
-                Debug.LogWarning("[CardManagerGuiTester] 手牌为空，无法打出");
+                Debug.LogWarning("[CardManagerGuiTester] Hand is empty, cannot play");
                 return;
             }
 
@@ -153,7 +161,7 @@ namespace Test
             var manager = CardManager.Instance;
             if (battleManager == null || manager == null || manager.DiscardCount == 0)
             {
-                Debug.LogWarning("[CardManagerGuiTester] 弃牌堆为空或 BattleManager 不存在，无法取回");
+                Debug.LogWarning("[CardManagerGuiTester] Discard pile is empty or BattleManager missing, cannot retrieve");
                 return;
             }
 

@@ -19,7 +19,7 @@ namespace Gameplay.Card.CardUIShowPanel
         {
             if (cards == null)
             {
-                Debug.LogError("[CardUIShowPanelModel] SetCards 收到 null");
+                Debug.LogError("[CardUIShowPanelModel] SetCards received null");
                 return;
             }
 

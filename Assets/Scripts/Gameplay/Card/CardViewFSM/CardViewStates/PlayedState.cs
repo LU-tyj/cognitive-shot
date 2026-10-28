@@ -10,7 +10,7 @@ namespace Gameplay.Card.FSM
     {
         public override void OnEnter()
         {
-            Debug.Log("进入 PlayState");
+            Debug.Log("Entering PlayState");
             base.OnEnter();
             Owner.SetPlayed();
             Owner.NotifyPlayRequested();
@@ -19,7 +19,7 @@ namespace Gameplay.Card.FSM
 
         public override void OnExit()
         {
-            Debug.Log("离开 PlayState");
+            Debug.Log("Leaving PlayState");
         }
     }
 }

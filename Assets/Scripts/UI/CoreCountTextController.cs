@@ -18,7 +18,7 @@ public class CoreCountTextController : MonoBehaviour
         if (_battleManager == null) _battleManager = BattleManager.Instance;
         if (_battleManager == null)
         {
-            Debug.LogError("[CoreCountTextController] 场景中未找到 BattleManager，无法显示核心数量", this);
+            Debug.LogError("[CoreCountTextController] BattleManager not found in scene, cannot display core counts", this);
             yield break;
         }
 

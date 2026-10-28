@@ -27,18 +27,18 @@ namespace Gameplay.Battle.ActionQueue.Actions
                     if (node.Row == center.Row + dr[i] && node.Col == center.Col + dc[i] && !node.IsDestroyed)
                         candidates.Add(node.NodeId);
             if (candidates.Count == 0)
-                return new GameActionResult(GameActionResult.Kind.Skipped, "死亡位置无合法相邻节点");
+                return new GameActionResult(GameActionResult.Kind.Skipped, "No valid adjacent nodes at death location");
             if (_kind == CoreDeathEffectKind.BombardRandomAdjacent)
             {
                 if (RandomManager.Instance == null)
-                    return new GameActionResult(GameActionResult.Kind.Skipped, "玩法随机源不可用");
+                    return new GameActionResult(GameActionResult.Kind.Skipped, "Gameplay random source unavailable");
                 int index = RandomManager.Instance.GetNextInt(RngSystem.BuffTarget, 0, candidates.Count);
                 return await new DamageNodeAction(new[] { candidates[index] }, _owner).ExecuteAsync(ctx);
             }
             // 探查 reports each neighbor separately rather than an aggregated scan count.
             foreach (int id in candidates)
                 await new ScanNodeAction(new[] { id }, OverlayType.Ephemeral, presenceOnly: true).ExecuteAsync(ctx);
-            return new GameActionResult(GameActionResult.Kind.Success, "四邻节点已逐个探查");
+            return new GameActionResult(GameActionResult.Kind.Success, "Four adjacent nodes scanned one by one");
         }
     }
 }

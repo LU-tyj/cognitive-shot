@@ -38,10 +38,13 @@ namespace Gameplay.Data
 
         #region Public API
         /// <summary>由 BattleFieldController 在 Awake 时调用。View 只创建视觉网格，不创建 Model、不订阅 EventBus。</summary>
-        public void Initialize(BattleFieldModel model, int localPlayerId)
+        public void Initialize(BattleFieldModel model, int localPlayerId, BattleFieldConfig config)
         {
             Model = model;
             _localPlayerId = localPlayerId;
+            _config = config;
+
+            FitGridLayout();
 
             BoardGeometry.GridRows = _config.GridRows;
             BoardGeometry.GridCols = _config.GridCols;
@@ -298,6 +301,25 @@ namespace Gameplay.Data
         #endregion
 
         #region 辅助方法
+        /// <summary>按容器尺寸自适应格子大小并居中网格，使任意 N×N 都完整落在战场框内。</summary>
+        private void FitGridLayout()
+        {
+            if (_gridContainer == null) return;
+
+            var rect = _gridContainer.rect;
+            if (rect.width > 0f && rect.height > 0f)
+            {
+                const float padding = 40f;
+                float maxCellByWidth = (rect.width - padding * 2f - (_config.GridCols - 1) * _config.CellSpacing) / _config.GridCols;
+                float maxCellByHeight = (rect.height - padding * 2f - (_config.GridRows - 1) * _config.CellSpacing) / _config.GridRows;
+                _config.CellSize = Mathf.Max(24f, Mathf.Min(_config.CellSize, Mathf.Min(maxCellByWidth, maxCellByHeight)));
+            }
+
+            float totalWidth = _config.GridCols * _config.CellSize + (_config.GridCols - 1) * _config.CellSpacing;
+            float totalHeight = _config.GridRows * _config.CellSize + (_config.GridRows - 1) * _config.CellSpacing;
+            _config.GridOrigin = new Vector2(-totalWidth / 2f + _config.CellSize / 2f, totalHeight / 2f - _config.CellSize / 2f);
+        }
+
         private Sprite GetOverlaySpriteByType(OverlayType type) => type switch
         {
             OverlayType.Ephemeral => _config.PencilStrokeSprite,

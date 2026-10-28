@@ -34,7 +34,7 @@ namespace Data.Buff
             {
                 offset = 1;
                 names = new string[s_names.Length + 1];
-                names[0] = string.IsNullOrEmpty(property.stringValue) ? "(未选择)" : $"缺失: {property.stringValue}";
+                names[0] = string.IsNullOrEmpty(property.stringValue) ? "(None)" : $"Missing: {property.stringValue}";
                 Array.Copy(s_names, 0, names, 1, s_names.Length);
             }
 

@@ -42,12 +42,12 @@ namespace Gameplay.Target
         {
             if (_context != null)
             {
-                Debug.LogWarning("[TargetSelector] 已有选择会话进行中，拒绝新会话");
+                Debug.LogWarning("[TargetSelector] A targeting session is already in progress, rejecting new session");
                 return UniTask.FromCanceled<TargetResult>();
             }
             if (!_adapters.TryGetValue(request.Source.TargetType, out var adapter))
             {
-                Debug.LogWarning($"[TargetSelector] 未注册 {request.Source.TargetType} 的视图适配器，拒绝会话");
+                Debug.LogWarning($"[TargetSelector] No view adapter registered for {request.Source.TargetType}, rejecting session");
                 return UniTask.FromCanceled<TargetResult>();
             }
 
@@ -63,13 +63,13 @@ namespace Gameplay.Target
             if (ShouldEnableMask(request.Reason, request.HasCost))
             {
                 ShowMask();
-                Debug.Log("[TargetSelector] 显示选择遮罩");
+                Debug.Log("[TargetSelector] Showing selection overlay");
             }
 
             if (ShouldShowArrow(request.Reason, request.Source))
             {
                 ShowArrow(request.ArrowOrigin);
-                Debug.Log("[TargetSelector] 显示箭头");
+                Debug.Log("[TargetSelector] Showing arrows");
             }
 
             return _tcs.Task;

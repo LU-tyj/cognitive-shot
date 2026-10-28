@@ -518,6 +518,7 @@ Transform:
   - {fileID: 1656895285}
   - {fileID: 998338817}
   - {fileID: 69506790}
+  - {fileID: 1722270319}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &246708139
@@ -2837,8 +2838,51 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8c8dd0ba6987b4cfe8689a92e20c3924, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Test.CardManagerGuiTester
-  _deckCard: {fileID: 11400000, guid: 0ddc9741d6fab48b6bbbc9d82360108f, type: 2}
-  _injectCount: 15
+  _extraCards: []
+--- !u!1 &1722270318
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1722270319}
+  - component: {fileID: 1722270320}
+  m_Layer: 0
+  m_Name: PrototypeSetup
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1722270319
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1722270318}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 157990239}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1722270320
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1722270318}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48290019073f64febb39a72fd92545e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Prototype.PrototypeSetupController
 --- !u!1 &1723178445
 GameObject:
   m_ObjectHideFlags: 0
@@ -3485,7 +3529,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Gameplay.Enemy.EnemyAI.EnemyIntentDisplay
   _intentText: {fileID: 867748750}
   _battleFieldView: {fileID: 1296017526}
-  _showDuration: 1.5
+  _showDuration: 2
   _scanColor: {r: 0.35, g: 0.7, b: 1, a: 1}
   _damageColor: {r: 1, g: 0.4, b: 0.4, a: 1}
   _moveColor: {r: 0.9, g: 0.9, b: 0.4, a: 1}

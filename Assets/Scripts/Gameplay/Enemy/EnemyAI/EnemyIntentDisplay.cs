@@ -139,10 +139,10 @@ namespace Gameplay.Enemy.EnemyAI
 
         private static string LabelFor(IntentType type) => type switch
         {
-            IntentType.Scan => "侦察",
-            IntentType.Damage => "攻击",
-            IntentType.Move => "移动",
-            _ => "特殊",
+            IntentType.Scan => "Scan",
+            IntentType.Damage => "Attack",
+            IntentType.Move => "Move",
+            _ => "Special",
         };
 
         private Color ColorFor(IntentType type) => type switch

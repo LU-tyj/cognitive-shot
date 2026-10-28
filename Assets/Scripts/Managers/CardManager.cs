@@ -67,7 +67,7 @@ namespace Managers
 
             if (_config == null)
             {
-                Debug.LogError("[CardManager] 未配置 CardManagerConfig，所有卡牌操作将被拒绝", this);
+                Debug.LogError("[CardManager] CardManagerConfig not configured; all card operations will be rejected", this);
                 return;
             }
 
@@ -75,7 +75,7 @@ namespace Managers
 
             if (RandomManager.Instance == null)
             {
-                Debug.LogError("[CardManager] 场景中未找到 RandomManager，洗牌等随机操作将不可用", this);
+                Debug.LogError("[CardManager] RandomManager not found in scene; shuffle and other random operations unavailable", this);
             }
             else if (_config.RngSeed != 0 && !RandomManager.Instance.HasSeed)
             {
@@ -98,7 +98,7 @@ namespace Managers
                 }
             }
 
-            Debug.Log($"[CardManager] 初始牌库已加载 {loaded} 张卡");
+            Debug.Log($"[CardManager] Initial deck loaded: {loaded} cards");
 
             EventBus<CoresDeployedEvent>.Subscribe(_onCoresDeployed);
             EventBus<PlayerTurnStartedEvent>.Subscribe(_onPlayerTurnStarted);
@@ -187,7 +187,7 @@ namespace Managers
             {
                 _drawFailedCount++;
                 EventBus<DrawFailedEvent>.Publish(new DrawFailedEvent { FailedCount = _drawFailedCount });
-                Debug.Log($"[CardManager] 牌库为空，抽牌失败（第 {_drawFailedCount} 次）");
+                Debug.Log($"[CardManager] Deck empty, draw failed (attempt {_drawFailedCount})");
                 return false;
             }
 
@@ -203,7 +203,7 @@ namespace Managers
             if (!EnsureReady()) return;
             if (template == null)
             {
-                Debug.LogError("[CardManager] GainCard 收到 null 模板", this);
+                Debug.LogError("[CardManager] GainCard received a null template", this);
                 return;
             }
 
@@ -223,7 +223,7 @@ namespace Managers
 
             if (_config.BulletCard == null)
             {
-                Debug.LogError("[CardManager] Config 未配置 BulletCard，无法获得子弹", this);
+                Debug.LogError("[CardManager] Config has no BulletCard, cannot gain bullet", this);
                 return;
             }
 
@@ -333,7 +333,7 @@ namespace Managers
             if (!EnsureReady()) return;
             if (data == null)
             {
-                Debug.LogError("[CardManager] AddCardToDeck 收到 null 模板", this);
+                Debug.LogError("[CardManager] AddCardToDeck received a null template", this);
                 return;
             }
 
@@ -351,7 +351,7 @@ namespace Managers
         {
             if (_config == null)
             {
-                Debug.LogError("[CardManager] CardManagerConfig 未配置，操作被拒绝", this);
+                Debug.LogError("[CardManager] CardManagerConfig not configured, operation rejected", this);
                 return false;
             }
 
@@ -375,7 +375,7 @@ namespace Managers
                 card.CurrentZone = CardZone.Discard;
                 PublishZoneChanged(card.CardId, fromZone, CardZone.Discard);
                 PublishDiscarded(card, DiscardReason.Overflow);
-                Debug.Log($"[CardManager] 手牌已满，{card.CardName} 溢出进弃牌堆");
+                Debug.Log($"[CardManager] Hand full, {card.CardName} overflowed into discard");
             }
         }
 

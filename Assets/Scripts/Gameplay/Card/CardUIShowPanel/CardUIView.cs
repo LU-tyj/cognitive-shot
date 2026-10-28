@@ -158,9 +158,9 @@ namespace Gameplay.Card.CardUIShowPanel
 
         private static string TypeLabel(CardType type) => type switch
         {
-            CardType.Attack => "攻 击",
-            CardType.Skill => "技 能",
-            CardType.Power => "能 力",
+            CardType.Attack => "Attack",
+            CardType.Skill => "Skill",
+            CardType.Power => "Power",
             _ => string.Empty,
         };
 

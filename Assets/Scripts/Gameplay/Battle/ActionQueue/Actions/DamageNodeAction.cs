@@ -51,7 +51,7 @@ namespace Gameplay.Battle.ActionQueue.Actions
 
             return UniTask.FromResult(new GameActionResult(
                 GameActionResult.Kind.Success,
-                $"节点 [{string.Join(",", _nodeIds)}] 已摧毁{(hitCore ? "（命中核心）" : "")}",
+                $"Nodes [{string.Join(",", _nodeIds)}] destroyed{(hitCore ? " (core hit)" : "")}",
                 firstHitCoreNode, hitCore, wasDetected));
         }
     }

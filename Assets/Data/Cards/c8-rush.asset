@@ -10,11 +10,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 84499977c041482fb682a68fbc7f1398, type: 3}
-  m_Name: "c8 \u6025\u88AD"
+  m_Name: "c8 Rush"
   m_EditorClassIdentifier: Assembly-CSharp::Data.Card.CardDataSo
   _cardId: c8
-  _cardName: "\u6025\u88AD"
-  _cardDescription: "\u653B\u51FB 2 \u4E2A\u8282\u70B9"
+  _cardName: "Rush"
+  _cardDescription: "Attack 2 nodes."
   _cardIcon: {fileID: 21300000, guid: 6777982b4d7adf04887cd8a88fce5729, type: 3}
   _cardBack: {fileID: -306235182, guid: 54526c3284d494fbaa833ac0db32031e, type: 3}
   _baseCost: 0

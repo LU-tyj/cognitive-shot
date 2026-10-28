@@ -102,7 +102,7 @@ namespace Gameplay.Card.Runtime
                     finally { step.OnExit(); }
                 }
                 EnsureActive();
-                if (!TryCommitPlay(ctx, view, costs, battle, run)) throw new OperationCanceledException("出牌条件发生变化，请重新选择");
+                if (!TryCommitPlay(ctx, view, costs, battle, run)) throw new OperationCanceledException("Play conditions changed, please select again");
             }
             catch (OperationCanceledException)
             { if (!ctx.IsCommitted) { ctx.Payment.Cancel(); if (view != null && view.Model == ctx.PlayedCard) view.NotifyCancelled(); } }

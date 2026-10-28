@@ -38,12 +38,12 @@ namespace Test
             var manager = CardManager.Instance;
             if (controller == null)
             {
-                Debug.LogError("[CardUIShowPanelTester] 场景中未找到 CardUIShowPanelController，无法打开面板", this);
+                Debug.LogError("[CardUIShowPanelTester] CardUIShowPanelController not found in scene, cannot open panel", this);
                 return;
             }
             if (manager == null)
             {
-                Debug.LogError("[CardUIShowPanelTester] 场景中未找到 CardManager，无法打开面板", this);
+                Debug.LogError("[CardUIShowPanelTester] CardManager not found in scene, cannot open panel", this);
                 return;
             }
 
@@ -56,7 +56,7 @@ namespace Test
             var controller = Controller;
             if (controller == null)
             {
-                Debug.LogError("[CardUIShowPanelTester] 场景中未找到 CardUIShowPanelController，无法关闭面板", this);
+                Debug.LogError("[CardUIShowPanelTester] CardUIShowPanelController not found in scene, cannot close panel", this);
                 return;
             }
 
@@ -69,15 +69,15 @@ namespace Test
             var manager = CardManager.Instance;
             if (manager == null || _injectCard == null)
             {
-                Debug.LogError("[CardUIShowPanelTester] CardManager 或注入卡未配置，无法注入", this);
+                Debug.LogError("[CardUIShowPanelTester] CardManager or inject card not configured, cannot inject", this);
                 return;
             }
             if (_injectCard.IsTransient)
-                Debug.LogWarning("[CardUIShowPanelTester] 注入卡为瞬态卡，面板展示会被过滤，建议改用非瞬态卡", this);
+                Debug.LogWarning("[CardUIShowPanelTester] Injected card is transient; the panel filters it out, use a non-transient card instead", this);
 
             for (int i = 0; i < _injectCount; i++)
                 manager.AddCardToDeck(_injectCard);
-            Debug.Log($"[CardUIShowPanelTester] 已注入 {_injectCount} 张 {_injectCard.CardName}（牌库 {manager.DeckCount} 张）");
+            Debug.Log($"[CardUIShowPanelTester] Injected {_injectCount}x {_injectCard.CardName} (deck {manager.DeckCount} cards)");
         }
     }
 }

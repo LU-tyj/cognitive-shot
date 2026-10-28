@@ -28,7 +28,7 @@ namespace Gameplay.Battle.ActionQueue.Actions
                 pool.RemoveAt(index);
             }
             if (targets.Count == 0)
-                return UniTask.FromResult(new GameActionResult(GameActionResult.Kind.Success, "无合法随机节点"));
+                return UniTask.FromResult(new GameActionResult(GameActionResult.Kind.Success, "No valid random nodes"));
             IGameAction action = _scan
                 ? new ScanNodeAction(targets.ToArray(), OverlayType.Ephemeral)
                 : new DamageNodeAction(targets.ToArray(), _ownerPlayerId);

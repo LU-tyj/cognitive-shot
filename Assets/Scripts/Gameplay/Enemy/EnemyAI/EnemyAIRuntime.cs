@@ -70,7 +70,7 @@ namespace Gameplay.Enemy.EnemyAI
         {
             if (_currentChain == null || _currentChain.Turns.Count == 0)
             {
-                Debug.LogWarning("[EnemyAI] 行为链为空，跳过本回合意图");
+                Debug.LogWarning("[EnemyAI] Behavior chain is empty, skipping this turn's intent");
                 CurrentIntents = Array.Empty<EquippedIntent>();
                 PublishIntentShow();
                 return;
@@ -92,7 +92,7 @@ namespace Gameplay.Enemy.EnemyAI
             _pending = null;
             if (branch.Response == null || branch.Response.Turns == null || branch.Response.Turns.Count == 0)
             {
-                Debug.LogWarning($"[EnemyAI] 触发器 {branch.Trigger?.GetType().Name} 的响应链无效，忽略本次触发");
+                Debug.LogWarning($"[EnemyAI] Trigger {branch.Trigger?.GetType().Name} has invalid response chain, ignoring this trigger");
                 return false;
             }
 
@@ -183,7 +183,7 @@ namespace Gameplay.Enemy.EnemyAI
                 var action = intent.Step.Build(intent.LockedTargets);
                 if (action == null)
                 {
-                    Debug.LogWarning($"[EnemyAI] {intent.Step.GetType().Name} 无法构建行动，已放弃");
+                    Debug.LogWarning($"[EnemyAI] {intent.Step.GetType().Name} could not build an action, dropped");
                     intent.Done = true;
                     continue;
                 }

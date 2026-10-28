@@ -22,15 +22,15 @@ namespace Data.Buff
                 {
                     // 新行默认 OnAdd + 空 TypeName = 未配置，静默；选了类型才算故意配对 OnAdd
                     if (!string.IsNullOrEmpty(mapping.TypeName))
-                        Debug.LogError($"[BuffEventData] {name}: OnAdd 不是领域事件，不应入配对表", this);
+                        Debug.LogError($"[BuffEventData] {name}: OnAdd is not a domain event and should not be in the pairing table", this);
                     continue;
                 }
                 if (!seen.Add(mapping.Event))
-                    Debug.LogError($"[BuffEventData] {name}: 重复的 {mapping.Event} 配对", this);
+                    Debug.LogError($"[BuffEventData] {name}: duplicate {mapping.Event} pairing", this);
                 else if (string.IsNullOrEmpty(mapping.TypeName))
-                    Debug.LogWarning($"[BuffEventData] {name}: {mapping.Event} 未选择事件类型", this);
+                    Debug.LogWarning($"[BuffEventData] {name}: {mapping.Event} has no event type selected", this);
                 else if (Type.GetType(mapping.TypeName) == null)
-                    Debug.LogWarning($"[BuffEventData] {name}: {mapping.TypeName} 无法解析", this);
+                    Debug.LogWarning($"[BuffEventData] {name}: {mapping.TypeName} cannot be resolved", this);
             }
         }
     }

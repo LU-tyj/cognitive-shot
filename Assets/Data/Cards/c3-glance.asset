@@ -10,11 +10,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 84499977c041482fb682a68fbc7f1398, type: 3}
-  m_Name: "c3 \u626B\u89C6"
+  m_Name: "c3 Glance"
   m_EditorClassIdentifier: Assembly-CSharp::Data.Card.CardDataSo
   _cardId: c3
-  _cardName: "\u626B\u89C6"
-  _cardDescription: "\u63A2\u67E5\u7530\u5B57\u7F51\u683C\uFF082\xD72\uFF0C4 \u8282\u70B9\uFF09\uFF0C\u8FD4\u56DE\u6838\u5FC3\u603B\u6570"
+  _cardName: "Glance"
+  _cardDescription: "Scan a 2x2 block (4 nodes), returns the total core count."
   _cardIcon: {fileID: 21300000, guid: 6777982b4d7adf04887cd8a88fce5729, type: 3}
   _cardBack: {fileID: -306235182, guid: 54526c3284d494fbaa833ac0db32031e, type: 3}
   _baseCost: 0

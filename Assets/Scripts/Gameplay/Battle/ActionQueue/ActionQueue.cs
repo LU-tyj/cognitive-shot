@@ -56,7 +56,7 @@ namespace Gameplay.Battle.ActionQueue
         {
             if (action == null)
             {
-                Debug.LogWarning("[ActionQueue] 忽略 null 行动");
+                Debug.LogWarning("[ActionQueue] Ignoring null action");
                 return;
             }
 
@@ -71,14 +71,14 @@ namespace Gameplay.Battle.ActionQueue
         {
             if (action == null)
             {
-                Debug.LogWarning("[ActionQueue] 忽略 null 行动");
+                Debug.LogWarning("[ActionQueue] Ignoring null action");
                 return;
             }
 
             int depth = (_isRunning ? _current.Depth : 0) + 1;
             if (depth > MaxReactionDepth)
             {
-                Debug.LogWarning($"[ActionQueue] {action.GetType().Name} 反应深度 {depth} 超过上限 {MaxReactionDepth}，拒绝入队");
+                Debug.LogWarning($"[ActionQueue] {action.GetType().Name} reaction depth {depth} exceeds limit {MaxReactionDepth}, enqueue rejected");
                 return;
             }
 
@@ -98,7 +98,7 @@ namespace Gameplay.Battle.ActionQueue
             int depth = _isRunning ? _current.Depth + 1 : 0;
             if (depth > MaxReactionDepth)
             {
-                Debug.LogWarning($"[ActionQueue] 反应批深度 {depth} 超过上限 {MaxReactionDepth}，拒绝入队");
+                Debug.LogWarning($"[ActionQueue] Reaction batch depth {depth} exceeds limit {MaxReactionDepth}, enqueue rejected");
                 return;
             }
 
@@ -163,7 +163,7 @@ namespace Gameplay.Battle.ActionQueue
 
                     if (!entry.Action.Validate(_context))
                     {
-                        Debug.LogWarning($"[ActionQueue] {entry.Action.GetType().Name} Validate 失败，已跳过");
+                        Debug.LogWarning($"[ActionQueue] {entry.Action.GetType().Name} failed Validate, skipped");
                         if (SettleIfReady(entry)) break;
                         continue;
                     }
@@ -196,9 +196,9 @@ namespace Gameplay.Battle.ActionQueue
         private bool SettleIfReady(GAEntry completed)
         {
             if (!ShouldSettle(completed)) return false;
-            Debug.Log($"[ActionQueue] 结算点（depth {completed.Depth}，已产生反应结清）");
+            Debug.Log($"[ActionQueue] Resolution point (depth {completed.Depth}, generated reactions resolved)");
             if (!_isBattleOver(_context)) return false;
-            Debug.Log("[ActionQueue] 结算：战斗结束，清空剩余队列");
+            Debug.Log("[ActionQueue] Resolution: battle over, clearing remaining queue");
             Clear();
             return true;
         }

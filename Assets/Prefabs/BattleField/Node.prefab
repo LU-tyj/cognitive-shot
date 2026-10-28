@@ -235,6 +235,7 @@ GameObject:
   m_Component:
   - component: {fileID: 9173240847462956587}
   - component: {fileID: 6696996875744834789}
+  - component: {fileID: 3817989207176165002}
   m_Layer: 5
   m_Name: Node
   m_TagString: Untagged
@@ -277,13 +278,30 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gameplay.BattleField.Node.NodeView
   _baseImage: {fileID: 6886366258067865684}
+  _chalkColor: {r: 0.9, g: 0.9, b: 0.9, a: 1}
+  _destroyedBorderColor: {r: 0.35, g: 0.35, b: 0.35, a: 1}
+  _contentGroup: {fileID: 0}
   _coreIconImage: {fileID: 8076304704872484723}
-  _overlayImage: {fileID: 2777054694690473095}
-  _undetectedColor: {r: 1, g: 1, b: 1, a: 1}
-  _detectedColor: {r: 0.9, g: 0.9, b: 0.8, a: 1}
-  _destroyedColor: {r: 0.5, g: 0.2, b: 0.2, a: 1}
-  _validHighlightColor: {r: 0, g: 1, b: 0, a: 1}
-  _focusedHighlightColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
-  _groupOutlineColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  _ephemeralScanImage: {fileID: 0}
+  _persistentScanImage: {fileID: 0}
+  _scanOverlapImage: {fileID: 0}
+  _destroyIconImage: {fileID: 0}
+  _scanIntentImage: {fileID: 0}
+  _damageIntentImage: {fileID: 0}
+  _moveIntentImage: {fileID: 0}
+  _specialIntentImage: {fileID: 0}
+  _dimmedAlpha: 0.3
+  _intentAlpha: 0.7
+  _revealFlashImage: {fileID: 0}
   _coreSprite: {fileID: 1120082508, guid: 03794a24762ea445e9a48b3a8db31013, type: 3}
   _destroyedSprite: {fileID: -325169326, guid: 03794a24762ea445e9a48b3a8db31013, type: 3}
+  _missSprite: {fileID: 0}
+  _overlayImage: {fileID: 2777054694690473095}
+--- !u!222 &3817989207176165002
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8721710541530932125}
+  m_CullTransparentMesh: 1

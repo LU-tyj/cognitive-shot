@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 94a8c8684fc1a4e7d9043122f1bf83a5, type: 3}
   m_Name: MineDeath
   m_EditorClassIdentifier: Assembly-CSharp::Data.Buff.BuffDataSo
-  BuffName: "\u5730\u96F7\u53CD\u51FB"
-  BuffDescription: "\u5730\u96F7\u53CD\u51FB\uFF1A\u6838\u5FC3\u88AB\u6467\u6BC1\u65F6\u7ED3\u7B97\u3002"
+  BuffName: "Mine Retaliation"
+  BuffDescription: "Mine Retaliation: resolves when the core is destroyed."
   BuffIcon: {fileID: 0}
   MaxStack: -1
   Priority: 0

@@ -63,7 +63,7 @@ namespace Gameplay.Card.Zones
 
             if (cardPrefab == null)
             {
-                Debug.LogError("[HandView] Card Prefab 未配置：事件化同步无法创建卡牌视图", this);
+                Debug.LogError("[HandView] Card Prefab not configured: event-driven sync cannot create card views", this);
                 return;
             }
 

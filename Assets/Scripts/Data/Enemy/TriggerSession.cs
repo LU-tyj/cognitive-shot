@@ -38,7 +38,7 @@ namespace Data.Enemy
         public override void Validate()
         {
             if (HpBelow <= 0)
-                Debug.LogWarning("[HpThresholdTrigger] HpBelow 必须大于 0");
+                Debug.LogWarning("[HpThresholdTrigger] HpBelow must be greater than 0");
         }
     }
 
@@ -77,7 +77,7 @@ namespace Data.Enemy
         public override void Validate()
         {
             if (Count <= 0)
-                Debug.LogWarning("[CoreDestroyedTrigger] Count 必须大于 0");
+                Debug.LogWarning("[CoreDestroyedTrigger] Count must be greater than 0");
         }
 
         private void OnAttackResolved(AttackResolvedEvent e)
@@ -129,7 +129,7 @@ namespace Data.Enemy
         public override void Validate()
         {
             if (Every <= 0)
-                Debug.LogWarning("[TurnCountTrigger] Every 必须大于 0");
+                Debug.LogWarning("[TurnCountTrigger] Every must be greater than 0");
         }
 
         private void OnTurnPhase(EnemyTurnPhaseEvent e)

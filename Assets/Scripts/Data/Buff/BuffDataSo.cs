@@ -53,17 +53,17 @@ namespace Data.Buff
         {
             if ((TriggerResponder != null && TriggerResponder.Every < 1) ||
                 (TickResponder != null && TickResponder.Every < 1))
-                Debug.LogError($"[BuffData] {name}: Every 必须 >= 1", this);
+                Debug.LogError($"[BuffData] {name}: Every must be >= 1", this);
             if (TickResponder != null && TickResponder.Event == BuffEvent.OnAdd)
-                Debug.LogError($"[BuffData] {name}: 寿命响应不能为 OnAdd", this);
+                Debug.LogError($"[BuffData] {name}: lifetime responder cannot be OnAdd", this);
             if (TriggerResponder == null && TickResponder == null)
-                Debug.LogError($"[BuffData] {name}: 至少配置一个 Responder", this);
+                Debug.LogError($"[BuffData] {name}: at least one Responder must be configured", this);
             if (Effects.Count > 0 && TriggerResponder == null)
-                Debug.LogWarning($"[BuffData] {name}: 有 Effects 但无 TriggerResponder，效果永不执行", this);
+                Debug.LogWarning($"[BuffData] {name}: has Effects but no TriggerResponder, effects will never run", this);
             if (MaxStack >= 0 && TickResponder == null)
-                Debug.LogWarning($"[BuffData] {name}: 无 TickResponder 时 MaxStack 不生效", this);
+                Debug.LogWarning($"[BuffData] {name}: MaxStack has no effect without a TickResponder", this);
             if (MaxStack >= 0 && TickResponder != null && TickResponder.Count <= 0)
-                Debug.LogWarning($"[BuffData] {name}: 永久寿命不可叠加，MaxStack 不生效", this);
+                Debug.LogWarning($"[BuffData] {name}: permanent lifetime cannot stack, MaxStack has no effect", this);
         }
     }
 }

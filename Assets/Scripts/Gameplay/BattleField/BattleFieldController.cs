@@ -15,14 +15,25 @@ namespace Gameplay.Data
         /// <summary>初始化时机由 BattleManager.Start 驱动（组合根顺序），Awake 不再自初始化。</summary>
         public void Initialize()
         {
-            Model = new BattleFieldModel(_config);
+            var config = BuildRuntimeConfig();
+
+            Model = new BattleFieldModel(config);
 
             Model.ScanAreaAdded += OnScanAreaAdded;
             Model.ScanAreasCleared += OnScanAreasCleared;
             Model.NodesChanged += OnNodesChanged;
             Model.ScanAreaCountsChanged += OnScanAreaCountsChanged;
 
-            _view.Initialize(Model, _localPlayerId);
+            _view.Initialize(Model, _localPlayerId, config);
+        }
+
+        /// <summary>运行时克隆配置并覆盖网格尺寸（原型设置界面驱动），资产文件保持只读。</summary>
+        private BattleFieldConfig BuildRuntimeConfig()
+        {
+            var config = Instantiate(_config);
+            config.GridRows = Prototype.PrototypeMatchSettings.GridSize;
+            config.GridCols = Prototype.PrototypeMatchSettings.GridSize;
+            return config;
         }
 
         private void OnDestroy()

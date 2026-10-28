@@ -23,7 +23,7 @@ namespace Gameplay.Player
 
             // BuffManager 为 Run 级（RunManager 持有）：玩家容器跨战斗存活，与玩家 Run 生命周期对齐
             if (RunManager.Instance == null)
-                Debug.LogError("[PlayerController] 场景中未找到 RunManager，玩家 Buff 容器未注册");
+                Debug.LogError("[PlayerController] RunManager not found in scene; player buff container not registered");
             else
             {
                 RunManager.Instance.InitializePlayer(localPlayerId);

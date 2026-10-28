@@ -36,7 +36,7 @@ namespace Gameplay.Battle.ActionQueue.Actions
             ctx.BattleField.MoveCore(_fromNodeId, _toNodeId, core.CoreId);
             return UniTask.FromResult(new GameActionResult(
                 GameActionResult.Kind.Success,
-                $"Core#{core.CoreId}: 节点 {_fromNodeId} → {_toNodeId}"));
+                $"Core#{core.CoreId}: node {_fromNodeId} → {_toNodeId}"));
         }
 
         private CoreInfo? FindOwnCore(NodeModel node)

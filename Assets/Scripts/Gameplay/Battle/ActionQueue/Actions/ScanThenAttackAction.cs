@@ -25,7 +25,7 @@ namespace Gameplay.Battle.ActionQueue.Actions
             await UniTask.NextFrame();
             _selector = TargetSelector.Instance;
             if (_cancelled || _selector == null)
-                return new GameActionResult(GameActionResult.Kind.Success, "探查完成；攻击已跳过");
+                return new GameActionResult(GameActionResult.Kind.Success, "Scan done; attack skipped");
             var spec = new TargetSpec(TargetType.AnyNode, SelectionMode.Targeted, 1);
             try
             {
@@ -36,13 +36,13 @@ namespace Gameplay.Battle.ActionQueue.Actions
                     HasCost = true
                 });
                 if (_cancelled || result.TargetIds.Count != 1)
-                    return new GameActionResult(GameActionResult.Kind.Success, "探查完成；攻击已跳过");
+                    return new GameActionResult(GameActionResult.Kind.Success, "Scan done; attack skipped");
                 var damage = new DamageNodeAction(new[] { result.TargetIds[0] }, _ownerPlayerId);
                 return damage.Validate(ctx) ? await damage.ExecuteAsync(ctx)
-                    : new GameActionResult(GameActionResult.Kind.Success, "探查完成；攻击目标失效");
+                    : new GameActionResult(GameActionResult.Kind.Success, "Scan done; attack target invalid");
             }
             catch (OperationCanceledException)
-            { return new GameActionResult(GameActionResult.Kind.Success, "探查完成；玩家取消攻击（已支付代价不返还）"); }
+            { return new GameActionResult(GameActionResult.Kind.Success, "Scan done; player cancelled the attack (paid costs are not refunded)"); }
             finally { _selector = null; }
         }
         public override void Cancel(GameContext ctx)

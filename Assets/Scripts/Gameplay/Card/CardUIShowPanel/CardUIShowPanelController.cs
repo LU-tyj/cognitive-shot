@@ -43,7 +43,7 @@ namespace Gameplay.Card.CardUIShowPanel
         {
             if (_view == null)
             {
-                Debug.LogError("[CardUIShowPanelController] 未配置 _view，无法刷新卡牌格", this);
+                Debug.LogError("[CardUIShowPanelController] _view not configured, cannot refresh card slots", this);
                 return;
             }
 
@@ -63,12 +63,12 @@ namespace Gameplay.Card.CardUIShowPanel
         {
             if (_visualRoot == null)
             {
-                Debug.LogError("[CardUIShowPanelController] 未配置 _visualRoot", this);
+                Debug.LogError("[CardUIShowPanelController] _visualRoot not configured", this);
                 return;
             }
             if (cards == null)
             {
-                Debug.LogError("[CardUIShowPanelController] 卡牌列表不能为 null", this);
+                Debug.LogError("[CardUIShowPanelController] Card list cannot be null", this);
                 return;
             }
 

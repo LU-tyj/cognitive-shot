@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>认知射击 · 黑板战场视觉预览</title>
+<style>
+:root{color-scheme:dark;--board:#191919;--chalk:#e5e5e5;--soft:#ababab;--faint:#787878;--line:#5b5b5b;--paper:#d0d0d0;--ink:#2b2b2b;font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;background:#121212;color:var(--chalk);font-size:14px}button,input{font:inherit}button{color:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px dashed var(--chalk);outline-offset:5px}button:disabled{cursor:default;opacity:.4}button{border:0;background:none}svg{display:block}button svg{pointer-events:none}.serif{font-family:"Songti SC","STSong","SimSun",serif}small{font-size:11px;color:var(--soft)}
+.preview-bar{min-height:66px;padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:20px;background:#121212;border-bottom:1px solid #383838}.preview-brand{display:flex;align-items:center;gap:14px}.preview-brand span:first-child{font-size:12px;border:1px solid #636363;padding:4px 7px;letter-spacing:2px}.preview-brand small{font-size:12px}.preview-actions{display:flex;align-items:center;gap:22px}.text-btn{padding:7px 0;color:#bdbdbd;font-size:12px;border-bottom:1px solid transparent}.text-btn:hover{color:var(--chalk);border-color:var(--soft)}.texture-label{display:flex;align-items:center;gap:8px;font-size:12px;color:#b2b2b2;cursor:pointer}input{accent-color:#d7d7d7}
+.scene{position:relative;isolation:isolate;background:radial-gradient(ellipse at 48% 40%,#282828 0%,#1c1c1c 46%,#171717 100%);min-height:880px;overflow:hidden}.scene:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;opacity:.13;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' opacity='.6' d='M0 0h240v240H0z'/%3E%3C/svg%3E")}.no-texture .scene:before{opacity:0}.no-texture .rough{filter:none!important}.scene:after{content:"";position:absolute;inset:10px;border:1px solid #5a5a5a33;pointer-events:none}.game-header{max-width:1440px;margin:auto;height:120px;padding:28px 54px 20px;display:flex;align-items:center;justify-content:space-between;gap:25px}.wordmark{display:flex;gap:16px;align-items:center}.brand-mark{width:37px;height:44px;stroke:var(--chalk);fill:none;stroke-width:1.5;transform:rotate(-5deg)}.wordmark strong{font-size:28px;font-weight:400;letter-spacing:5px}.wordmark small{display:block;letter-spacing:2px;margin-top:5px;font-size:10px;color:#959595}.chapter{font-size:12px;color:#a2a2a2;border-left:1px solid #6d6d6d;padding-left:22px;line-height:1.9}.chapter b{color:#d2d2d2;font-weight:400}.turn-wrap{display:flex;align-items:center;gap:22px}.turn-number{font-size:38px;font-weight:400;line-height:1}.turn-number span{font:11px "PingFang SC",sans-serif;color:#b4b4b4;margin-right:13px}.turn-tag{padding:7px 12px;border:1px solid #959595;transform:rotate(-2deg);font-size:12px}.game-header .text-btn{font-size:20px}
+.workspace{max-width:1440px;margin:auto;display:grid;grid-template-columns:210px minmax(380px,1fr) 295px;gap:28px;padding:20px 54px 30px;position:relative}.left-rail{padding-top:34px}.section-caption{font-size:12px;color:#acacac;letter-spacing:1px;display:flex;justify-content:space-between;align-items:center;margin:0 0 18px}.section-caption strong{font-weight:400;color:#dcdcdc}.enemy-sketch{height:128px;display:flex;justify-content:center;align-items:center;position:relative}.enemy-sketch svg{width:110px;height:120px;stroke:#b1b1b1;stroke-width:1.6;fill:none;opacity:.85}.enemy-name{text-align:center;font-size:20px;letter-spacing:5px;font-weight:400;margin:7px 0}.enemy-sub{text-align:center;font-size:11px;color:#949494;margin-bottom:24px}.core-track{display:flex;justify-content:center;gap:11px}.core-track i{width:10px;height:10px;display:block;border:1px solid #d7d7d7;transform:rotate(45deg)}.core-track i.lost{border-style:dashed;opacity:.25}.enemy-data{margin:13px 0 25px;text-align:center;color:#acacac;font-size:11px}.intent-block{border-top:1px dashed #656565;border-bottom:1px dashed #656565;padding:17px 0;line-height:1.8}.intent-title{display:flex;align-items:center;gap:8px;font-size:13px}.icon{width:19px;height:19px;display:inline-block;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.6}.intent-block p{font-size:11px;color:#acacac;margin:5px 0 0 27px}
+.battle-main{min-width:0}.board-heading{display:flex;justify-content:space-between;align-items:end;padding:0 16px 0 25px;gap:12px}.board-heading h1{font-weight:400;font-size:25px;letter-spacing:4px;margin:0}.board-heading p{margin:7px 0 0;color:#9f9f9f;font-size:11px}.board-heading small{font-size:11px;white-space:nowrap}.board-wrap{position:relative;width:100%;aspect-ratio:1;margin-top:5px}.board-svg,.region-svg,.cell-layer{position:absolute;inset:0;width:100%;height:100%}.board-svg{overflow:visible;pointer-events:none}.grid-stroke{stroke:#adadad;stroke-width:1.6;fill:none;opacity:.59}.rough{filter:url(#chalk)}.board-svg text{font-family:"Songti SC","STSong",serif;font-size:15px;fill:#b4b4b4}.cell{position:absolute;display:grid;place-items:center;padding:0;background:transparent;border:0}.cell .ghost{font-family:serif;font-size:17px;color:#9c9c9c;opacity:.3}.cell .mark{width:34%;height:34%;color:#c3c3c3}.cell.destroyed .mark{color:#979797;width:36%;height:36%}.cell.destroyed{cursor:default}.cell.destroyed .mark.hit{color:#d3d3d3}.scan-mark{position:absolute;left:13%;top:13%;display:flex;align-items:center;gap:4px;color:#cccccc;pointer-events:none}.scan-mark i{display:block}.scan-mark .temporary{width:10px;border-top:2px solid #cacaca;transform:rotate(-40deg)}.scan-mark .persistent{width:6px;height:6px;border:1.4px solid #e0e0e0;transform:rotate(45deg)}.scan-mark .multi{font-size:9px;line-height:8px;margin-left:1px}.cell.hovered:after,.cell.selected:after{content:"";position:absolute;inset:9px;border:1px solid #d3d3d3;opacity:.5;clip-path:polygon(0 0,20% 0,20% 3%,3% 3%,3% 20%,0 20%,0 0,100% 0,100% 20%,97% 20%,97% 3%,80% 3%,80% 0,100% 0,100% 100%,80% 100%,80% 97%,97% 97%,97% 80%,100% 80%,100% 100%,0 100%,0 80%,3% 80%,3% 97%,20% 97%,20% 100%,0 100%)}.cell.selected:after{opacity:1;border-width:2px}.cell.dimmed .ghost{opacity:.13}.region-svg{pointer-events:none;overflow:visible}.region-svg path{fill:none;stroke:#dbdbdb;stroke-width:2;stroke-linecap:round}.region-svg .membership{stroke-width:1;stroke-dasharray:3 5;opacity:.65}.region-svg .corner{stroke-width:3}.board-foot{display:flex;justify-content:space-between;align-items:center;padding:0 22px;gap:14px;margin-top:-8px}.coordinates{font-family:"Songti SC",serif;font-size:22px;min-width:42px}.node-description{font-size:11px;color:#aeaeae;line-height:1.7;flex:1}.inspect-swatch{width:24px;border-top:1px solid #949494;transform:rotate(-23deg);opacity:.7}.legend{display:flex;gap:20px;padding:20px 22px 0;font-size:10px;color:#a0a0a0;flex-wrap:wrap}.legend>span{display:flex;align-items:center;gap:6px}.legend .icon{width:14px;height:14px}.legend-diamond{width:6px;height:6px;border:1px solid currentColor;transform:rotate(45deg)}.legend-slash{width:9px;border-top:1px solid currentColor;transform:rotate(-40deg)}
+.intel{border-left:1px solid #61616177;padding:31px 0 0 25px;min-width:0;position:relative}.intel-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.intel-header h2{font-size:23px;font-weight:400;letter-spacing:4px;margin:0}.intel-header .icon{width:26px;height:26px;color:#a6a6a6}.intel-intro{font-size:10px;color:#9c9c9c;line-height:1.9;margin:0 0 24px}.list-heading{display:flex;justify-content:space-between;color:#b4b4b4;font-size:10px;margin:17px 0 10px}.list-heading span:last-child{color:#8c8c8c}.record{display:flex;align-items:center;width:100%;padding:13px 0;gap:12px;text-align:left;border-bottom:1px solid #60606066;position:relative;transition:opacity .15s}.record:hover,.record.active{color:#f6f6f6}.record.active:before{content:"";position:absolute;left:-13px;top:18px;height:28px;border-left:2px solid #dedede}.intel.has-focus .record:not(.active){opacity:.45}.record-symbol{display:grid;place-items:center;width:37px;height:40px;border:1px solid #909090;transform:rotate(-3deg);font-family:"Songti SC",serif;font-size:27px;flex-shrink:0}.record.permanent .record-symbol{background:#d4d4d4;color:#2d2d2d;border-color:#d4d4d4}.record-copy{min-width:0;flex:1}.record-copy strong{font-size:12px;font-weight:400;display:block;margin-bottom:5px}.record-copy small{font-size:10px;color:#aaaaaa;display:block;line-height:1.5}.record-index{font-size:10px;color:#a0a0a0}.more-btn{font-size:11px;color:#bcbcbc;padding:12px 0;border-bottom:1px dashed #747474;width:100%;text-align:left}.intel-note{position:relative;padding:15px 16px;background:var(--paper);color:var(--ink);transform:rotate(2deg);margin:27px 2px 15px -2px;box-shadow:2px 4px 0 #11111155}.intel-note:after{content:"";position:absolute;width:36px;height:12px;top:-6px;left:calc(50% - 18px);background:#82828299;transform:rotate(-9deg)}.intel-note p{font-family:"Songti SC",serif;font-size:14px;margin:2px 0 9px;line-height:1.65}.intel-note small{font-size:10px;color:#595959;line-height:1.7;display:block}.empty-record{font-size:11px;line-height:1.8;color:#9c9c9c;padding:14px 0;border-bottom:1px dashed #5e5e5e}.pin-note{font-size:10px;color:#979797;line-height:1.8;margin-top:15px}.leader{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}.leader path{fill:none;stroke:#bfbfbf;stroke-width:1;stroke-dasharray:4 5;opacity:.5}.leader circle{fill:#d7d7d7}.left-rail,.battle-main,.intel{z-index:1}
+.command-deck{max-width:1332px;margin:20px auto 0;padding:24px 0 30px;border-top:1px solid #6d6d6d66;display:grid;grid-template-columns:210px 1fr 295px;gap:28px;position:relative}.deck-label{font-size:11px;color:#a9a9a9;padding-top:15px}.deck-label strong{display:block;font-size:17px;color:#cfcfcf;font-family:"Songti SC",serif;font-weight:400;margin-bottom:7px}.tools{display:flex;gap:13px;align-items:center}.tool{border:1px solid #8f8f8f77;border-radius:2px 4px 2px 5px;padding:12px 17px;text-align:left;min-width:120px;background:#25252555;transform:rotate(-1deg)}.tool:nth-child(2){transform:rotate(1deg)}.tool:nth-child(3){transform:rotate(-.5deg)}.tool.active{background:#d7d7d7;color:#2f2f2f;border-color:#d7d7d7}.tool:hover{border-color:#d7d7d7}.tool .icon{width:23px;height:23px;float:left;margin-right:10px;margin-top:2px}.tool b{display:block;font-size:13px;font-weight:400;white-space:nowrap}.tool small{font-size:9px;display:block;margin-top:5px;color:#b0b0b0}.tool.active small{color:#5c5c5c}.end-turn{border:1px solid #bdbdbd;padding:13px 20px;align-self:center;justify-self:end;min-width:172px;font-size:14px;background:#222222}.end-turn span{font-size:18px;margin-left:18px}.end-turn:hover{background:#d7d7d7;color:#2f2f2f}.action-strip{max-width:1332px;margin:auto;padding:0 0 24px;display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:20px}.status{font-size:11px;color:#c8c8c8;line-height:1.9;min-height:22px}.status:before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#c2c2c2;margin-right:10px}.confirm{background:#d9d9d9;color:#2d2d2d;padding:9px 18px;font-size:12px}.cancel{border-bottom:1px solid #acacac;padding:8px 12px;font-size:11px;margin-right:10px}.confirmation{white-space:nowrap}.bottom-bar{max-width:1332px;margin:auto;padding:15px 0 22px;display:flex;align-items:center;justify-content:space-between;gap:20px;border-top:1px solid #63636366}.scenarios{display:flex;gap:8px;align-items:center;font-size:11px;color:#979797}.scenario{padding:6px 10px;color:#b1b1b1;border:1px solid transparent}.scenario.active{border-bottom-color:#d1d1d1;color:#e4e4e4}.bottom-bar>small{font-size:10px;color:#909090}.dust{position:fixed;pointer-events:none;width:3px;height:3px;background:#dedede;z-index:10;animation:scatter .65s ease-out forwards}@keyframes scatter{to{transform:translate(var(--dx),var(--dy));opacity:0}}.expiring .temporary{opacity:0;transition:opacity .5s}.expiring .record:not(.permanent){opacity:0;transition:opacity .4s;transform:translateY(5px)}
+
+.note-dialog{width:min(780px,calc(100% - 32px));max-height:85vh;padding:32px;background:#232323;color:#e0e0e0;border:1px solid #949494;line-height:1.9}.note-dialog::backdrop{background:#0a0a0add}.dialog-top{display:flex;justify-content:space-between;align-items:center}.dialog-top h2{font-family:"Songti SC",serif;font-weight:400;font-size:27px;margin:0}.dialog-top button{font-size:25px;padding:0 8px}.note-dialog h3{font-size:14px;font-weight:500;margin:28px 0 8px}.note-dialog p,.note-dialog li{font-size:12px;color:#bbbbbb}.note-dialog table{width:100%;border-collapse:collapse;font-size:12px}.note-dialog td,.note-dialog th{text-align:left;padding:10px;border-bottom:1px solid #565656;font-weight:400}.note-dialog details{margin-top:25px;font-size:12px}.note-dialog summary{cursor:pointer;color:#e0e0e0}.note-dialog details p{font-size:11px}.note-dialog a{color:#dfdfdf}.note-dialog .disclaimer{padding:12px;border:1px dashed #6e6e6e;color:#c4c4c4;font-size:11px}.screenreader{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:1500px){.workspace{grid-template-columns:230px minmax(400px,1fr) 310px;gap:40px}.command-deck{grid-template-columns:230px 1fr 310px;gap:40px}}
+@media(max-width:1390px){.command-deck,.action-strip,.bottom-bar{margin-left:54px;margin-right:54px}.workspace{grid-template-columns:170px minmax(350px,1fr) 260px;gap:22px}.command-deck{grid-template-columns:170px 1fr 220px;gap:22px}.tool{min-width:105px;padding:12px}.tools{gap:9px}.intel{padding-left:20px}.legend{gap:12px}}
+@media(max-width:1120px){.workspace{padding-left:30px;padding-right:30px;grid-template-columns:130px minmax(330px,1fr) 220px;gap:18px}.game-header{padding-left:30px;padding-right:30px}.left-rail{padding-top:20px}.intent-block p{margin-left:0}.intel{padding-left:16px}.command-deck,.action-strip,.bottom-bar{margin-left:30px;margin-right:30px}.command-deck{grid-template-columns:130px 1fr 180px;gap:18px}.tool{min-width:100px;padding:10px}.tool .icon{display:none}.chapter{display:none}.board-heading{padding-left:18px}.board-heading h1{font-size:22px}.board-heading small{font-size:9px}.legend{padding-left:18px;gap:10px;font-size:9px}.intel-note{padding:12px}.intel-note p{font-size:12px}.preview-bar{padding-left:30px;padding-right:30px}}
+@media(max-width:900px){.workspace{grid-template-columns:minmax(310px,1fr) 230px;gap:20px;padding-top:10px}.left-rail{display:none}.command-deck{grid-template-columns:1fr auto;gap:15px}.deck-label{display:none}.game-header{height:105px}.scene{min-height:0}.command-deck{margin-top:25px}.board-heading small{display:none}.preview-brand small{display:none}.bottom-bar>small{display:none}.legend{font-size:9px}.turn-number{font-size:28px}.wordmark strong{font-size:24px}}
+@media(max-width:620px){.preview-bar{padding:10px 18px;min-height:54px}.preview-actions{gap:14px}.texture-label{font-size:10px}.preview-brand span:first-child{font-size:10px}.text-btn{font-size:10px}.game-header{height:95px;padding:20px 24px}.wordmark{gap:10px}.wordmark strong{font-size:21px;letter-spacing:3px}.brand-mark{width:27px}.wordmark small{font-size:8px;letter-spacing:1px}.turn-wrap{gap:10px}.turn-number{font-size:27px}.turn-number span{display:none}.turn-tag{font-size:10px;padding:5px 7px}.workspace{grid-template-columns:minmax(0,1fr);padding:8px 18px 20px;gap:27px}.battle-main{max-width:520px;width:100%;margin:auto}.board-heading{padding:0 17px}.board-heading h1{font-size:21px}.board-heading small{display:block}.board-heading p{font-size:10px}.board-foot{padding:0 17px}.legend{padding:15px 17px 0;gap:16px;font-size:10px}.intel{border-left:0;border-top:1px solid #696969;padding:23px 12px 0}.intel-header h2{font-size:21px}.intel-intro{margin-bottom:12px}.intel-note{display:none}.intel-header .icon{width:23px}.record{padding:10px 0}.record-symbol{height:32px;width:32px;font-size:22px}.list-heading{margin-top:13px}.pin-note{margin-bottom:0}.command-deck{margin:0 30px;padding:20px 0;grid-template-columns:1fr;gap:18px}.tools{justify-content:space-between;gap:10px}.tool{flex:1;min-width:0;padding:11px 8px}.tool b{font-size:12px}.tool small{font-size:9px}.end-turn{justify-self:stretch;min-width:0;display:flex;justify-content:space-between;align-items:center;padding:11px 17px}.action-strip{margin:0 30px;flex-wrap:wrap;padding-bottom:20px;gap:10px}.bottom-bar{margin:0 30px}.scenarios{gap:3px;font-size:10px}.scenario{padding:7px 9px}.leader{display:none}.note-dialog{padding:23px}.note-dialog table{font-size:10px}.note-dialog td,.note-dialog th{padding:8px 5px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.dust{display:none}}
+
+
+
+.home-heading{margin-top:26px}.home-grid{display:grid;grid-template-columns:repeat(5,1fr);aspect-ratio:1;width:150px;margin:0 auto;border-left:1px solid #707070;border-top:1px solid #707070;transform:rotate(-1deg)}.home-node{border-right:1px solid #707070;border-bottom:1px solid #707070;position:relative;display:grid;place-items:center;color:#d9d9d9;font-size:16px}.home-node:empty:after{content:"·";color:#7e7e7e}.home-node .icon{position:absolute;inset:2px 2px auto auto;width:12px;height:12px}.home-note{font-size:10px;text-align:center;margin:10px 0;color:#979797}
+@media(max-width:1120px){.home-grid{width:125px}}
+@media(max-width:900px){.left-rail{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:4px 20px;padding:0 14px 18px;border-bottom:1px solid #4f4f4f}.left-rail>*{display:none}.left-rail .intent-block{display:block;grid-column:1;grid-row:1/3;border:0;align-self:center;padding:0}.left-rail .home-heading{display:flex;grid-column:2;grid-row:1;margin:0 0 4px;font-size:10px;gap:14px}.left-rail .home-grid{display:grid;grid-column:2;grid-row:2;width:88px;justify-self:end;margin:0}.left-rail .home-note{display:block;grid-column:2;grid-row:3;font-size:8px;margin:3px 0 0}.left-rail .enemy-data{display:block;grid-column:1;grid-row:3;text-align:left;margin:3px 0 0;font-size:10px}.home-node{font-size:13px}}
+
+/* Independent battlefield overlays. Cell contents never own scan or intent marks. */
+.layer-tools{display:flex;align-items:center;justify-content:center;gap:17px;flex-wrap:wrap;padding:12px 24px;background:#151515;border-bottom:1px solid #333;color:#bcbcbc;font-size:11px}.layer-tools>span{color:#7f7f7f;margin-right:5px}.layer-tools label{display:flex;align-items:center;gap:5px;cursor:pointer}.layer-tools input{width:12px;height:12px}.layer-tools .archive-toggle{border-left:1px solid #555;padding-left:17px}
+.global-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;fill:none}.node-content{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .15s}.cell.dimmed .node-content{opacity:.25}.own-core{font-size:30px;line-height:1;color:#dfdfdf;font-family:serif}.cell.hovered:after,.cell.selected:after{display:none}.cell .mark{width:34%;height:34%}
+#scan-layer{z-index:2}#scan-focus-layer{z-index:3}#effect-layer{z-index:4}#regions{z-index:5}#intent-layer{z-index:6}.scan-symbol{stroke:#c9c9c9;stroke-width:1.6;fill:#c9c9c9}.scan-symbol path{fill:none}.scan-symbol .temporary{stroke-width:2}.scan-symbol .permanent-mark{stroke:#efefef}.scan-focus-layer .membership{stroke:#b1b1b1;stroke-width:1;stroke-dasharray:2 5;fill:none}.scan-focus-layer .corner{stroke:#bfbfbf;stroke-width:1.3;fill:none;opacity:.65}
+#regions .membership{stroke-dasharray:6 5;stroke-width:1.1;opacity:.7}#regions .corner{stroke-width:2.8}#regions.confirmed .corner{stroke:#fff;stroke-width:3.6}.intent-range .corner{display:none}.intent-range .membership{stroke:#cfcfcf;stroke-width:1.15;stroke-dasharray:9 7;fill:none;opacity:.5}.intent-range.scan .membership{stroke:#bababa;stroke-dasharray:1 6;opacity:.5}.intent-symbol{stroke:#e2e2e2;stroke-width:1.5;fill:none}.intent-symbol.invalid{opacity:.45}.invalid-strike{stroke:#fff;stroke-width:1.8}.intent-symbol use{filter:url(#chalk)}
+.effect-cell{fill:#efefef;opacity:0;animation:chalk-flash .75s ease-out forwards}.sweep-scan{fill:url(#sweep-pattern);animation:scan-pass .8s ease-out forwards;transform-origin:300px 300px}.sweep-attack{fill:url(#strike-pattern);animation:chalk-flash .9s ease-out forwards}.dust-mote{fill:#e3e3e3;animation:dust-fly .65s ease-out forwards}@keyframes chalk-flash{0%{opacity:.02}18%{opacity:.18}100%{opacity:0}}@keyframes scan-pass{0%{transform:translateX(-580px);opacity:0}15%{opacity:.32}100%{transform:translateX(580px);opacity:0}}@keyframes dust-fly{to{transform:translate(var(--dx),var(--dy));opacity:0}}
+.hide-node .node-content,.hide-node .grid-stroke{visibility:hidden}.hide-scan #scan-layer,.hide-scan #scan-focus-layer{visibility:hidden}.hide-selection #regions{visibility:hidden}.hide-intent #intent-layer{visibility:hidden}.hide-effects #effect-layer{visibility:hidden}
+.cycle-line{display:flex;gap:15px;align-items:center;justify-content:center;margin:9px 0 4px;color:#727272;font-size:10px;flex-wrap:wrap}.cycle-step{padding:5px 0;display:flex;gap:6px;align-items:center}.cycle-step:before{content:'';width:4px;height:4px;border-radius:50%;border:1px solid #686868}.cycle-step.current{color:#eee;border-bottom:1px solid #bcbcbc}.cycle-step.current:before{background:#ddd;border-color:#ddd}.cycle-step.done{color:#a8a8a8}.cycle-step.done:before{background:#888}.cycle-divider{font-size:9px;color:#666}.intent-headnote{font-size:10px;color:#aaa;line-height:1.8;margin:0 0 19px}.intent-entry{display:flex;align-items:flex-start;gap:10px;border-bottom:1px dashed #555;padding:15px 0}.intent-entry>.icon{width:23px;height:23px;flex-shrink:0;margin-top:1px}.intent-entry b{font-size:13px;font-weight:400;display:block}.intent-entry span{display:block;margin-top:7px;font-size:11px;color:#aaa;line-height:1.8}.intent-entry small{display:block;margin-top:6px;font-size:10px;color:#999}.round-note{border-left:2px solid #8b8b8b;margin:24px 0;padding-left:13px;color:#bababa;font-size:11px;line-height:1.9}.round-note b{font-weight:400;color:#dedede;display:block;margin-bottom:5px}.future-label{font-size:10px;line-height:1.8;color:#999;margin-top:15px}.scan-archive{border-top:1px solid #777;margin-top:23px;padding-top:12px}.scan-archive[hidden]{display:none}.legend{gap:13px}.intent-tag{display:flex;align-items:center;gap:6px;color:#bcbcbc;font-size:10px;white-space:nowrap}.intent-tag i{width:5px;height:5px;background:#d7d7d7;border-radius:50%}.home-note{line-height:1.8}
+@media(max-width:900px){.left-rail .home-grid,.left-rail .home-heading,.left-rail .home-note{display:none}.left-rail{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px}.left-rail .intent-block{padding:0}.left-rail .enemy-data{margin:0}.layer-tools{gap:12px;font-size:10px;padding:10px 15px}.cycle-line{gap:10px}.intent-entry{padding:12px 0}}
+@media(max-width:620px){.game-header{height:83px}.layer-tools{gap:10px;padding:11px 14px}.layer-tools .archive-toggle{padding-left:10px}.board-wrap{max-width:460px;margin-left:auto;margin-right:auto}.left-rail{padding:0 12px 12px}.intent-block p{display:none}.left-rail .intent-title{font-size:11px}.board-heading h1{font-size:22px}.board-heading p{font-size:10px;line-height:1.6;max-width:230px}.board-heading small{display:none}.cycle-line{gap:9px;font-size:9px;margin:5px 0}.own-core{font-size:24px}.legend{font-size:9px;gap:12px}.workspace{gap:18px}.intel{padding-top:20px}.intel-intro{margin-bottom:10px}.intent-entry{display:inline-flex;width:49%;vertical-align:top;border:0;padding:9px 8px 12px 0;gap:8px}.intent-entry span{font-size:10px}.round-note{margin:12px 0;font-size:10px}.intent-entry>.icon{width:19px;height:19px}.future-label{font-size:9px}.intent-headnote{margin-bottom:5px}.cycle-divider{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.effect-cell{opacity:.1}.sweep-scan,.sweep-attack{opacity:.08}.dust-mote{display:none}}
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<filter id="chalk" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".065" numOctaves="3" seed="14" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="1.25"/><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="2" seed="9" result="grain"/><feColorMatrix in="grain" type="luminanceToAlpha"/><feComponentTransfer><feFuncA type="linear" slope="1.2" intercept=".26"/></feComponentTransfer><feComposite in="SourceGraphic" operator="in"/></filter>
+<pattern id="sweep-pattern" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M-4 16 16-4M8 24 24 8" stroke="#fff" stroke-width="1"/></pattern><pattern id="strike-pattern" width="13" height="13" patternUnits="userSpaceOnUse"><path d="M0 0 13 13M13 0 0 13" stroke="#eee" stroke-width=".8"/></pattern>
+<symbol id="crosshair" viewBox="0 0 32 32"><circle cx="16" cy="16" r="9"/><path d="M16 1v10m0 10v10M1 16h10m10 0h10"/></symbol>
+<symbol id="miss" viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="9" ry="10" transform="rotate(12 16 16)"/></symbol>
+<symbol id="hit" viewBox="0 0 32 32"><path d="m7 6 18 20M25 6 7 26m2-21 14 24"/></symbol>
+<symbol id="eye" viewBox="0 0 32 32"><path d="M2 16S8 6 16 6s14 10 14 10-6 10-14 10S2 16 2 16Z"/><circle cx="16" cy="16" r="4"/></symbol>
+<symbol id="scan" viewBox="0 0 32 32"><path d="M11 3H3v8m18-8h8v8M3 21v8h8m18-8v8h-8M16 7v18M7 16h18"/></symbol>
+<symbol id="book" viewBox="0 0 32 32"><path d="M5 4h22v24H5zM10 4v24m5-17h7m-7 5h7m-7 5h5"/></symbol>
+</defs></svg>
+<header class="preview-bar"><div class="preview-brand"><span>视觉提案</span><small>Battlefield / 黑板与粉笔</small></div><div class="preview-actions"><label class="texture-label"><input id="texture" type="checkbox" checked> 粉笔质感</label><button class="text-btn" id="open-notes">设计说明 ↗</button><button class="text-btn" id="reset">重置预览</button></div></header>
+<div class="layer-tools" aria-label="分层预览工具"><span>分层对照</span><label><input type="checkbox" data-layer="node" checked>节点本体</label><label><input type="checkbox" data-layer="scan" checked>扫描</label><label><input type="checkbox" data-layer="selection" checked>选区</label><label><input type="checkbox" data-layer="intent" checked>敌方意图</label><label><input type="checkbox" data-layer="effects" checked>区域特效</label><label class="archive-toggle"><input id="show-archive" type="checkbox">情报示意（后续）</label></div>
+<main class="scene" id="scene">
+<header class="game-header"><div class="wordmark"><svg class="brand-mark rough" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 7 31 3l5 37L9 44Z M12 14l16-3m-14 9 13-3m-8 9 2 10m-6-5 10-2"/></svg><div><strong class="serif">认知射击</strong><small>看见的，未必是真相。</small></div></div><div class="chapter">第一幕 · 灰烬回廊<br><b>遭遇 / 守秘人</b></div><div class="turn-wrap"><div class="turn-number serif"><span>回合</span><b id="turn-number" style="font-weight:400">04</b></div><span class="turn-tag" id="phase-label">你的行动</span></div></header>
+<div class="workspace" id="workspace">
+
+<aside class="left-rail" aria-label="战斗概况">
+<div class="section-caption"><span>对手</span><strong>守秘人</strong></div>
+<div class="enemy-sketch"><svg class="rough" viewBox="0 0 120 132" aria-hidden="true"><path d="M28 108 20 117l80 2-12-15-7-49-9-21-21 2-13 22Z M37 56q19 10 43-1M45 65q14 11 29-1M50 63l2 17 7 5 7-7 3-17M57 67l4 4M36 91l-8 26m12-19 9 21m31-26 9 25M45 35q14-18 28-1M55 31l-6-10m16 10 6-12M25 114l20-4m28 2 24 2"/><path opacity=".35" d="m31 77 7-13m-7 27 6-12m44-5 5 25M41 47l-7 14m45-16 7 15"/></svg></div>
+<h2 class="enemy-name serif">守秘人</h2><div class="enemy-sub">它也在观察你。</div><div class="core-track" id="enemy-cores"><i></i><i></i><i class="lost"></i></div><p class="enemy-data">存活核心 <span id="enemy-count">2</span> / 3</p>
+<div class="intent-block"><div class="intent-title"><svg class="icon"><use href="#crosshair"/></svg><span id="intent-summary">预告常驻 · 2 组</span></div><p id="side-intent">攻击与侦察已锁定<br>结束玩家回合后继续覆盖</p></div>
+<div class="section-caption home-heading"><strong>己方核心速览</strong><span id="own-counter">3 / 3</span></div><div class="home-grid" id="home-grid" role="img" aria-label="己方5乘5阵地，B2、D3、B5各有一个核心，D3受到攻击威胁"></div><p class="home-note">◇ 己方核心<br>同一棋盘的只读速览</p>
+</aside>
+<section class="battle-main" aria-label="共享战场">
+<div class="board-heading"><div><h1 class="serif">共享战场</h1><p id="board-instruction">观察痕迹，再决定落点。</p></div><small>5 × 5 / 共享场地</small></div>
+<div class="cycle-line" aria-label="本轮展示周期"><span class="cycle-step done">预告锁定</span><span class="cycle-divider">→</span><span class="cycle-step current">玩家行动</span><span class="cycle-divider">→</span><span class="cycle-step">敌方结算</span><span class="cycle-divider">→</span><span class="cycle-step">预告清除</span></div><div class="board-wrap" id="board-wrap"><svg class="board-svg" id="board-svg" viewBox="0 0 600 600" aria-hidden="true"></svg><div class="cell-layer" id="cells" role="group" aria-label="双方共享的5乘5阵地"></div><svg class="global-layer" id="scan-layer" viewBox="0 0 600 600" aria-hidden="true"></svg><svg class="global-layer scan-focus-layer" id="scan-focus-layer" viewBox="0 0 600 600" aria-hidden="true"></svg><svg class="global-layer" id="effect-layer" viewBox="0 0 600 600" aria-hidden="true"><g id="scan-fx"></g><g id="expiry-fx"></g><g id="attack-fx"></g></svg><svg class="region-svg global-layer" id="regions" viewBox="0 0 600 600" aria-hidden="true"></svg><svg class="global-layer" id="intent-layer" viewBox="0 0 600 600" aria-hidden="true"></svg></div>
+<div class="board-foot"><span class="coordinates serif" id="node-coordinate">—</span><span class="inspect-swatch"></span><span class="node-description" id="node-description">悬停查看节点，点击固定查看。</span></div>
+<div class="legend"><span><svg class="icon"><use href="#crosshair"/></svg>本轮攻击</span><span><svg class="icon"><use href="#eye"/></svg>本轮侦察</span><span><i class="legend-slash"></i>本回合扫描</span><span><i class="legend-diamond"></i>永久扫描</span><span><svg class="icon"><use href="#miss"/></svg>未命中</span><span><svg class="icon"><use href="#hit"/></svg>命中</span></div>
+</section>
+<aside class="intel" id="intel" aria-label="本轮预告与可选情报示意"><div class="intel-header"><h2 class="serif">本轮预告</h2><svg class="icon rough" aria-hidden="true"><use href="#crosshair"/></svg></div><p class="intent-headnote" id="intent-caption">本轮锁定 · 持续可见</p><div id="intent-entries"></div><div class="round-note"><b>看清威胁，再做选择。</b>结束玩家回合后，预告仍然保留。<br>敌方结算完成后，才统一清除。</div><div class="scan-archive" id="scan-archive" hidden><div class="intel-header"><h2 class="serif">情报簿</h2><svg class="icon" aria-hidden="true"><use href="#book"/></svg></div><p class="intel-intro">后续面板示意 · 数字为区域双方核心总数</p><div id="records"></div><p class="pin-note" id="pin-note">扫描覆盖与意图各自保留</p></div></aside>
+</div>
+<div class="command-deck"><div class="deck-label"><strong>决定你的下一笔</strong>视觉演示 · 不消耗资源</div><div class="tools" role="group" aria-label="演示工具"><button class="tool active" data-tool="observe" aria-pressed="true"><svg class="icon"><use href="#eye"/></svg><b>观察</b><small>查阅与推理</small></button><button class="tool" data-tool="scan" aria-pressed="false"><svg class="icon"><use href="#scan"/></svg><b>邻域扫描</b><small>选择中心节点</small></button><button class="tool" data-tool="attack" aria-pressed="false"><svg class="icon"><use href="#crosshair"/></svg><b>试射</b><small>选择一个节点</small></button></div><button class="end-turn" id="end-turn">结束玩家回合 <span aria-hidden="true">↗</span></button></div>
+<div class="action-strip"><div class="status" id="status" role="status" aria-live="polite">预览已就绪。试着悬停右侧的「扇区扫描」。</div><div class="confirmation" id="confirmation" hidden><button class="cancel" id="cancel">取消</button><button class="confirm" id="confirm">确认</button></div></div>
+<footer class="bottom-bar"><div class="scenarios" role="group" aria-label="预览场景"><span>场景</span><button class="scenario active" data-scene="default" aria-pressed="true">本轮预告</button><button class="scenario" data-scene="overlap" aria-pressed="false">重叠压力</button><button class="scenario" data-scene="target" aria-pressed="false">选区共存</button></div><small>全局覆盖层效果提案 / 非实机结果　　Esc 取消选择</small></footer>
+</main>
+<dialog class="note-dialog" id="notes" aria-labelledby="notes-title"><div class="dialog-top"><h2 id="notes-title">同一场地，分别留下痕迹</h2><button id="close-notes" aria-label="关闭设计说明">×</button></div><p>保留黑白粉笔风格。节点只显示本格己方核心与摧毁状态；扫描、选区、敌方意图和区域动画都画在独立全场覆盖层。</p><table><thead><tr><th>显示层</th><th>你能看到什么</th></tr></thead><tbody><tr><td>节点本体</td><td>空心边框、中央己方核心、命中叉或未中圈</td></tr><tr><td>扫描层</td><td>格子左上短划 / 菱形，标记由全场统一绘制</td></tr><tr><td>选区层</td><td>四角断框与真实成员边界，节点本体可压暗</td></tr><tr><td>意图层</td><td>攻击准星、侦察眼睛与范围，选择卡牌不隐藏</td></tr><tr><td>效果层</td><td>扫描扫过、区域攻击与临时情报粉尘</td></tr></tbody></table><h3>建议按这个顺序体验</h3><p>① 点击底部「选区共存」，同时比较扫描选区与敌方预告。② 切换顶部各层，观察关闭节点本体后预告仍存在。③ 结束玩家回合，临时扫描清除，意图保留。④ 点击「演示敌方结算」，结算完成后预告统一清除。⑤ 开始下一回合，揭示新周期预告。</p><h3>关于情报面板</h3><p>原来的情报簿只是 HTML 视觉示意，默认隐藏。顶部可以单独打开它；关闭情报示意不会影响扫描标记、选择、意图或结算演示。Unity 情报面板仍未实施。</p><p class="disclaimer">这是按照最新覆盖层方案制作的目标效果预览。Unity 的全局覆盖层重设计尚未实施；这里不代表已经完成实机接线或视觉验证。所有核心共用同一棋盘；中央菱形只显示己方核心，扫描数字使用双方核心总数。敌方结算为预览专用模拟，不代表真实 AI 或正式卡牌规则。</p></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const coord=i=>'ABCDE'[i%5]+(Math.floor(i/5)+1), cx=i=>105+i%5*98, cy=i=>105+Math.floor(i/5)*98;
+const cross=i=>[i,...(i%5>0?[i-1]:[]),...(i%5<4?[i+1]:[]),...(i>4?[i-5]:[]),...(i<20?[i+5]:[])];
+const rect=(r1,c1,r2,c2)=>Array.from({length:25},(_,i)=>i).filter(i=>Math.floor(i/5)>=r1&&Math.floor(i/5)<=r2&&i%5>=c1&&i%5<=c2);
+const icon=(name,x,y,size=22,cls='')=>`<use href="#${name}" x="${x}" y="${y}" width="${size}" height="${size}" class="${cls}"/>`;
+const localIcon=(name,cls='')=>`<svg class="icon mark ${cls}" aria-hidden="true"><use href="#${name}"/></svg>`;
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let state, epoch=0, nextId=10, effectId=0;
+function live(ids){return [...new Set(ids)].filter(i=>i>=0&&i<25&&!state.destroyed.has(i))}
+function makeIntents(){
+ return [{id:'attack',type:'attack',title:'连射',ids:[8,13,18]},
+ {id:'scan',type:'scan',title:'邻域侦察',ids:[7,11,12,13]}]
+ .map(r=>({...r,ids:live(r.ids)})).filter(r=>r.ids.length);
+}
+function reset(scene='default'){
+ epoch++;effectId++;clearEffects();
+ state={turn:4,phase:'player',tool:'observe',selected:null,hover:null,pin:null,hoverRecord:null,expanded:false,busy:false,scene,
+ own:new Set([6,13,21]),hidden:new Set([6,13]),destroyed:new Map([[20,'miss'],[17,'hit'],[4,'miss']]),
+ records:[{id:1,permanent:true,title:'精确锁定',detail:'B2 · 1 个节点',ids:[6]},
+ {id:2,permanent:false,title:'扇区扫描',detail:'B1—D3 · 9 个节点',ids:rect(0,1,2,3)},
+ {id:3,permanent:false,title:'邻域扫描',detail:'C3 周围 · 4 个有效节点',ids:cross(12).filter(i=>i!==17)}],intents:[]};
+ state.intents=makeIntents();
+ if(scene==='overlap')state.records.push(...[
+ {title:'路径扫描',detail:'A2—E2 · 5 个节点',ids:[5,6,7,8,9]},
+ {title:'扇区扫描',detail:'C2—E4 · 8 个有效节点',ids:rect(1,2,3,4).filter(i=>i!==17)},
+ {title:'邻域扫描',detail:'D2 周围 · 5 个节点',ids:cross(8)},
+ {title:'路径扫描',detail:'B1—B5 · 5 个节点',ids:[1,6,11,16,21]}].map((r,i)=>({...r,id:4+i,permanent:false})));
+ if(scene==='target'){state.tool='scan';state.selected=12;}
+ renderAll();
+ status(scene==='target'?'C3 选区已展开。攻击与侦察预告仍在上层，不随选区隐藏。':scene==='overlap'?'7 条扫描与 2 组敌方预告同时显示，覆盖范围各自独立。':'本轮预告已锁定。试着选择 C3，或结束玩家回合查看意图保留。');
+}
+function status(text){$('#status').textContent=text}
+function buildGrid(){
+ let svg='<g class="grid-stroke rough">';
+ for(let n=0;n<=5;n++){let p=56+n*98;svg+=`<path d="M${p} 56Q${p+.6} 300 ${p} 546M56 ${p}Q302 ${p-.8} 546 ${p}"/>`}
+ svg+='</g>';for(let i=0;i<5;i++)svg+=`<text x="${105+i*98}" y="36" text-anchor="middle">${'ABCDE'[i]}</text><text x="30" y="${111+i*98}" text-anchor="middle">${i+1}</text>`;
+ $('#board-svg').innerHTML=svg;
+ for(let i=0;i<25;i++){
+ const b=document.createElement('button');b.className='cell';b.dataset.id=i;
+ b.style.cssText=`left:${(56+i%5*98)/6}%;top:${(56+Math.floor(i/5)*98)/6}%;width:${98/6}%;height:${98/6}%;`;
+ b.addEventListener('mouseenter',()=>{state.hover=i;renderFocus()});
+ b.addEventListener('mouseleave',()=>{state.hover=null;renderFocus()});
+ b.addEventListener('focus',()=>{state.hover=i;renderFocus()});
+ b.addEventListener('blur',()=>{state.hover=null;renderFocus()});
+ b.addEventListener('click',()=>choose(i));$('#cells').append(b);
+ }
+}
+// Local rendering: these buttons contain only own core/destroy/idle content.
+function renderCells(){
+ $$('.cell').forEach(b=>{
+ const i=Number(b.dataset.id),dead=state.destroyed.get(i),own=state.own.has(i);
+ b.className='cell'+(dead?' destroyed':'');b.setAttribute('aria-disabled',String(!!dead||state.phase!=='player'||state.busy));
+ b.innerHTML=`<span class="node-content">${dead?localIcon(dead,dead):own?'<span class="own-core" aria-hidden="true">◇</span>':'<span class="ghost" aria-hidden="true">·</span>'}</span>`;
+ b.setAttribute('aria-label',`${coord(i)}，${dead?(dead==='hit'?'命中摧毁':'未命中摧毁'):own?'有己方核心，敌方核心未知':'敌方核心未知'}`);
+ });
+ $('#home-grid').innerHTML=Array.from({length:25},(_,i)=>`<div class="home-node">${state.own.has(i)?'◇':''}</div>`).join('');
+ $('#own-counter').textContent=state.own.size+' / 3';
+}
+function count(record){return record.ids.reduce((n,i)=>n+Number(state.hidden.has(i))+Number(state.own.has(i)),0)}
+// Global scan symbols: no marker is inserted into a cell button.
+function renderScans(){
+ let svg='';for(let i=0;i<25;i++){
+ if(state.destroyed.has(i))continue;
+ const rs=state.records.filter(r=>r.ids.includes(i)),p=rs.some(r=>r.permanent),t=rs.some(r=>!r.permanent);
+ if(!rs.length)continue;const x=68+i%5*98,y=69+Math.floor(i/5)*98;
+ svg+=`<g class="scan-symbol" transform="translate(${x} ${y})">${p?'<path class="permanent-mark" d="M0 0l4-4 4 4-4 4Z"/>':''}${t?`<path class="temporary" d="M${p?15:0} 2l8-7"/>`:''}${rs.length>1?`<circle cx="${p&&t?32:19}" cy="0" r="1"/><circle cx="${p&&t?36:23}" cy="0" r="1"/>`:''}</g>`;
+ }$('#scan-layer').innerHTML=svg;
+}
+function renderRecords(){
+ const permanent=state.records.filter(r=>r.permanent),temp=state.records.filter(r=>!r.permanent),show=state.expanded?temp:temp.slice(0,3);
+ const record=r=>`<button class="record${r.permanent?' permanent':''}" data-record="${r.id}" aria-pressed="${state.pin===r.id}" aria-label="${r.title}，${r.detail}，区域总核心${count(r)}个"><span class="record-symbol">${count(r)}</span><span class="record-copy"><strong>${r.title}</strong><small>${r.detail}</small></span><span class="record-index">${r.permanent?'◇':'／'}</span></button>`;
+ $('#records').innerHTML=`<div class="list-heading"><span>永久记录</span><span>跨回合保留</span></div>${permanent.map(record).join('')}<div class="list-heading"><span>本回合线索 · ${temp.length}</span><span>回合结束消失</span></div>${show.map(record).join('')||'<p class="empty-record">临时线索已吹散，永久扫描仍保留。</p>'}${temp.length>3?`<button class="more-btn" id="more-records">${state.expanded?'收起额外记录 −':'展开另外 '+(temp.length-3)+' 条记录 ＋'}</button>`:''}`;
+ $$('.record').forEach(b=>{const id=Number(b.dataset.record);
+ const enter=()=>{state.hoverRecord=id;renderFocus()},leave=()=>{state.hoverRecord=null;renderFocus()};
+ b.addEventListener('mouseenter',enter);b.addEventListener('mouseleave',leave);b.addEventListener('focus',enter);b.addEventListener('blur',leave);
+ b.addEventListener('click',()=>{state.pin=state.pin===id?null:id;renderFocus()});});
+ $('#more-records')?.addEventListener('click',()=>{state.expanded=!state.expanded;state.hoverRecord=null;renderRecords();renderFocus()});
+}
+function regionPaths(ids){
+ const set=new Set(ids),edges=[];
+ for(const i of ids){const r=Math.floor(i/5),c=i%5,x=56+c*98,y=56+r*98;
+ if(r===0||!set.has(i-5))edges.push(`M${x+3} ${y+3}h92`);
+ if(c===4||!set.has(i+1))edges.push(`M${x+95} ${y+3}v92`);
+ if(r===4||!set.has(i+5))edges.push(`M${x+95} ${y+95}h-92`);
+ if(c===0||!set.has(i-1))edges.push(`M${x+3} ${y+95}v-92`);}
+ const remaining=new Set(ids),components=[];
+ while(remaining.size){const seed=remaining.values().next().value,queue=[seed],part=[];remaining.delete(seed);
+ while(queue.length){const i=queue.shift();part.push(i);const near=[...(i%5?[i-1]:[]),...(i%5<4?[i+1]:[]),i-5,i+5];for(const n of near)if(remaining.has(n)){remaining.delete(n);queue.push(n)}}components.push(part)}
+ let corners='';for(const part of components){const xs=part.map(i=>i%5),ys=part.map(i=>Math.floor(i/5)),x=56+Math.min(...xs)*98,y=56+Math.min(...ys)*98,w=(Math.max(...xs)-Math.min(...xs)+1)*98,h=(Math.max(...ys)-Math.min(...ys)+1)*98,k=Math.min(w,h)*.15;
+ corners+=`M${x-4} ${y+k}v${-k-4}h${k+4}M${x+w-k} ${y-4}h${k+4}v${k+4}M${x+w+4} ${y+h-k}v${k+4}h${-k-4}M${x+k} ${y+h+4}h${-k-4}v${-k-4}`}
+ return `<path class="membership" d="${edges.join('')}"/><path class="corner rough" d="${corners}"/>`;
+}
+// Global intent geometry is independent of node opacity, targeting and scan expiration.
+function renderIntents(){
+ let svg='';const perCell=new Map();
+ for(const intent of state.intents){
+ const valid=live(intent.ids);svg+=`<g class="intent-range ${intent.type}" data-intent="${intent.id}">${regionPaths(valid)}</g>`;
+ for(const i of intent.ids){if(!perCell.has(i))perCell.set(i,[]);perCell.get(i).push(intent.type);}
+ }
+ for(const [i,types] of perCell){
+ const invalid=state.destroyed.has(i),x=56+i%5*98,y=56+Math.floor(i/5)*98;
+ svg+=`<g class="intent-symbol${invalid?' invalid':''}"><title>${coord(i)}：${invalid?'目标已失效':types.map(t=>t==='attack'?'本轮攻击':'本轮侦察').join('、')}</title>`;
+ types.forEach((type,n)=>{svg+=icon(type==='attack'?'crosshair':'eye',x+62-n*27,y+12,22)});
+ if(invalid)svg+=`<path class="invalid-strike" d="M${x+55} ${y+33}l33-22"/>`;
+ svg+='</g>';
+ }
+ $('#intent-layer').innerHTML=svg;
+ const summary=state.intents.map(r=>`<div class="intent-entry ${r.type}"><svg class="icon" aria-hidden="true"><use href="#${r.type==='attack'?'crosshair':'eye'}"/></svg><div><b>${r.title}</b><span>${r.ids.map(coord).join(' / ')}</span>${r.ids.some(i=>state.destroyed.has(i))?'<small>部分落点已失效，预告仍保留</small>':''}</div></div>`).join('');
+ $('#intent-entries').innerHTML=summary||'<p class="empty-record">本轮预告已清除。开始下一回合揭示新预告。</p>';
+ $('#intent-caption').textContent=state.phase==='complete'?'本轮已结算':'本轮锁定 · 持续可见';
+ $('#intent-summary').textContent=state.phase==='complete'?'预告已结算':`预告常驻 · ${state.intents.length} 组`;
+ $('#side-intent').innerHTML=state.intents.length?'攻击与侦察已锁定<br>结束玩家回合后继续覆盖':'本轮预告已结算';
+}
+function renderFocus(){
+ const active=state.hoverRecord??state.pin,record=state.records.find(r=>r.id===active),id=state.hover??state.selected;
+ $$('.record').forEach(b=>{b.classList.toggle('active',Number(b.dataset.record)===active);b.setAttribute('aria-pressed',String(Number(b.dataset.record)===state.pin))});
+ let selection=[];
+ if(state.phase==='player'&&state.tool!=='observe'&&id!==null&&!state.destroyed.has(id))selection=live(state.tool==='scan'?cross(id):[id]);
+ $('#regions').innerHTML=selection.length?regionPaths(selection):'';
+ $('#regions').classList.toggle('confirmed',state.selected!==null);
+ $('#scan-focus-layer').innerHTML=record?regionPaths(live(record.ids)):'';
+ $$('.cell').forEach(b=>{const n=Number(b.dataset.id);b.classList.toggle('dimmed',state.tool!=='observe'&&state.phase==='player'&&!selection.includes(n));b.setAttribute('aria-pressed',String(n===state.selected));});
+ $('#node-coordinate').textContent=id===null?'—':coord(id);
+ const dead=id!==null&&state.destroyed.get(id),own=id!==null&&state.own.has(id);
+ $('#node-description').textContent=id===null?'悬停查看节点，点击选择落点。':dead?(dead==='hit'?'此处曾有核心 · 节点已退出':'此处未命中 · 节点已退出'):`${own?'己方核心可见':'敌方核心仍未知'} · 本轮预告持续至敌方结算完成`;
+ $('#confirmation').hidden=!(state.selected!==null&&state.tool!=='observe'&&state.phase==='player'&&!state.busy);
+ $('#confirm').textContent=state.tool==='scan'?`扫描 ${state.selected===null?'':coord(state.selected)} 周围`:`试射 ${state.selected===null?'':coord(state.selected)}`;
+ $('#pin-note').textContent=state.pin?'扫描范围已固定 · Esc 取消':'扫描覆盖与敌方意图互不清除';
+}
+function renderAll(){
+ renderCells();renderScans();renderRecords();renderIntents();renderFocus();
+ $('#turn-number').textContent=String(state.turn).padStart(2,'0');
+ $$('.tool').forEach(b=>{b.disabled=state.busy||state.phase!=='player';b.classList.toggle('active',b.dataset.tool===state.tool);b.setAttribute('aria-pressed',String(b.dataset.tool===state.tool))});
+ $$('.scenario').forEach(b=>{b.classList.toggle('active',b.dataset.scene===state.scene);b.setAttribute('aria-pressed',String(b.dataset.scene===state.scene))});
+ $('#enemy-count').textContent=state.hidden.size;$('#enemy-cores').innerHTML=Array.from({length:3},(_,i)=>`<i${i>=state.hidden.size?' class="lost"':''}></i>`).join('');
+ $('#phase-label').textContent={player:'你的行动',enemy:'敌方待结算',resolving:'敌方结算中',complete:'本轮结束'}[state.phase];
+ const progress={player:1,enemy:2,resolving:2,complete:3}[state.phase];
+ $$('.cycle-step').forEach((e,i)=>{e.classList.toggle('current',i===progress);e.classList.toggle('done',i<progress);});
+ $('#end-turn').disabled=state.busy;
+ $('#end-turn').innerHTML=state.phase==='player'?'结束玩家回合 <span>↗</span>':state.phase==='enemy'?'演示敌方结算 <span>↗</span>':state.phase==='resolving'?'结算中…':'开始下一回合 <span>↗</span>';
+ $('#board-instruction').textContent=state.phase!=='player'?'预告保留到敌方结算完成，再统一清除。':state.tool==='scan'?'预览扫描范围，已锁定的敌方意图仍然可见。':state.tool==='attack'?'选择试射落点，右上敌方预告不会被选框替换。':'预告已锁定。观察线索，再决定落点。';
+}
+function choose(i){
+ if(state.busy||state.phase!=='player')return;
+ if(state.destroyed.has(i)){state.hover=i;renderFocus();return}
+ state.selected=state.selected===i?null:i;renderFocus();
+}
+function setTool(tool){if(state.busy||state.phase!=='player')return;state.tool=tool;state.selected=null;state.hover=null;renderAll();status(tool==='observe'?'观察节点。敌方预告始终独立显示。':tool==='scan'?'选择扫描中心，比较选区与敌方预告如何同时出现。':'选择节点试射。击落预告落点后，预告会标记为失效而非直接消失。')}
+function destroyNode(i){const enemy=state.hidden.delete(i),own=state.own.delete(i);state.destroyed.set(i,enemy||own?'hit':'miss')}
+function confirm(){
+ const i=state.selected;if(i===null||state.busy||state.phase!=='player'||state.destroyed.has(i))return;
+ if(state.tool==='scan'){
+ const ids=live(cross(i)),r={id:nextId++,permanent:false,title:'邻域扫描',detail:`${coord(i)} 周围 · ${ids.length} 个节点`,ids};state.records.push(r);state.pin=r.id;
+ playRegionEffect(ids,'scan-fx');status(`区域扫描完成：范围内共 ${count(r)} 个核心。敌方预告保持锁定。`);
+ }else if(state.tool==='attack'){
+ playRegionEffect([i],'attack-fx');destroyNode(i);status(`${coord(i)} 已击落。节点内容更新；本轮预告保留，失效落点以断线标记。`);
+ }
+ state.selected=null;state.hover=null;renderAll();
+}
+function cancel(){state.selected=null;state.hover=null;state.pin=null;state.hoverRecord=null;renderFocus();status('已取消当前选择。敌方意图仍覆盖到本轮结算结束。')}
+function clearEffects(){for(const id of ['scan-fx','attack-fx','expiry-fx']){const e=$('#'+id);if(e)e.innerHTML=''}}
+function playRegionEffect(ids,slot){
+ if(!ids.length)return;const ticket=epoch,fx=++effectId,clip='sweep-'+fx;
+ const mask=ids.map(i=>`<rect x="${56+i%5*98}" y="${56+Math.floor(i/5)*98}" width="98" height="98"/>`).join('');
+ $('#'+slot).dataset.effect=String(fx);
+ $('#'+slot).innerHTML=`<defs><clipPath id="${clip}">${mask}</clipPath></defs><g clip-path="url(#${clip})"><rect class="sweep-${slot==='scan-fx'?'scan':'attack'}" x="0" y="0" width="600" height="600"/>${ids.map(i=>`<rect class="effect-cell" x="${58+i%5*98}" y="${58+Math.floor(i/5)*98}" width="94" height="94"/>`).join('')}</g>`;
+ setTimeout(()=>{if(ticket===epoch&&$('#'+slot).dataset.effect===String(fx))$('#'+slot).innerHTML=''},reduced()?180:850);
+}
+function playExpiry(ids){
+ if(reduced())return;let svg='',remaining=60;
+ for(const i of ids){if(remaining<=0)break;const x=73+i%5*98,y=67+Math.floor(i/5)*98;for(let n=0;n<4&&remaining>0;n++,remaining--)svg+=`<g transform="translate(${x} ${y})"><circle class="dust-mote" r="${1+Math.random()}" style="--dx:${15+Math.random()*42}px;--dy:${-20-Math.random()*45}px"/></g>`;}
+ $('#expiry-fx').innerHTML=svg;const ticket=epoch;setTimeout(()=>{if(ticket===epoch)$('#expiry-fx').innerHTML=''},700);
+}
+function endTurn(){
+ if(state.busy)return;
+ if(state.phase==='player'){
+ const ids=live(state.records.filter(r=>!r.permanent).flatMap(r=>r.ids));state.busy=true;state.selected=null;state.hover=null;state.pin=null;state.hoverRecord=null;
+ playExpiry(ids);renderAll();status('临时扫描正在吹散。注意：攻击与侦察预告仍在。');
+ const ticket=epoch;setTimeout(()=>{if(ticket!==epoch)return;state.records=state.records.filter(r=>r.permanent);state.phase='enemy';state.tool='observe';state.busy=false;renderAll();status('玩家回合已结束：临时扫描清除，永久扫描和本轮预告都保留。点击「演示敌方结算」。')},reduced()?0:650);
+ }else if(state.phase==='enemy'){
+ state.phase='resolving';state.busy=true;renderAll();
+ const ids=live(state.intents.filter(r=>r.type==='attack').flatMap(r=>r.ids));playRegionEffect(ids,'attack-fx');
+ status('敌方区域效果由全场绘制。结算完成前，预告继续保留。');
+ const ticket=epoch;setTimeout(()=>{if(ticket!==epoch)return;for(const i of ids)destroyNode(i);state.intents=[];state.phase='complete';state.busy=false;clearEffects();renderAll();status('敌方结算已完成，本轮预告统一清除。永久扫描记录仍然存在。')},reduced()?180:1100);
+ }else if(state.phase==='complete'){
+ epoch++;clearEffects();state.turn++;state.phase='player';state.tool='observe';state.selected=null;state.hover=null;state.intents=makeIntents();renderAll();status(`第 ${state.turn} 回合：新周期揭示新预告，上一回合覆盖不会复活。`);
+ }
+}
+function setLayer(name,show){$('#scene').classList.toggle('hide-'+name,!show)}
+$$('.tool').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
+$$('.scenario').forEach(b=>b.addEventListener('click',()=>reset(b.dataset.scene)));
+$$('[data-layer]').forEach(e=>e.addEventListener('change',()=>setLayer(e.dataset.layer,e.checked)));
+$('#texture').addEventListener('change',e=>document.body.classList.toggle('no-texture',!e.target.checked));
+$('#show-archive').addEventListener('change',e=>{$('#scan-archive').hidden=!e.target.checked;if(!e.target.checked){state.pin=null;state.hoverRecord=null;renderFocus()}});
+$('#reset').addEventListener('click',()=>reset());$('#confirm').addEventListener('click',confirm);$('#cancel').addEventListener('click',cancel);$('#end-turn').addEventListener('click',endTurn);
+$('#open-notes').addEventListener('click',()=>$('#notes').showModal());$('#close-notes').addEventListener('click',()=>$('#notes').close());
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#notes').open)cancel()});
+buildGrid();reset();
+</script>
+</body>
+</html>

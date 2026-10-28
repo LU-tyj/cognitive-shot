@@ -79,13 +79,13 @@ namespace Gameplay.Card
             _sortCanvas = GetComponent<Canvas>();
             if (_sortCanvas == null)
             {
-                Debug.LogError($"[CardViewController] {name} 缺少 Canvas 组件：渲染排序依赖卡牌根节点上的嵌套 Canvas", this);
+                Debug.LogError($"[CardViewController] {name} missing Canvas component: render ordering relies on the nested Canvas on the card root", this);
                 return;
             }
             if (GetComponent<GraphicRaycaster>() == null)
             {
-                Debug.LogError($"[CardViewController] {name} 的嵌套 Canvas 缺少 GraphicRaycaster：" +
-                               "UGUI 的 Graphic 注册到最近的 Canvas，根 Canvas 的 raycaster 不穿透，无 raycaster 时卡牌收不到指针事件", this);
+                Debug.LogError($"[CardViewController] Nested Canvas on {name} is missing a GraphicRaycaster: " +
+                               "UGUI Graphics register to the nearest Canvas; the root Canvas raycaster does not pass through, so cards receive no pointer events without one", this);
             }
             _sortCanvas.overrideSorting = true;
             _sortCanvas.sortingOrder = _baseSortingOrder;

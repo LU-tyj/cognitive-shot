@@ -237,7 +237,7 @@ namespace Gameplay.Battle.Buff
             {
                 var ga = item.Effect.Build(ResolveTargets(item.Effect.TargetSpec, item.Source), item.Source);
                 if (ga != null) actions.Add(ga);
-                else Debug.LogWarning("[BuffManager] 效果装配失败（失效登记或无有效目标）");
+                else Debug.LogWarning("[BuffManager] Effect assembly failed (expired registration or no valid targets)");
             }
             if (actions.Count > 0) _queue?.InsertFrontBatch(actions);
         }

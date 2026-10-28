@@ -30,12 +30,12 @@ namespace Gameplay.Battle.ActionQueue.Actions
             var nodes = _nodeIds.Where(id => id >= 0 && id < ctx.BattleField.NodeModels.Length)
                 .Select(id => ctx.BattleField.GetNode(id)).Where(node => !node.IsDestroyed).ToArray();
             if (nodes.Length == 0)
-                return UniTask.FromResult(new GameActionResult(GameActionResult.Kind.Skipped, "无合法扫描节点"));
+                return UniTask.FromResult(new GameActionResult(GameActionResult.Kind.Skipped, "No valid scan nodes"));
             int coreCount = ctx.BattleField.CountCoresInNodes(nodes);
             ctx.BattleField.AddScanArea(nodes, _type, coreCount, _presenceOnly);
             return UniTask.FromResult(new GameActionResult(
                 GameActionResult.Kind.Success,
-                $"扫描 {_nodeIds.Length} 节点, 类型 {_type}, 发现核心 {(_presenceOnly ? (coreCount > 0 ? 1 : 0) : coreCount)}"));
+                $"Scanned {_nodeIds.Length} nodes, type {_type}, cores found {(_presenceOnly ? (coreCount > 0 ? 1 : 0) : coreCount)}"));
         }
     }
 }

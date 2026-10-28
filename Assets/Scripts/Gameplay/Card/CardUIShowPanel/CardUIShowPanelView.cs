@@ -21,12 +21,12 @@ namespace Gameplay.Card.CardUIShowPanel
 
         private void Awake()
         {
-            if (_scrollRect == null) Debug.LogError("[CardUIShowPanelView] 未配置 _scrollRect", this);
-            if (_content == null) Debug.LogError("[CardUIShowPanelView] 未配置 _content", this);
-            if (_grid == null) Debug.LogError("[CardUIShowPanelView] 未配置 _grid", this);
+            if (_scrollRect == null) Debug.LogError("[CardUIShowPanelView] _scrollRect not configured", this);
+            if (_content == null) Debug.LogError("[CardUIShowPanelView] _content not configured", this);
+            if (_grid == null) Debug.LogError("[CardUIShowPanelView] _grid not configured", this);
             if (_cardPrefab == null)
             {
-                Debug.LogError("[CardUIShowPanelView] 未配置 _cardPrefab，无法创建卡牌格", this);
+                Debug.LogError("[CardUIShowPanelView] _cardPrefab not configured, cannot create card slots", this);
                 return;
             }
 
@@ -41,7 +41,7 @@ namespace Gameplay.Card.CardUIShowPanel
             if (_pool == null) return;
             if (cards == null)
             {
-                Debug.LogError("[CardUIShowPanelView] ShowCards 收到 null");
+                Debug.LogError("[CardUIShowPanelView] ShowCards received null");
                 return;
             }
 

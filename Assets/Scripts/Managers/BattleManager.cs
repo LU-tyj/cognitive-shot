@@ -50,7 +50,7 @@ namespace Managers
             CardManager.Instance != null && CardManager.Instance.DiscardCount > 0 &&
             CardManager.Instance.HandCount < CardManager.Instance.MaxHandSize;
 
-        private const int CoreCountPerSide = 3;   // 本次战斗双方核心数（精英/BOSS 战改动入口）
+        private int CoreCountPerSide => Prototype.PrototypeMatchSettings.CoresPerSide;
         private int _nextCoreId = 1;
 
         private TurnManager _turnManager;
@@ -89,10 +89,12 @@ namespace Managers
 
         private void Start()
         {
+            if (Prototype.PrototypeMatchSettings.SetupPending) return;
+
             var controller = FindFirstObjectByType<BattleFieldController>();
             if (controller == null)
             {
-                Debug.LogError("[BattleManager] 场景中未找到 BattleFieldController，战斗无法启动");
+                Debug.LogError("[BattleManager] BattleFieldController not found in scene; battle cannot start");
                 return;
             }
 
@@ -103,7 +105,7 @@ namespace Managers
             // BuffManager 为 Run 级（RunManager 持有），战斗只取引用并注入队列（Awake 构造早于 Start，跨场景存活不受影响）
             var runManager = RunManager.Instance;
             if (runManager == null)
-                Debug.LogError("[BattleManager] 场景中未找到 RunManager，Buff 系统不可用");
+                Debug.LogError("[BattleManager] RunManager not found in scene; buff system unavailable");
             else
             {
                 BuffManager = runManager.BuffManager;
@@ -113,7 +115,7 @@ namespace Managers
             // 玩家容器由 PlayerController 自初始化：容器键 = LocalPlayerId，须在 Id 就绪后创建注册（Awake 时未知）
             _playerController = FindFirstObjectByType<PlayerController>();
             if (_playerController == null)
-                Debug.LogError("[BattleManager] 场景中未找到 PlayerController，玩家 Buff 容器未注册");
+                Debug.LogError("[BattleManager] PlayerController not found in scene; player buff container not registered");
             else
                 _playerController.Initialize(LocalPlayerId);
             _turnManager.StartBattle();
@@ -133,7 +135,7 @@ namespace Managers
             InitCore(CoreCountPerSide);
             ProbabilityManager?.Dispose();
             ProbabilityManager = new ProbabilityManager(BattlefieldModel, CoreCountPerSide);
-            Debug.Log("[BattleManager] CombatInit: 敌方核心已放置，等待玩家部署");
+            Debug.Log("[BattleManager] CombatInit: enemy cores placed, waiting for player deployment");
         }
 
         public void OnCoresDeployed()
@@ -141,7 +143,7 @@ namespace Managers
             _coresDeployed = true;
             _emberManager?.Reset(); // 发布事件前同步清零：BM 重置自己持有的战斗级数据属组合根职责
             EventBus<CoresDeployedEvent>.Publish(new CoresDeployedEvent());
-            Debug.Log("[BattleManager] 核心部署完成");
+            Debug.Log("[BattleManager] Core deployment complete");
         }
 
         /// <summary>
@@ -155,13 +157,13 @@ namespace Managers
         public void RevealEnemyIntent()
         {
             EventBus<EnemyIntentPhaseEvent>.Publish(new EnemyIntentPhaseEvent());
-            Debug.Log("[BattleManager] Intent: 意图阶段已广播，敌方揭示并锁定本回合意图");
+            Debug.Log("[BattleManager] Intent: intent phase broadcast, enemy revealed and locked this turn's intent");
         }
 
         public void StartPlayerTurn()
         {
             EventBus<PlayerTurnStartedEvent>.Publish(new PlayerTurnStartedEvent { PlayerId = LocalPlayerId });
-            Debug.Log("[BattleManager] PlayerTurn: 抽牌 + 子弹（CardManager 订阅事件处理）");
+            Debug.Log("[BattleManager] PlayerTurn: draw + bullet (CardManager handles via event subscription)");
         }
 
         /// <summary>纯广播。非 PlayerTurn 时该事件无监听者，天然无操作。</summary>
@@ -170,7 +172,7 @@ namespace Managers
             if (ActionQueue.IsRunning || ActionQueue.IsCollectingSubmission) return;
             CardPlayer.Instance?.CancelPendingPlay();
             EventBus<PlayerTurnEndRequestedEvent>.Publish(new PlayerTurnEndRequestedEvent());
-            Debug.Log("[BattleManager] 玩家回合结束请求已广播");
+            Debug.Log("[BattleManager] Player turn end request broadcast");
         }
 
         /// <summary>玩家回合出口（PlayerTurnState.OnExit 调用）：清理回合级 Ephemeral + 广播回合结束事实。</summary>
@@ -197,7 +199,7 @@ namespace Managers
             ActionQueue.Clear();
             bool playerWin = CountAliveRealCores(1) == 0;
             BuffManager?.ClearScope(BuffScope.Battle);   // 两侧容器 Battle 域清空，容器与 Run 域 buff 保留
-            Debug.Log($"[BattleManager] BattleEnd: {(playerWin ? "胜利" : "失败")}");
+            Debug.Log($"[BattleManager] BattleEnd: {(playerWin ? "Victory" : "Defeat")}");
         }
 
         #endregion
