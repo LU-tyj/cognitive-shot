@@ -31,7 +31,7 @@ namespace UnityEngine
 }
 namespace UnityEngine.UI
 {
-    public class Image { public UnityEngine.GameObject gameObject=new(); public UnityEngine.Color color; public UnityEngine.Sprite sprite; }
+    public class Image { public bool enabled=true; public UnityEngine.GameObject gameObject=new(); public UnityEngine.Color color; public UnityEngine.Sprite sprite; }
 }
 namespace TMPro
 {

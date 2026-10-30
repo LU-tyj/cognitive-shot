@@ -15,8 +15,20 @@ MonoBehaviour:
   _cardId: c1
   _cardName: "Blind Shot"
   _cardDescription: "Attack 1 random node. [On Discard]: triggers this effect when discarded."
-  _cardIcon: {fileID: 21300000, guid: 6777982b4d7adf04887cd8a88fce5729, type: 3}
-  _cardBack: {fileID: -306235182, guid: 54526c3284d494fbaa833ac0db32031e, type: 3}
+  _cardIcon:
+    m_AssetGUID: 6777982b4d7adf04887cd8a88fce5729
+    m_SubObjectName: queen
+    m_SubObjectType: UnityEngine.Sprite, UnityEngine.CoreModule, Version=0.0.0.0,
+      Culture=neutral, PublicKeyToken=null
+    m_SubObjectGUID:
+    m_EditorAssetChanged: 1
+  _cardBack:
+    m_AssetGUID: 54526c3284d494fbaa833ac0db32031e
+    m_SubObjectName: free_pixel_art_card_pack_resized_76
+    m_SubObjectType: UnityEngine.Sprite, UnityEngine.CoreModule, Version=0.0.0.0,
+      Culture=neutral, PublicKeyToken=null
+    m_SubObjectGUID:
+    m_EditorAssetChanged: 1
   _baseCost: 0
   _type: 0
   _suits: 4

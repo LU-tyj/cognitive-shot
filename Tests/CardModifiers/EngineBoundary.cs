@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 using System.Linq;
 namespace UnityEngine
 {
+    public class RuntimeInitializeOnLoadMethodAttribute : Attribute { public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType type){} }
+    public enum RuntimeInitializeLoadType { SubsystemRegistration, BeforeSceneLoad }
+    public static class Application { public static event Action quitting; }
     public class Object { public string name; }
     public partial class Transform { }
     public class MonoBehaviour : Object { public Transform transform = new(); public static T FindFirstObjectByType<T>() where T:new() => new(); }
@@ -86,7 +89,10 @@ namespace Gameplay.Data
         public Node.NodeModel GetNode(int id) => NodeModels.FirstOrDefault(n=>n.NodeId==id);
     }
     public static class BoardGeometry
-    { public static readonly List<int> Neighbors = new(); public static IReadOnlyList<int> GetArea(int id,Gameplay.Target.AreaShape shape)=>Neighbors; }
+    {
+        public static int GridRows = 5, GridCols = 5;
+        public static (int row, int col) IdToRowCol(int id) => (id / GridCols, id % GridCols);
+        public static int RowColToId(int row, int col) => row * GridCols + col; public static readonly List<int> Neighbors = new(); public static IReadOnlyList<int> GetArea(int id,Gameplay.Target.AreaShape shape)=>Neighbors; }
 }
 namespace Gameplay.Data.Node
 {
@@ -216,7 +222,7 @@ namespace Gameplay.Battle.ActionQueue.Actions
 {
     public class MoveCoreAction:GameAction
     {
-        public MoveCoreAction(int from,int to,int player) {}
+        public MoveCoreAction(int from,int to,int player,int? coreId = null) {}
         public override Cysharp.Threading.Tasks.UniTask<GameActionResult> ExecuteAsync(GameContext ctx)=>default;
     }
 }

@@ -1,5 +1,6 @@
 using Gameplay.Card;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 using System;
 using System.Collections.Generic;
 using Data.Effect;
@@ -37,8 +38,8 @@ namespace Data.Card
         [SerializeField] private string _cardId;
         [SerializeField] private string _cardName;
         [SerializeField] private string _cardDescription;
-        [SerializeField] private Sprite _cardIcon;
-        [SerializeField] private Sprite _cardBack;
+        [SerializeField] private AssetReferenceSprite _cardIcon;
+        [SerializeField] private AssetReferenceSprite _cardBack;
         [SerializeField, HideInInspector] private int _baseCost; // Legacy asset field; runtime reads Cost only.
         [SerializeField] private CardType _type = CardType.Attack;
         [SerializeField] private CardSuit _suits;
@@ -52,8 +53,8 @@ namespace Data.Card
         public string CardId => _cardId;
         public string CardName => _cardName;
         public string CardDescription => _cardDescription;
-        public Sprite CardIcon => _cardIcon;
-        public Sprite CardBack => _cardBack;
+        public AssetReferenceSprite CardIcon => _cardIcon;
+        public AssetReferenceSprite CardBack => _cardBack;
         public CardType Type => _type;
         public CardSuit Suits => _suits;
         public CardRarity Rarity => _rarity;

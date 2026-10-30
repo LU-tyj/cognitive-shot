@@ -164,6 +164,7 @@ namespace Gameplay.Card
 
         public void Reset()
         {
+            _view.ClearCardData();
             _view.KillAll();
             _view.SetGray(false);
             _view.PlayRarityGlow(false);

@@ -28,6 +28,7 @@ namespace Gameplay.Card.CardUIShowPanel
         {
             if (view == null) return;
             view.ResetInteraction();
+            view.ClearCardData();
             _pool.Release(view);
         }
     }

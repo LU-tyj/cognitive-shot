@@ -3,7 +3,7 @@ using Data.Card;
 using Data.Effect;
 using Gameplay.Card.Zones;
 using Gameplay.Target;
-using UnityEngine;
+using UnityEngine.AddressableAssets;
 using System;
 using Gameplay.Card.Modifiers;
 
@@ -31,7 +31,7 @@ namespace Gameplay.Card
         public IReadOnlyList<IEffect> DiscardEffects => _discardEffects;
         public string CardName             => _data.CardName;
         public string CardDescription      => _data.CardDescription;
-        public Sprite CardIcon             => _data.CardIcon;
+        public AssetReferenceSprite CardIcon             => _data.CardIcon;
         public CardType Type               => _data.Type;
         public CardSuit Suits              => _data.Suits;
         public CardRarity Rarity           => _data.Rarity;

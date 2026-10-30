@@ -22,6 +22,31 @@ class Tests
     static int _passed, _failed, _id = 100;
     static void Main()
     {
+        Test("CardManager waits for the database before building the configured deck", () => {
+            typeof(CardDataBase).GetMethod("Reset", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+            UnityEngine.AddressableAssets.Addressables.DeferCardLoads = true;
+            var data = Template(0, 0, Array.Empty<CardSuit>()); Set(data, "_cardId", "startup-card");
+            var entry = new CardCountEntry(); Set(entry, "_card", data); Set(entry, "_count", 2);
+            var config = new CardManagerConfig(); Set(config, "_initialDeck", new List<CardCountEntry>{entry});
+            var cards = new CardManager(); Set(cards, "_config", config); InvokeLifecycle(cards, "Awake");
+            Check(!cards.IsReady && !cards.IsInitializationComplete && cards.DeckCount == 0);
+            Check(!cards.DrawCard());
+            UnityEngine.AddressableAssets.Addressables.Complete(UnityEngine.AddressableAssets.Addressables.Cards, new List<CardDataSo>{data});
+            Check(cards.IsReady && cards.IsInitializationComplete && cards.DeckCount == 2);
+            InvokeLifecycle(cards, "OnDestroy");
+            UnityEngine.AddressableAssets.Addressables.DeferCardLoads = false;
+            typeof(CardDataBase).GetMethod("Reset", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+        });
+        Test("Failed card database prevents a partially initialized deck", () => {
+            typeof(CardDataBase).GetMethod("Reset", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+            UnityEngine.AddressableAssets.Addressables.DeferCardLoads = true;
+            var cards = new CardManager(); Set(cards, "_config", new CardManagerConfig()); InvokeLifecycle(cards, "Awake");
+            UnityEngine.AddressableAssets.Addressables.Complete(UnityEngine.AddressableAssets.Addressables.Cards, null, false);
+            Check(cards.IsInitializationComplete && !cards.IsReady && cards.DeckCount == 0 && !cards.DrawCard());
+            InvokeLifecycle(cards, "OnDestroy");
+            UnityEngine.AddressableAssets.Addressables.DeferCardLoads = false;
+            typeof(CardDataBase).GetMethod("Reset", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+        });
         Test("Count 0 and negative are unlimited", () => {
             foreach(int count in new[]{0,-1}) { var r = Responder(BuffEvent.CardPlayed,count); for(int i=0;i<4;i++) Check(r.TryRespond(BuffEvent.CardPlayed) && r.Remaining==count && !r.IsExhausted); }
         });

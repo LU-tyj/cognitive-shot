@@ -25,15 +25,15 @@ namespace Test
 
         private Rect _panelRect = new Rect(630, 10, 260, 300);
 
-        private void Start()
+        private System.Collections.IEnumerator Start()
         {
             if (CardManager.Instance == null)
             {
                 Debug.LogError("[CardManagerGuiTester] CardManager not found in scene, cannot inject extra cards", this);
-                return;
+                yield break;
             }
-
-            InjectCards();
+            while (!CardManager.Instance.IsInitializationComplete) yield return null;
+            if (CardManager.Instance.IsReady) InjectCards();
         }
 
         private void OnGUI()

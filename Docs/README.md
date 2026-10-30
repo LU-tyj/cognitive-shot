@@ -160,6 +160,7 @@ GDD 八章源文件与展示版已同步，包含有效弃牌数量与代价花�
 - `card-ui-demo.html` — 卡牌 UI 演示（代价表达 / 花色显示 / 余烬环）
 
 ### plan/
+- `2026-10-30-card-addressables.md` — CardDataBase 启动加载、Id 查询、图片 Addressables 与预制体迁移及验证记录
 - `2026-10-27-core-buffs-card-data.md` — 核心绑定 Buff 扩展、工作簿 8 卡构建、Unity 实机验证与工作簿→资产核对记录
 - `2026-10-27-battlefield-overlay-redesign.md` — Node 本地显示与 BattleField 全局扫描/意图/选区/特效层的重设计（待实施）
 - `2026-10-27-battlefield-display-code-implementation.md` — 战场显示代码实施与验证历史（代码已按用户要求撤回）

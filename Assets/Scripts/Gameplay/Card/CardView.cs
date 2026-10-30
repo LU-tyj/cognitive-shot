@@ -19,6 +19,7 @@ namespace Gameplay.Card
         [SerializeField] private Image _frame;
         [SerializeField] private Mask _artMask;
         [SerializeField] private Image _artImage;
+        [SerializeField] private Image _backImage;
         [SerializeField] private TMP_Text _nameText;
         [SerializeField] private RectTransform _costPanel;
         [SerializeField] private List<Image> _costGems;
@@ -34,6 +35,10 @@ namespace Gameplay.Card
         [SerializeField] private Color _playableOutlineColor = new(0.35f, 0.75f, 0.35f); // 可打出：绿
         [SerializeField] private Color _validOutlineColor = new(0.85f, 0.90f, 1.00f);   // 会话合法：淡蓝白
         [SerializeField] private Color _selectedOutlineColor = new(1.00f, 0.85f, 0.30f); // 会话已选：金
+
+        private readonly CardSpriteLoader _iconLoader = new();
+        private readonly CardSpriteLoader _backLoader = new();
+        private CardDataSo _data;
 
         private RectTransform _rect;
         private Material _fxMaterial;
@@ -84,8 +89,30 @@ namespace Gameplay.Card
             IsOperating = false;
         }
 
+        private void OnEnable() => BindArtwork();
+        private void OnDisable() => ReleaseArtwork();
+
+        public void ClearCardData()
+        {
+            ReleaseArtwork();
+            _data = null;
+        }
+
+        public void ReleaseArtwork()
+        {
+            _iconLoader.Release();
+            _backLoader.Release();
+        }
+
+        private void BindArtwork()
+        {
+            _iconLoader.Bind(_artImage, _data?.CardIcon);
+            _backLoader.Bind(_backImage, _data?.CardBack);
+        }
+
         private void OnDestroy()
         {
+            ReleaseArtwork();
             KillAll();
             if (_fxMaterial != null)
                 Destroy(_fxMaterial);
@@ -108,7 +135,8 @@ namespace Gameplay.Card
             if (_nameText != null) _nameText.text = data.CardName;
             if (_descText != null) _descText.text = data.CardDescription;
             if (_tagText != null) _tagText.text = TypeLabel(data.Type);
-            if (_artImage != null) _artImage.sprite = data.CardIcon;
+            _data = data;
+            BindArtwork();
 
             ApplySuitGems(data.Suits);
             ApplyRarity(data.Rarity);

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using Data.Card;
 using Data.Effect;
 using Gameplay.Battle.ActionQueue;
@@ -28,6 +30,9 @@ namespace Managers
         private DeckManager _deck;
         private int _nextCardId = 100;
         private int _drawFailedCount;
+        private AsyncOperationHandle<IList<CardDataSo>> _databaseLoad;
+        public bool IsReady { get; private set; }
+        public bool IsInitializationComplete { get; private set; }
 
         #region 查询
 
@@ -67,6 +72,7 @@ namespace Managers
 
             if (_config == null)
             {
+                IsInitializationComplete = true;
                 Debug.LogError("[CardManager] CardManagerConfig not configured; all card operations will be rejected", this);
                 return;
             }
@@ -83,29 +89,43 @@ namespace Managers
                 RandomManager.Instance.SetSeed(_config.RngSeed.ToString());
             }
 
-            // Run 开始：初始牌库来自 Config.InitialDeck（决策 #5：内存牌库 = 玩家 Run 拥有全部牌）。
-            // 不发事件——Awake 阶段视图尚未订阅，视图 OnEnable/Start 会主动拉快照兜底。
-            int loaded = 0;
-            foreach (var entry in _config.InitialDeck)
+            _databaseLoad = CardDataBase.LoadAsync();
+            if (_databaseLoad.IsDone) OnDatabaseLoaded(_databaseLoad);
+            else _databaseLoad.Completed += OnDatabaseLoaded;
+        }
+
+        private void OnDatabaseLoaded(AsyncOperationHandle<IList<CardDataSo>> operation)
+        {
+            try
             {
-                if (entry.Card == null || entry.Count <= 0) continue;
-                for (int i = 0; i < entry.Count; i++)
+                if (!CardDataBase.IsReady)
+                    throw new InvalidOperationException("CardDataBase failed to initialize.", CardDataBase.Error);
+                // Resolve all templates before mutating the deck, so a bad config never creates a partial deck.
+                var templates = new List<(CardDataSo Card, int Count)>();
+                foreach (var entry in _config.InitialDeck)
                 {
-                    var card = CreateCard(entry.Card);
-                    card.CurrentZone = CardZone.Deck;
-                    _deck.AddToBottom(card);
-                    loaded++;
+                    if (entry.Card == null || entry.Count <= 0) continue;
+                    templates.Add((CardDataBase.Get(entry.Card.CardId), entry.Count));
                 }
+                foreach (var entry in templates)
+                    for (int i = 0; i < entry.Count; i++)
+                    {
+                        var card = CreateCard(entry.Card);
+                        card.CurrentZone = CardZone.Deck;
+                        _deck.AddToBottom(card);
+                    }
+                IsReady = true;
+                EventBus<CoresDeployedEvent>.Subscribe(_onCoresDeployed);
+                EventBus<PlayerTurnStartedEvent>.Subscribe(_onPlayerTurnStarted);
+                Debug.Log($"[CardManager] Initial deck loaded: {_deck.Count} cards");
             }
-
-            Debug.Log($"[CardManager] Initial deck loaded: {loaded} cards");
-
-            EventBus<CoresDeployedEvent>.Subscribe(_onCoresDeployed);
-            EventBus<PlayerTurnStartedEvent>.Subscribe(_onPlayerTurnStarted);
+            catch (Exception exception) { Debug.LogError($"[CardManager] {exception.Message}", this); }
+            finally { IsInitializationComplete = true; }
         }
 
         protected override void OnDestroy()
         {
+            if (_databaseLoad.IsValid()) _databaseLoad.Completed -= OnDatabaseLoaded;
             EventBus<CoresDeployedEvent>.Unsubscribe(_onCoresDeployed);
             EventBus<PlayerTurnStartedEvent>.Unsubscribe(_onPlayerTurnStarted);
             base.OnDestroy();
@@ -349,9 +369,9 @@ namespace Managers
 
         private bool EnsureReady()
         {
-            if (_config == null)
+            if (!IsReady)
             {
-                Debug.LogError("[CardManager] CardManagerConfig not configured, operation rejected", this);
+                Debug.LogError("[CardManager] Card database/deck is not ready, operation rejected", this);
                 return false;
             }
 

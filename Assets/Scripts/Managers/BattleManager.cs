@@ -87,15 +87,22 @@ namespace Managers
             base.OnDestroy();
         }
 
-        private void Start()
+        private System.Collections.IEnumerator Start()
         {
-            if (Prototype.PrototypeMatchSettings.SetupPending) return;
+            if (Prototype.PrototypeMatchSettings.SetupPending) yield break;
+            while (CardManager.Instance != null && !CardManager.Instance.IsInitializationComplete)
+                yield return null;
+            if (CardManager.Instance != null && !CardManager.Instance.IsReady)
+            {
+                Debug.LogError("[BattleManager] Card initialization failed; battle cannot start.");
+                yield break;
+            }
 
             var controller = FindFirstObjectByType<BattleFieldController>();
             if (controller == null)
             {
                 Debug.LogError("[BattleManager] BattleFieldController not found in scene; battle cannot start");
-                return;
+                yield break;
             }
 
             controller.Initialize();

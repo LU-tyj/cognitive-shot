@@ -5,7 +5,7 @@ root = Path(__file__).resolve().parents[2]
 with tempfile.TemporaryDirectory(prefix='card-modifier-tests-') as temp:
     work = Path(temp)
     patterns = [
-        'Data/Buff/*.cs', 'Data/Card/CardManagerConfig.cs', 'Gameplay/Enemy/EnemyAI/EnemyController.cs', 'Managers/CardManager.cs', 'Managers/RunManager.cs', 'Gameplay/Player/PlayerController.cs', 'Gameplay/Card/Zones/DeckManager.cs', 'Data/Card/CardDataSo.cs', 'Data/Card/TargetSpec.cs',
+        'Data/Card/CardDataBase.cs', 'Gameplay/Card/CardSpriteLoader.cs', 'Data/Buff/*.cs', 'Data/Card/CardManagerConfig.cs', 'Gameplay/Enemy/EnemyAI/EnemyController.cs', 'Managers/CardManager.cs', 'Managers/RunManager.cs', 'Gameplay/Player/PlayerController.cs', 'Gameplay/Card/Zones/DeckManager.cs', 'Data/Card/CardDataSo.cs', 'Data/Card/TargetSpec.cs',
         'Data/Effect/AddBuffPayload.cs', 'Gameplay/Battle/ActionQueue/Actions/AddBuffAction.cs', 'Data/Effect/MoveCorePayload.cs', 'Data/Effect/NodeAreaPayload.cs', 'Data/Effect/IEffect.cs', 'Data/Effect/EffectPayload.cs', 'Data/Effect/EffectSourceContext.cs', 'Data/Effect/AddModifierPayload.cs',
         'Gameplay/Target/ITargetSource.cs', 'Gameplay/Target/ITargetExpander.cs', 'Gameplay/Target/AreaShape.cs', 'Gameplay/Target/AreaExpander.cs', 'Gameplay/Card/Runtime/CardTargetSource.cs', 'Gameplay/Card/Runtime/CardPlayAssembler.cs', 'Gameplay/Card/Runtime/CardPlayer.cs', 'Gameplay/Card/ActionSteps/IActionStep.cs', 'Gameplay/Card/Modifiers/*.cs', 'Gameplay/Card/CardModel.cs', 'Gameplay/Card/SelectionMode.cs',
         'Gameplay/Card/Cost/CostData.cs', 'Gameplay/Card/Cost/CostSystem.cs', 'Gameplay/Card/Cost/ResolvedCost.cs',

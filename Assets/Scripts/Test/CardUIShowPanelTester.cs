@@ -25,10 +25,12 @@ namespace Test
             }
         }
 
-        /// <summary>测试场景无按钮入口：进入 Play 自动打开面板（所有 Awake 已执行，牌库已就绪）。</summary>
-        private void Start()
+        /// <summary>测试场景无按钮入口：等待牌库异步初始化，再自动打开面板。</summary>
+        private System.Collections.IEnumerator Start()
         {
-            OpenPanel();
+            while (CardManager.Instance != null && !CardManager.Instance.IsInitializationComplete)
+                yield return null;
+            if (CardManager.Instance != null && CardManager.Instance.IsReady) OpenPanel();
         }
 
         /// <summary>按钮：打开面板（数据源 = CardManager 全量非瞬态卡牌）。</summary>

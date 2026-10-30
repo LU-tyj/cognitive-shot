@@ -22,6 +22,13 @@ namespace Gameplay.Card.Zones
                 _countText = GetComponent<TMP_Text>();
         }
 
+        private System.Collections.IEnumerator Start()
+        {
+            while (CardManager.Instance != null && !CardManager.Instance.IsInitializationComplete)
+                yield return null;
+            Refresh();
+        }
+
         private void OnEnable()
         {
             EventBus<CardZoneChangedEvent>.Subscribe(onZoneChanged);

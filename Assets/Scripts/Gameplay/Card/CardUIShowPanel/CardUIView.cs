@@ -18,6 +18,7 @@ namespace Gameplay.Card.CardUIShowPanel
     {
         [SerializeField] private Image _frame;
         [SerializeField] private Image _artImage;
+        [SerializeField] private Image _backImage;
         [SerializeField] private TMP_Text _nameText;
         [SerializeField] private RectTransform _costPanel;
         [SerializeField] private List<Image> _costGems;
@@ -36,6 +37,9 @@ namespace Gameplay.Card.CardUIShowPanel
         private static readonly Color SuitGreenColor = new(0.314f, 0.722f, 0.314f);         // #50B850
         private static readonly Color AnyCostColor = new(0.816f, 0.816f, 0.847f);           // 无色槽
         
+        private readonly CardSpriteLoader _iconLoader = new();
+        private readonly CardSpriteLoader _backLoader = new();
+        private CardDataSo _data;
         private Tween _tween;
         private TMP_Text _costSummary;
         private Action<int> _onSelected;
@@ -43,8 +47,27 @@ namespace Gameplay.Card.CardUIShowPanel
         public int CardId { get; private set; }
         
         #region Unity 生命周期
-        private void OnDisable() => ResetInteraction();
-        private void OnDestroy() => _tween?.Kill();
+        private void OnEnable() => BindArtwork();
+        private void OnDisable() { ResetInteraction(); ReleaseArtwork(); }
+        private void OnDestroy() { _tween?.Kill(); ReleaseArtwork(); }
+
+        private void BindArtwork()
+        {
+            _iconLoader.Bind(_artImage, _data?.CardIcon);
+            _backLoader.Bind(_backImage, _data?.CardBack);
+        }
+
+        public void ClearCardData()
+        {
+            ReleaseArtwork();
+            _data = null;
+        }
+
+        public void ReleaseArtwork()
+        {
+            _iconLoader.Release();
+            _backLoader.Release();
+        }
         #endregion
         
         #region 公开方法 —— 初始化卡牌数据
@@ -57,7 +80,8 @@ namespace Gameplay.Card.CardUIShowPanel
             if (_nameText != null) _nameText.text = model.CardName;
             if (_descText != null) _descText.text = model.CardDescription;
             if (_tagText != null) _tagText.text = TypeLabel(model.Type);
-            if (_artImage != null) _artImage.sprite = model.CardIcon;
+            _data = model.Data;
+            BindArtwork();
 
             ApplyCostGems(model);
             RenderCostSummary(model);

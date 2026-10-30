@@ -1,0 +1,2018 @@
+fileFormatVersion: 2
+guid: 54526c3284d494fbaa833ac0db32031e
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 16
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_0
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 5787
+        width: 34
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 32a66616276f44f75868c5fd34009211
+      internalID: 411479399
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_1
+      rect:
+        serializedVersion: 2
+        x: 49
+        y: 5787
+        width: 34
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1c946d36bc3304d44b84a2fec4376707
+      internalID: -1618395010
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_2
+      rect:
+        serializedVersion: 2
+        x: 89
+        y: 5787
+        width: 34
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: deb338d84025443ee8bb2833124db707
+      internalID: 1720983898
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_3
+      rect:
+        serializedVersion: 2
+        x: 129
+        y: 5787
+        width: 34
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f7f835b1b2f52457898e09a16f7c4015
+      internalID: -1782993642
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_4
+      rect:
+        serializedVersion: 2
+        x: 169
+        y: 5787
+        width: 34
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2d27b966b55e7469ba5e1d9901f38db1
+      internalID: 1059787534
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_5
+      rect:
+        serializedVersion: 2
+        x: 209
+        y: 5787
+        width: 34
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c7a0b2b8a059b4ef484f240dbea0b39e
+      internalID: 1177967721
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_6
+      rect:
+        serializedVersion: 2
+        x: 249
+        y: 5787
+        width: 34
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 748c5c0e0c7c7474ab3b4cab72eebae5
+      internalID: -916337082
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_7
+      rect:
+        serializedVersion: 2
+        x: 289
+        y: 5787
+        width: 34
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0c63dc486cce04db182dcd172ff209ee
+      internalID: 1802022129
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_8
+      rect:
+        serializedVersion: 2
+        x: 329
+        y: 5787
+        width: 34
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3ed5d589bfa594ee1811f7efbb1e7cbb
+      internalID: -1898208558
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_9
+      rect:
+        serializedVersion: 2
+        x: 369
+        y: 5787
+        width: 34
+        height: 54
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 095f3b480e59f49b0a19b30dde006bd6
+      internalID: -1044644611
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_10
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 5107
+        width: 263
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f81c713eaaba944e6923ba4595923a39
+      internalID: -902313538
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_11
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 5107
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2a73e3d4000fc4d3bb8bddc95de95cd2
+      internalID: -1275999520
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_12
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 5107
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 88cc367dcdc934633bad569ef7068e44
+      internalID: 1419822036
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_13
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 5107
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5df2a8809b0e147fa80ca982eb962fa5
+      internalID: -1461985308
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_14
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 5107
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6c7ca796d46474f24ae8595234fb71d5
+      internalID: -1714549852
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_15
+      rect:
+        serializedVersion: 2
+        x: 1597
+        y: 5107
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 48691b157a4cc44b3a41d8ebea5d3310
+      internalID: 630347370
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_16
+      rect:
+        serializedVersion: 2
+        x: 1917
+        y: 5107
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a967a3e555a5548daa64b6ed030d3539
+      internalID: -689079667
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_17
+      rect:
+        serializedVersion: 2
+        x: 2237
+        y: 5107
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d97a92f75339c40feacedd8938753c27
+      internalID: -455492279
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_18
+      rect:
+        serializedVersion: 2
+        x: 2557
+        y: 5107
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6b17f2a01dc2f4076ac0f809d1238d68
+      internalID: 188584668
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_19
+      rect:
+        serializedVersion: 2
+        x: 2877
+        y: 5107
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 010b9e8b5695a463f96193783ec1ff5f
+      internalID: 1524306613
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_20
+      rect:
+        serializedVersion: 2
+        x: 3197
+        y: 5107
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cee0a3e5c532d4726890aeb904f40b11
+      internalID: -657657554
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_21
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 4719
+        width: 263
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0f28a02c18f1d4b6db71264a6ba22d60
+      internalID: -676172938
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_22
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 4328
+        width: 263
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3ac138fbd3d9b4ca294d39798d4eff8a
+      internalID: 2115614072
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_23
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 4328
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bb819c06de3b24b569bc52cc4804ac73
+      internalID: 329006792
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_24
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 4328
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 07712830421da487783c2b53c84253ad
+      internalID: 1816751403
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_25
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 4328
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3a8e97f669e9c443e84153a7bc2304db
+      internalID: -471478596
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_26
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 4328
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9af7ca841a11944309c0707848665484
+      internalID: 875964576
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_27
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 3939
+        width: 263
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4a5c65815310b459a8dfa3522a4e5cc0
+      internalID: 2059343769
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_28
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 3939
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 496cd23e81d1f4144987a79ccb0361d6
+      internalID: -2012570204
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_29
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 3939
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1b5628a6ec4554f46a19af389bc70dfa
+      internalID: 36365380
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_30
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 3939
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7987cdbaae5064929aaa91b3afd16a69
+      internalID: 143261806
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_31
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 3939
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 26ee007053b0a4b38abaf70855dda696
+      internalID: 1569185914
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_32
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 3548
+        width: 263
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 860e354bc9b654dbbaf3a6d5148200ad
+      internalID: -1581476510
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_33
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 3548
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 45d6f928430d74862bae548eb91b3cd4
+      internalID: -403947391
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_34
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 3548
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3d8472162ec0f4592aab033c4bf52dcb
+      internalID: 1266464867
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_35
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 3548
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7a299e05757f44463b2ef068c50ad0a0
+      internalID: -1855191521
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_36
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 3548
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bbba6bff144444841b6b57e8a8cf4eff
+      internalID: -247205087
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_37
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 3156
+        width: 263
+        height: 337
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5e9b01098ef374275b36245c7b8a5a93
+      internalID: 1671562679
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_38
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 3156
+        width: 266
+        height: 337
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b7a69cc2fbb9c44e98f1563eaa2387ef
+      internalID: 580257503
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_39
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 3156
+        width: 266
+        height: 337
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f4cce36247d6b4974846aad07eef2772
+      internalID: -731786972
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_40
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 3156
+        width: 266
+        height: 337
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1582b3f5d0a7c4a5e8353eca5f076522
+      internalID: -1326279245
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_41
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 3156
+        width: 266
+        height: 337
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5ebd30803ce124912ad97056b219f451
+      internalID: 2023139539
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_42
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 2768
+        width: 263
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b159f60109a3243998baf419a6b91a91
+      internalID: 1927198696
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_43
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 2768
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ac2b5d07123c244228832a46c5514b94
+      internalID: 841752989
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_44
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 2768
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a519dde6d2e79412f9cec617a79c3123
+      internalID: -858430010
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_45
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 2768
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 15b2577f95a3345348d045c249191d2e
+      internalID: -1958446044
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_46
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 2768
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: df16ced5ec9d54cb988db1b58600651a
+      internalID: -1456152238
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_47
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 2377
+        width: 263
+        height: 337
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5e3f9c9317be54585a139fb4d32a88ec
+      internalID: 1506804364
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_48
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 2377
+        width: 266
+        height: 337
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 85b6cd2cffd1843d29b3ea88e6de1740
+      internalID: 1675850459
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_49
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 2377
+        width: 266
+        height: 337
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1e92312d3c8b34952afc2c8044c07481
+      internalID: 344268064
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_50
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 2377
+        width: 266
+        height: 337
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ff4726e54c4224642a177798848f6c81
+      internalID: 844724637
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_51
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 2377
+        width: 266
+        height: 337
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ef34f49c17b014e9892d0bfa281e0ede
+      internalID: -1829292779
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_52
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1988
+        width: 263
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a98513c8b7a2a493c878b77820f5259b
+      internalID: 1977667911
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_53
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 1988
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2a5234dad590d4aa1809d398bbb88000
+      internalID: 368849481
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_54
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 1988
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4c859bf659c504a12982418aca1f11ee
+      internalID: 1688016351
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_55
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 1988
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 895da3d1664594b1880c83ffa7c12fe6
+      internalID: 567149324
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_56
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 1988
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 088ccb064f6584c77854863bba33f7ae
+      internalID: -161563604
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_57
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1597
+        width: 263
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ed4d34d4d99cb41a6b12541ef67ce24f
+      internalID: 1334331386
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_58
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 1597
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a9f4bd0f2cd0f45d0ad6bfc47b2be34f
+      internalID: 1498288135
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_59
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 1597
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bc1cd45630256491cba06fd2aa55ab6b
+      internalID: -485694518
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_60
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 1597
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7ecac2073d3c14d25b24058cf1b919a6
+      internalID: 1834501318
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_61
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 1597
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 66e3b21deed7f468c8bc54eb04283e93
+      internalID: -814648164
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_62
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1208
+        width: 263
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d0c99445662fa4c21ae092f3daac1e9f
+      internalID: 397392919
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_63
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 1208
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d0c7f9edcafdf4f9e89d8dca69e018fe
+      internalID: 1429747605
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_64
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 1208
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 29ab08a139ffb45abbcf6015511a0386
+      internalID: -1318387949
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_65
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 1208
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 40294ac9b3c434237addb66aa84e7603
+      internalID: -586439906
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_66
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 1208
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7d896252899294c41bd25cd8dd721f0c
+      internalID: -658586381
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_67
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 817
+        width: 263
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1f21ad90b6504432c903791ce9af97af
+      internalID: -737012284
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_68
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 817
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0139a1e71ee54411fbc0225897dc0765
+      internalID: 2121414435
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_69
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 817
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6340cce580bef48af96c6b5e0b9279d7
+      internalID: 596582429
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_70
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 817
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ab929105456284d63912b6ecc45df37a
+      internalID: -2009578347
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_71
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 817
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 323ff5e76c1074b6fb300e1b03ac0644
+      internalID: 1671038266
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_72
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 428
+        width: 263
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d2a61573b80a2444c9ccabe13dc136c0
+      internalID: -1474248483
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_73
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 428
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 61df86f19203848649476be069c9faf7
+      internalID: 1622832453
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_74
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 428
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f070a3ef3981e47af9b16835d4b9cf8c
+      internalID: -1301458674
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_75
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 428
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 680978cd504c24d7eace0635225d7d6f
+      internalID: 725619279
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_76
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 428
+        width: 266
+        height: 335
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9331635e5baa746dca34256aed5482bb
+      internalID: -306235182
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_77
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 37
+        width: 263
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 78fd10f6432074cea968896268a8e711
+      internalID: 404455523
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_78
+      rect:
+        serializedVersion: 2
+        x: 317
+        y: 37
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e0cc5a5e15a5a46af9a7c3dcb4e0fc86
+      internalID: -185913569
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_79
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 37
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e77168148bd2b40518696a257e89f25c
+      internalID: 954257788
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_80
+      rect:
+        serializedVersion: 2
+        x: 957
+        y: 37
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 59fbba4e611ec46a885965ecf97a7781
+      internalID: 23005992
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: free_pixel_art_card_pack_resized_81
+      rect:
+        serializedVersion: 2
+        x: 1277
+        y: 37
+        width: 266
+        height: 334
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 73885023282da4ae2880b7cf4cd8a74f
+      internalID: 593851023
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: ac0303d096e2a4efd86f9388a11a00de
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":1.0,"y":1.0},"gridSpriteSize":{"x":64.0,"y":64.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":0,"keepEmptyRects":false,"isAlternate":false}'
+    nameFileIdTable:
+      free_pixel_art_card_pack_resized_0: 411479399
+      free_pixel_art_card_pack_resized_1: -1618395010
+      free_pixel_art_card_pack_resized_10: -902313538
+      free_pixel_art_card_pack_resized_11: -1275999520
+      free_pixel_art_card_pack_resized_12: 1419822036
+      free_pixel_art_card_pack_resized_13: -1461985308
+      free_pixel_art_card_pack_resized_14: -1714549852
+      free_pixel_art_card_pack_resized_15: 630347370
+      free_pixel_art_card_pack_resized_16: -689079667
+      free_pixel_art_card_pack_resized_17: -455492279
+      free_pixel_art_card_pack_resized_18: 188584668
+      free_pixel_art_card_pack_resized_19: 1524306613
+      free_pixel_art_card_pack_resized_2: 1720983898
+      free_pixel_art_card_pack_resized_20: -657657554
+      free_pixel_art_card_pack_resized_21: -676172938
+      free_pixel_art_card_pack_resized_22: 2115614072
+      free_pixel_art_card_pack_resized_23: 329006792
+      free_pixel_art_card_pack_resized_24: 1816751403
+      free_pixel_art_card_pack_resized_25: -471478596
+      free_pixel_art_card_pack_resized_26: 875964576
+      free_pixel_art_card_pack_resized_27: 2059343769
+      free_pixel_art_card_pack_resized_28: -2012570204
+      free_pixel_art_card_pack_resized_29: 36365380
+      free_pixel_art_card_pack_resized_3: -1782993642
+      free_pixel_art_card_pack_resized_30: 143261806
+      free_pixel_art_card_pack_resized_31: 1569185914
+      free_pixel_art_card_pack_resized_32: -1581476510
+      free_pixel_art_card_pack_resized_33: -403947391
+      free_pixel_art_card_pack_resized_34: 1266464867
+      free_pixel_art_card_pack_resized_35: -1855191521
+      free_pixel_art_card_pack_resized_36: -247205087
+      free_pixel_art_card_pack_resized_37: 1671562679
+      free_pixel_art_card_pack_resized_38: 580257503
+      free_pixel_art_card_pack_resized_39: -731786972
+      free_pixel_art_card_pack_resized_4: 1059787534
+      free_pixel_art_card_pack_resized_40: -1326279245
+      free_pixel_art_card_pack_resized_41: 2023139539
+      free_pixel_art_card_pack_resized_42: 1927198696
+      free_pixel_art_card_pack_resized_43: 841752989
+      free_pixel_art_card_pack_resized_44: -858430010
+      free_pixel_art_card_pack_resized_45: -1958446044
+      free_pixel_art_card_pack_resized_46: -1456152238
+      free_pixel_art_card_pack_resized_47: 1506804364
+      free_pixel_art_card_pack_resized_48: 1675850459
+      free_pixel_art_card_pack_resized_49: 344268064
+      free_pixel_art_card_pack_resized_5: 1177967721
+      free_pixel_art_card_pack_resized_50: 844724637
+      free_pixel_art_card_pack_resized_51: -1829292779
+      free_pixel_art_card_pack_resized_52: 1977667911
+      free_pixel_art_card_pack_resized_53: 368849481
+      free_pixel_art_card_pack_resized_54: 1688016351
+      free_pixel_art_card_pack_resized_55: 567149324
+      free_pixel_art_card_pack_resized_56: -161563604
+      free_pixel_art_card_pack_resized_57: 1334331386
+      free_pixel_art_card_pack_resized_58: 1498288135
+      free_pixel_art_card_pack_resized_59: -485694518
+      free_pixel_art_card_pack_resized_6: -916337082
+      free_pixel_art_card_pack_resized_60: 1834501318
+      free_pixel_art_card_pack_resized_61: -814648164
+      free_pixel_art_card_pack_resized_62: 397392919
+      free_pixel_art_card_pack_resized_63: 1429747605
+      free_pixel_art_card_pack_resized_64: -1318387949
+      free_pixel_art_card_pack_resized_65: -586439906
+      free_pixel_art_card_pack_resized_66: -658586381
+      free_pixel_art_card_pack_resized_67: -737012284
+      free_pixel_art_card_pack_resized_68: 2121414435
+      free_pixel_art_card_pack_resized_69: 596582429
+      free_pixel_art_card_pack_resized_7: 1802022129
+      free_pixel_art_card_pack_resized_70: -2009578347
+      free_pixel_art_card_pack_resized_71: 1671038266
+      free_pixel_art_card_pack_resized_72: -1474248483
+      free_pixel_art_card_pack_resized_73: 1622832453
+      free_pixel_art_card_pack_resized_74: -1301458674
+      free_pixel_art_card_pack_resized_75: 725619279
+      free_pixel_art_card_pack_resized_76: -306235182
+      free_pixel_art_card_pack_resized_77: 404455523
+      free_pixel_art_card_pack_resized_78: -185913569
+      free_pixel_art_card_pack_resized_79: 954257788
+      free_pixel_art_card_pack_resized_8: -1898208558
+      free_pixel_art_card_pack_resized_80: 23005992
+      free_pixel_art_card_pack_resized_81: 593851023
+      free_pixel_art_card_pack_resized_9: -1044644611
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
