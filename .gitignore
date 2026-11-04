@@ -112,3 +112,14 @@ AGENTS.md
 *.bak
 *.swp
 *.orig
+
+# HybridCLR local toolchain, immutable player baseline and local patch server
+/HybridCLRData/
+/LocalHotUpdate/
+/Assets/StreamingAssets/HotUpdate/
+/Assets/StreamingAssets/HotUpdate.meta
+/ServerData/
+/Il2CppOutputProject/
+/Assets/HybridCLR/
+/Assets/HybridCLR.meta
+/Assets/StreamingAssets.meta

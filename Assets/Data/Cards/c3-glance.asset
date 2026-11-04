@@ -10,24 +10,24 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 84499977c041482fb682a68fbc7f1398, type: 3}
-  m_Name: "c3 Glance"
+  m_Name: c3-glance
   m_EditorClassIdentifier: Assembly-CSharp::Data.Card.CardDataSo
   _cardId: c3
-  _cardName: "Glance"
-  _cardDescription: "Scan a 2x2 block (4 nodes), returns the total core count."
+  _cardName: Glance
+  _cardDescription: Scan a 2x2 block (4 nodes), returns the total core count.
   _cardIcon:
     m_AssetGUID: 6777982b4d7adf04887cd8a88fce5729
     m_SubObjectName: queen
     m_SubObjectType: UnityEngine.Sprite, UnityEngine.CoreModule, Version=0.0.0.0,
       Culture=neutral, PublicKeyToken=null
-    m_SubObjectGUID:
+    m_SubObjectGUID: 
     m_EditorAssetChanged: 1
   _cardBack:
     m_AssetGUID: 54526c3284d494fbaa833ac0db32031e
     m_SubObjectName: free_pixel_art_card_pack_resized_76
     m_SubObjectType: UnityEngine.Sprite, UnityEngine.CoreModule, Version=0.0.0.0,
       Culture=neutral, PublicKeyToken=null
-    m_SubObjectGUID:
+    m_SubObjectGUID: 
     m_EditorAssetChanged: 1
   _baseCost: 0
   _type: 1
@@ -46,7 +46,7 @@ MonoBehaviour:
     version: 2
     RefIds:
     - rid: 7324978953136111783
-      type: {class: ScanPayload, ns: Data.Effect, asm: Assembly-CSharp}
+      type: {class: ScanPayload, ns: Data.Effect, asm: HotUpdateAssembly}
       data:
         _targetSpec:
           _targetType: 1

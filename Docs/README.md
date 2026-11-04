@@ -119,6 +119,8 @@ Docs/
 GDD 八章源文件与展示版已同步，包含有效弃牌数量与代价花色关系，正文不保留版本和修改过程记录。
 
 ### architecture/
+- `hybridclr/hybridclr-integration-design.md` — HybridCLR 正式接入：真实业务程序集迁移、Addressables 启动、本地补丁构建发布与失败恢复（替代独立实验方案，status: draft）
+- `hybridclr/hybridclr-boundary-design.html` — HybridCLR 包体与热更新职责交互图：固定 AOT、业务 DLL、资源更新与首版随包交付（2026-11-02，建议方案，尚未迁移代码）
 - `code-module-architecture.html` — 架构总览 v6.0：3 层 12 系统，Manager of Managers
 - `csharp-naming-conventions.md` — C# 命名与代码组织规范（详细版）
 - `infrastructure/event-bus-system.md` — EventBus 事件总线架构
@@ -160,6 +162,8 @@ GDD 八章源文件与展示版已同步，包含有效弃牌数量与代价花�
 - `card-ui-demo.html` — 卡牌 UI 演示（代价表达 / 花色显示 / 余烬环）
 
 ### plan/
+- `2026-11-03-hybridclr-implementation-record.md` — HybridCLR 实施与验收记录：程序集/资产迁移、正式构建发布与实测证据；V2 已下载待重启，余下验收交接用户
+- `2026-11-03-hybridclr-implementation-prompt.md` — 下一段对话的 HybridCLR 正式接入代码实现提示词
 - `2026-10-30-card-addressables.md` — CardDataBase 启动加载、Id 查询、图片 Addressables 与预制体迁移及验证记录
 - `2026-10-27-core-buffs-card-data.md` — 核心绑定 Buff 扩展、工作簿 8 卡构建、Unity 实机验证与工作簿→资产核对记录
 - `2026-10-27-battlefield-overlay-redesign.md` — Node 本地显示与 BattleField 全局扫描/意图/选区/特效层的重设计（待实施）

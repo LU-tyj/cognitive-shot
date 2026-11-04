@@ -29,11 +29,11 @@ MonoBehaviour:
     version: 2
     RefIds:
     - rid: 675393099437965439
-      type: {class: DamageStep, ns: Data.Enemy, asm: Assembly-CSharp}
+      type: {class: DamageStep, ns: Data.Enemy, asm: HotUpdateAssembly}
       data:
         TargetCount: 1
     - rid: 675393099437965445
-      type: {class: ScanStep, ns: Data.Enemy, asm: Assembly-CSharp}
+      type: {class: ScanStep, ns: Data.Enemy, asm: HotUpdateAssembly}
       data:
         TargetCount: 4
         OverlayType: 0

@@ -15,6 +15,16 @@ MonoBehaviour:
   m_GroupName: Data
   m_GUID: 55eb68add984c474d92f673b9bcc6511
   m_SerializeEntries:
+  - m_GUID: 02ba4cdd00de143c89c98898e99cf640
+    m_Address: Assets/Data/Buff/BuffEventData.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0310be9cd9918424f8cf93b2cc2076b9
+    m_Address: Assets/Data/Buff/FlareDeath.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0451b73dc8f864063a67b530814cbbf3
     m_Address: c2
     m_ReadOnly: 0
@@ -33,6 +43,21 @@ MonoBehaviour:
     m_SerializedLabels:
     - Card
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 252bdb5ff007d49f7a8b5ff75704d810
+    m_Address: Assets/Prefabs/BattleField/OverlayMask.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2632dfc40a1f14b7ea610ee574247add
+    m_Address: Scenes/Battle
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 50f26e8919be54c5c9c943f49906f118
+    m_Address: Assets/Data/Enemy/EnemyAI/Normal.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 54526c3284d494fbaa833ac0db32031e
     m_Address: CardIcon
     m_ReadOnly: 0
@@ -50,11 +75,41 @@ MonoBehaviour:
     m_SerializedLabels:
     - CardSprite
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6c5eeb385f0354c07b37c6d8a8004385
+    m_Address: Assets/Data/Buff/CoreTurnDrawValidation.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7a8ec7fc9d3a34184b38947614902f61
+    m_Address: Assets/Prefabs/Card.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 939623351d47e415ba813da80a7ce59d
+    m_Address: Assets/Prefabs/BattleField/Badge.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a2383936da3694538bf901093846ad13
     m_Address: c1
     m_ReadOnly: 0
     m_SerializedLabels:
     - Card
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b1e3f4a5c6d7e8f9a0b1c2d3e4f5a6b7
+    m_Address: Assets/Data/Configs/BattleFieldConfig.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d646aa712f1df4ea992bcbcdd53b3dcf
+    m_Address: Assets/Data/Configs/DefaultCardManagerConfig.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d651c520a39d840918e099c19d76d938
+    m_Address: Assets/Prefabs/UI/ShowCardPanel.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d8a2ab892b9694628b8aec414c70c4bd
     m_Address: c8
@@ -79,6 +134,21 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - Card
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e382405c3040e4536949e14801df342e
+    m_Address: Assets/Data/Buff/MineDeath.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e6fbee51ce82f4f32ac16b46739cf01e
+    m_Address: Assets/Prefabs/UI/CardUI.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: fcd444b36eb74479dbcacc70fe24490b
+    m_Address: Assets/Prefabs/BattleField/Node.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 46ed6925981ba409daf8fe38cd08fc40, type: 2}

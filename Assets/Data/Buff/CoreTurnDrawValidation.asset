@@ -12,8 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 94a8c8684fc1a4e7d9043122f1bf83a5, type: 3}
   m_Name: CoreTurnDrawValidation
   m_EditorClassIdentifier: Assembly-CSharp::Data.Buff.BuffDataSo
-  BuffName: "Core Draw (Validation)"
-  BuffDescription: "While the bound core is alive, draw 1 card at the start of each of its owner's turns. Validation only, no formal card references."
+  BuffName: Core Draw (Validation)
+  BuffDescription: While the bound core is alive, draw 1 card at the start of each
+    of its owner's turns. Validation only, no formal card references.
   BuffIcon: {fileID: 0}
   MaxStack: -1
   Priority: 0
@@ -29,7 +30,7 @@ MonoBehaviour:
     - rid: -2
       type: {class: , ns: , asm: }
     - rid: 7324978953136111786
-      type: {class: DrawCardPayload, ns: Data.Effect, asm: Assembly-CSharp}
+      type: {class: DrawCardPayload, ns: Data.Effect, asm: HotUpdateAssembly}
       data:
         _targetSpec:
           _targetType: 0
@@ -38,7 +39,7 @@ MonoBehaviour:
           _filters: []
         _count: 1
     - rid: 7324978953136111787
-      type: {class: BuffResponder, ns: Data.Buff, asm: Assembly-CSharp}
+      type: {class: BuffResponder, ns: Data.Buff, asm: HotUpdateAssembly}
       data:
         Event: 2
         Every: 1

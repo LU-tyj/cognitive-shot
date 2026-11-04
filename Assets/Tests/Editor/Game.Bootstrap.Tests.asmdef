@@ -1,0 +1,1 @@
+{"name":"Game.Bootstrap.Tests","references":["Game.Bootstrap"],"includePlatforms":["Editor"],"optionalUnityReferences":["TestAssemblies"],"autoReferenced":false}

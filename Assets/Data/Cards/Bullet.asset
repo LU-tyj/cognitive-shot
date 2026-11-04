@@ -20,14 +20,14 @@ MonoBehaviour:
     m_SubObjectName: queen
     m_SubObjectType: UnityEngine.Sprite, UnityEngine.CoreModule, Version=0.0.0.0,
       Culture=neutral, PublicKeyToken=null
-    m_SubObjectGUID:
+    m_SubObjectGUID: 
     m_EditorAssetChanged: 1
   _cardBack:
     m_AssetGUID: 54526c3284d494fbaa833ac0db32031e
     m_SubObjectName: free_pixel_art_card_pack_resized_76
     m_SubObjectType: UnityEngine.Sprite, UnityEngine.CoreModule, Version=0.0.0.0,
       Culture=neutral, PublicKeyToken=null
-    m_SubObjectGUID:
+    m_SubObjectGUID: 
     m_EditorAssetChanged: 1
   _baseCost: 0
   _type: 0
@@ -46,7 +46,7 @@ MonoBehaviour:
     version: 2
     RefIds:
     - rid: 675392912644899084
-      type: {class: DamagePayload, ns: Data.Effect, asm: Assembly-CSharp}
+      type: {class: DamagePayload, ns: Data.Effect, asm: HotUpdateAssembly}
       data:
         _targetSpec:
           _targetType: 1

@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 94a8c8684fc1a4e7d9043122f1bf83a5, type: 3}
   m_Name: MineDeath
   m_EditorClassIdentifier: Assembly-CSharp::Data.Buff.BuffDataSo
-  BuffName: "Mine Retaliation"
-  BuffDescription: "Mine Retaliation: resolves when the core is destroyed."
+  BuffName: Mine Retaliation
+  BuffDescription: 'Mine Retaliation: resolves when the core is destroyed.'
   BuffIcon: {fileID: 0}
   MaxStack: -1
   Priority: 0
@@ -29,7 +29,7 @@ MonoBehaviour:
     - rid: -2
       type: {class: , ns: , asm: }
     - rid: 7324978953136111779
-      type: {class: CoreDeathPayload, ns: Data.Effect, asm: Assembly-CSharp}
+      type: {class: CoreDeathPayload, ns: Data.Effect, asm: HotUpdateAssembly}
       data:
         _targetSpec:
           _targetType: 0
@@ -38,7 +38,7 @@ MonoBehaviour:
           _filters: []
         _kind: 0
     - rid: 7324978953136111780
-      type: {class: BuffResponder, ns: Data.Buff, asm: Assembly-CSharp}
+      type: {class: BuffResponder, ns: Data.Buff, asm: HotUpdateAssembly}
       data:
         Event: 4
         Every: 1

@@ -19,7 +19,5 @@ MonoBehaviour:
   GridOrigin: {x: -240, y: 300}
   PencilStrokeSprite: {fileID: 10911, guid: 0000000000000000f000000000000000, type: 0}
   SolidOverlaySprite: {fileID: 10911, guid: 0000000000000000f000000000000000, type: 0}
-  DestroyedSprite: {fileID: -858902861, guid: 03794a24762ea445e9a48b3a8db31013, type: 3}
   EphemeralOverlayColor: {r: 1, g: 1, b: 0.6, a: 0.4}
   PersistentOverlayColor: {r: 0.4, g: 1, b: 0.4, a: 0.3}
-  DestroyedOverlayColor: {r: 1, g: 0.2, b: 0.2, a: 0.6}

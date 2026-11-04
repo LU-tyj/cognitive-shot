@@ -1,0 +1,6 @@
+{
+  "name": "DottedArrow",
+  "references": [
+    "Unity.InputSystem"
+  ]
+}

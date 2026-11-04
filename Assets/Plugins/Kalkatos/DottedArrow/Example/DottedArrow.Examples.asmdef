@@ -1,0 +1,7 @@
+{
+  "name": "DottedArrow.Examples",
+  "references": [
+    "DottedArrow",
+    "Unity.TextMeshPro"
+  ]
+}

@@ -1,0 +1,1 @@
+{"name":"Game.Bootstrap","rootNamespace":"CognitiveShot.Bootstrap","references":["HybridCLR.Runtime","UnityEngine.UI","Unity.InputSystem"],"autoReferenced":true}

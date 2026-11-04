@@ -14,17 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Data.Buff.BuffEventDataSo
   _mappings:
   - Event: 1
-    TypeName: Utils.EventBus.CardPlayedEvent, Assembly-CSharp, Version=0.0.0.0, Culture=neutral,
-      PublicKeyToken=null
+    TypeName: Utils.EventBus.CardPlayedEvent, HotUpdateAssembly, Version=0.0.0.0,
+      Culture=neutral, PublicKeyToken=null
   - Event: 2
-    TypeName: Utils.EventBus.PlayerTurnStartedEvent, Assembly-CSharp, Version=0.0.0.0,
+    TypeName: Utils.EventBus.PlayerTurnStartedEvent, HotUpdateAssembly, Version=0.0.0.0,
       Culture=neutral, PublicKeyToken=null
   - Event: 3
-    TypeName: Utils.EventBus.PlayerTurnEndedEvent, Assembly-CSharp, Version=0.0.0.0,
+    TypeName: Utils.EventBus.PlayerTurnEndedEvent, HotUpdateAssembly, Version=0.0.0.0,
       Culture=neutral, PublicKeyToken=null
   - Event: 4
-    TypeName: Utils.EventBus.NodeDestroyedEvent, Assembly-CSharp, Version=0.0.0.0,
+    TypeName: Utils.EventBus.NodeDestroyedEvent, HotUpdateAssembly, Version=0.0.0.0,
       Culture=neutral, PublicKeyToken=null
   - Event: 5
-    TypeName: Utils.EventBus.DrawFailedEvent, Assembly-CSharp, Version=0.0.0.0, Culture=neutral,
-      PublicKeyToken=null
+    TypeName: Utils.EventBus.DrawFailedEvent, HotUpdateAssembly, Version=0.0.0.0,
+      Culture=neutral, PublicKeyToken=null

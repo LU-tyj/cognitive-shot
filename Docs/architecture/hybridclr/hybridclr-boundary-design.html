@@ -1,0 +1,110 @@
+<div id="hybridclr-boundary">
+<style>
+#hybridclr-boundary {color:var(--foreground);}
+#hybridclr-boundary .architecture {display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:20px 0;}
+#hybridclr-boundary .lane {min-width:0;}
+#hybridclr-boundary .section-title {display:flex;align-items:center;gap:8px;margin-bottom:12px;font-weight:500;}
+#hybridclr-boundary .swatch {width:10px;height:10px;display:inline-block;background:var(--viz-series-1);flex-shrink:0;}
+#hybridclr-boundary .hot .swatch {background:var(--viz-series-2);border-radius:50%;}
+#hybridclr-boundary .node {padding:10px 12px;margin:8px 0;background:color-mix(in srgb,var(--viz-series-1) 9%,transparent);border-left:3px solid var(--viz-series-1);overflow-wrap:anywhere;}
+#hybridclr-boundary .hot .node {background:color-mix(in srgb,var(--viz-series-2) 9%,transparent);border-left-color:var(--viz-series-2);}
+#hybridclr-boundary .node small {display:block;}
+#hybridclr-boundary .node[data-active="true"] {background:color-mix(in srgb,var(--viz-series-1) 23%,transparent);}
+#hybridclr-boundary .hot .node[data-active="true"] {background:color-mix(in srgb,var(--viz-series-2) 23%,transparent);}
+#hybridclr-boundary .node[data-active="false"] {opacity:.5;}
+#hybridclr-boundary .connection {text-align:center;padding:8px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);}
+#hybridclr-boundary .delivery {display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:20px 0;}
+#hybridclr-boundary .delivery ul {padding-left:20px;margin:8px 0;}
+#hybridclr-boundary .result {margin:12px 0;min-height:3em;}
+#hybridclr-boundary [hidden] {display:none;}
+@media(max-width:540px){#hybridclr-boundary .architecture,#hybridclr-boundary .delivery{grid-template-columns:1fr;gap:12px;}}
+</style>
+<h2>Cognitive Shot · 包体与热更新边界</h2>
+<div class="nav nav-pills" role="tablist" aria-label="查看代码职责或文件交付">
+<button class="nav-link active" id="hc-code-tab" role="tab" aria-controls="hc-code-panel" aria-selected="true" type="button">代码职责</button>
+<button class="nav-link" id="hc-delivery-tab" role="tab" aria-controls="hc-delivery-panel" aria-selected="false" type="button">首次安装与后续更新</button>
+</div>
+<div id="hc-code-panel" role="tabpanel" aria-labelledby="hc-code-tab">
+<div class="viz-controls" style="margin-top:16px">
+<label class="form-label" for="hc-change">要修改什么？</label>
+<select class="form-select" id="hc-change">
+<option value="all">查看完整边界</option>
+<option value="damage">修复伤害、费用或 Buff 规则</option>
+<option value="numbers">调整卡牌数值、文案或图片</option>
+<option value="ui">修改卡牌交互或战斗界面</option>
+<option value="download">修改最初的下载与 DLL 加载流程</option>
+<option value="native">升级 Unity、原生 SDK 或固定运行库</option>
+<option value="pool">修改通用对象池或状态机内核</option>
+</select>
+</div>
+<div class="architecture" role="group" aria-label="建议程序集划分；方形表示固定 AOT，圆形表示可更新业务">
+<section class="lane fixed">
+<div class="section-title"><span class="swatch"></span>固定 AOT · 随新包升级</div>
+<div class="node" data-module="native"><strong>Unity / IL2CPP / HybridCLR 原生运行时</strong><small>引擎、渲染后端、平台原生库</small></div>
+<div class="node" data-module="boot"><strong>Game.Bootstrap · 启动与更新</strong><small>启动场景、下载器、校验、版本选择、DLL 加载、失败重试</small></div>
+<div class="node" data-module="infra"><strong>Game.Foundation · 稳定基础设施</strong><small>资源加载底座、日志、文件读写；DOTween / UniTask / Addressables</small></div>
+<div class="node" data-module="utils"><strong>通用工具内核 · 提取后可放 AOT</strong><small>BaseStateMachine、ObjectPool&lt;T&gt;、EventBus&lt;T&gt;；不引用业务类型</small></div>
+<div class="node" data-module="contracts"><strong>Game.Contracts · 按需建立</strong><small>启动与业务共享接口；不包含 BattleManager、卡牌效果实现</small></div>
+</section>
+<section class="lane hot">
+<div class="section-title"><span class="swatch"></span>HotUpdateAssembly · DLL 更新</div>
+<div class="node" data-module="battle"><strong>战斗与卡牌规则</strong><small>Turn、ActionQueue、Actions、Cost、Buff、CardPlayer、Modifiers</small></div>
+<div class="node" data-module="ai"><strong>棋盘、AI 与流程</strong><small>Target、BattleFieldModel、EnemyAI、Battle/Card/RunManager、业务 RNG</small></div>
+<div class="node" data-module="ui"><strong>具体 UI 与交互</strong><small>CardView / Controller、卡牌 FSM 状态、HandView、NodeView、战斗 HUD</small></div>
+<div class="node" data-module="data"><strong>业务数据类型与业务事件</strong><small>CardDataSo、EffectPayload、BuffDataSo、EnemyAIDataSo、Events.cs</small></div>
+<div class="node" data-module="assets"><strong>配套可更新资源 · 不是 DLL</strong><small>卡牌配置资产、图片、Prefab、战斗场景 → Addressables / AssetBundle</small></div>
+</section>
+</div>
+<div class="connection">热更新业务 → 引用 AOT 基础设施<br><span class="text-small">AOT 启动层 → 加载 DLL → 反射入口 / 共享接口 → 游戏业务</span></div>
+<div id="hc-result" class="result" role="status" aria-live="polite">默认边界：启动与稳定底座留 AOT；经常变化的规则、界面和业务类型进入热更新。</div>
+<div class="text-small">编辑器工具：WorkbookCardImport、校验与迁移脚本 → Game.Editor，仅开发时使用，不进入玩家包。</div>
+</div>
+<div id="hc-delivery-panel" role="tabpanel" aria-labelledby="hc-delivery-tab" hidden>
+<div class="delivery" role="group" aria-label="首版随安装包交付，后续补丁写入本地缓存">
+<section>
+<h3>首次安装包</h3>
+<ul>
+<li>固定 AOT 程序与原生库</li>
+<li>启动场景、更新界面、必要字体</li>
+<li>首版 HotUpdateAssembly.dll.bytes</li>
+<li>首版配置与业务资源包</li>
+<li>匹配该包版本的必要 AOT 补充元数据</li>
+</ul>
+<div class="text-small">首版 DLL 与资源包可以内置，支持本地起步；也可按产品需求首次下载。</div>
+</section>
+<section>
+<h3>后续补丁 → 本地缓存</h3>
+<ul>
+<li>新版业务 DLL</li>
+<li>新版 Addressables 目录与资源包</li>
+<li>版本清单、校验信息</li>
+<li>与该安装包兼容的更新组合</li>
+</ul>
+<div class="text-small">通过版本选择读取缓存新版；安装包中的旧文件通常仍保留。</div>
+</section>
+</div>
+<div class="connection">启动 → 选择兼容版本 → 必要补充元数据 → 业务 DLL → 配套资源 → 游戏入口</div>
+<div class="result">“热更新”描述后续替换能力；“在包体中”描述首次交付位置。首版热更新 DLL 可以同时满足两者。</div>
+<div class="text-small">挂热更新组件的 Prefab / 场景 / ScriptableObject 应打入资源包；先加载 DLL，再反序列化这些资源。通常在下次启动启用新版 DLL。</div>
+</div>
+<script>
+(function(){
+const root=document.getElementById('hybridclr-boundary');
+const picker=root.querySelector('#hc-change');
+const result=root.querySelector('#hc-result');
+const cases={
+all:{keys:[],text:'默认边界：启动与稳定底座留 AOT；经常变化的规则、界面和业务类型进入热更新。'},
+damage:{keys:['battle','data'],text:'DLL 热更新：修改 Actions / Cost / Buff 等业务代码；若配置结构或资源也改变，配套更新资源包。'},
+numbers:{keys:['assets'],text:'资源更新：字段结构不变时，只发布配置或图片资源；通常不需要重编业务 DLL。'},
+ui:{keys:['ui','assets'],text:'DLL + 资源：交互代码更新业务 DLL，布局或绑定改变时同步更新 Prefab；DOTween 库本体继续留 AOT。'},
+download:{keys:['boot'],text:'新安装包：这里指加载任何热更新代码之前的最初更新流程；它必须能独立启动与恢复。'},
+native:{keys:['native','infra'],text:'新安装包：替换引擎、原生 SDK 或已固定在 AOT 中的第三方运行库，需要重新构建玩家包。'},
+pool:{keys:['utils'],text:'取决于放置位置：独立且稳定的内核可留 AOT；试用期也可保留在热更新中。AOT 泛型被业务新类型调用时需处理补充元数据。'}
+};
+function apply(value){const item=cases[value]||cases.all;picker.value=cases[value]?value:'all';root.querySelectorAll('[data-module]').forEach(node=>{if(!item.keys.length)node.removeAttribute('data-active');else node.dataset.active=String(item.keys.includes(node.dataset.module));});result.textContent=item.text;}
+picker.addEventListener('change',()=>{apply(picker.value);if(window.openai&&window.openai.setWidgetState)window.openai.setWidgetState({modelContent:{change:picker.value},privateContent:null}).catch(()=>{});});
+const saved=window.openai&&window.openai.widgetState;apply(saved&&saved.modelContent?saved.modelContent.change:'all');
+window.addEventListener('openai:set_globals',event=>{const state=event.detail&&event.detail.globals&&event.detail.globals.widgetState;apply(state&&state.modelContent?state.modelContent.change:'all');});
+})();
+</script>
+</div>
