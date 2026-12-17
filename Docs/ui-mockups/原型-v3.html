@@ -1,0 +1,2754 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>认知射击 · 原型</title>
+<style>
+  :root {
+    --bg: #10131a;
+    --panel: #1a1f2b;
+    --panel-2: #232a3a;
+    --line: #343c50;
+    --text: #e7ebf5;
+    --muted: #93a0b8;
+    --accent: #7aa2ff;
+    --danger: #ff5d6c;
+    --ok: #8fd18a;
+    --warn: #e6c15a;
+    --attack: #e06a5c;
+    --scan: #3cb8b0;
+    --any: #b08cff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.45 ui-monospace, "Cascadia Mono", Consolas, "Sarasa Mono SC", "Microsoft YaHei UI", monospace;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: #24345c; border-color: #4568b0; }
+  button.danger { border-color: #804048; }
+  #app { min-height: 100%; padding: 14px 16px 24px; }
+  h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: 0.04em; }
+  a { color: var(--accent); }
+  .sub { color: var(--muted); margin-bottom: 12px; }
+  .tests { background: #121820; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+  .tests .ok { color: var(--ok); }
+  .tests .bad { color: var(--danger); }
+  .settings, .weapon, .pool, .battle-top, .battle-bottom, .side, .modal {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .settings { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; padding: 10px; }
+  .settings label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+  .settings input[type="number"], .settings input[type="text"], .settings select {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; width: 88px;
+  }
+  .settings input[type="text"] { width: 120px; }
+  .check { flex-direction: row !important; align-items: center; gap: 6px; padding-bottom: 6px; }
+  .banner {
+    min-height: 22px; margin: 8px 0; color: var(--warn);
+  }
+  .banner.err { color: var(--danger); }
+  .weapon { display: flex; gap: 10px; align-items: stretch; padding: 8px; margin-top: 8px; }
+  .wname {
+    width: 64px; flex: none; display: grid; place-items: center; border-radius: 6px; font-weight: 700;
+  }
+  .wname.attack { background: #3a2426; color: var(--attack); }
+  .wname.scan { background: #163230; color: var(--scan); }
+  .mount { display: flex; gap: 6px; align-items: center; min-height: 64px; flex: 1; overflow-x: auto; padding: 2px; }
+  .slot.empty {
+    width: 72px; height: 58px; flex: none; border: 1px dashed var(--line); border-radius: 6px;
+    color: var(--muted); display: grid; place-items: center; font-size: 12px;
+  }
+  .slot.filled { flex: none; }
+  .stats { width: 230px; flex: none; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .stats b { color: var(--text); font-weight: 600; }
+  .pool { margin-top: 8px; padding: 10px; }
+  .pool-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; color: var(--muted); }
+  .cards { display: flex; flex-wrap: wrap; gap: 6px; min-height: 64px; }
+  .pcard {
+    width: 86px; min-height: 54px; border-radius: 6px; padding: 6px; background: var(--panel-2);
+    border: 1px solid var(--line); cursor: grab; user-select: none; touch-action: none;
+  }
+  .pcard b { display: block; font-size: 13px; }
+  .pcard small { color: var(--muted); }
+  .pcard.attack { box-shadow: inset 3px 0 0 var(--attack); }
+  .pcard.scan { box-shadow: inset 3px 0 0 var(--scan); }
+  .pcard.any { box-shadow: inset 3px 0 0 var(--any); }
+  .pcard.hook { border-style: dashed; }
+  .pcard.bad { animation: bad 0.35s; }
+  .pcard.ghost { opacity: 0.92; box-shadow: 0 8px 24px #000; }
+  .dragging { opacity: 0.35; }
+  #tip {
+    position: fixed; z-index: 40; pointer-events: none; display: none;
+    max-width: 260px; padding: 6px 9px; border-radius: 6px;
+    background: var(--panel-2); border: 1px solid #4568b0; color: var(--text);
+    font-size: 12px; line-height: 1.4; box-shadow: 0 6px 18px rgba(0,0,0,.55);
+  }
+  #tip b { display: block; font-size: 13px; margin-bottom: 2px; }
+  #tip .tip-meta { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+  @keyframes bad { 50% { background: #6a2430; } }
+  .battle { display: grid; grid-template-columns: minmax(320px, 1fr) 320px; grid-template-rows: auto auto 1fr auto; gap: 8px; }
+  .battle-top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 10px; }
+  .phase { padding: 2px 8px; border-radius: 99px; background: #24345c; }
+  .hint { grid-column: 1 / -1; padding: 8px 10px; background: #1b2436; border-radius: 8px; border: 1px solid #314266; }
+  .board-scroll { overflow: auto; padding: 4px; }
+  .board-wrap { position: relative; width: max-content; }
+  .boards { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  .board-cap { color: var(--muted); font-size: 12px; margin: 2px 0 4px 2px; }
+  .board { display: grid; gap: 4px; }
+  .cell {
+    width: clamp(44px, 7.2vh, 68px); height: clamp(44px, 7.2vh, 68px);
+    background: #2a3142; border: 0; border-radius: 4px; position: relative; padding: 0;
+    display: grid; place-items: center; transition: background 0.2s, opacity 0.2s, transform 0.2s;
+  }
+  .cell:hover { filter: brightness(1.18); }
+  .cell .tag { position: absolute; left: 3px; top: 2px; font-size: 10px; color: #9aa6bd; }
+  .cell .pct { font-size: 11px; font-weight: 700; }
+  .cell .probed { position: absolute; right: 3px; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: #8fd18a; }
+  .cell.dim { opacity: 0.38; }
+  .cell.certain { box-shadow: inset 0 0 0 3px #fff; }
+  .cell.dead { background: #6e2430; }
+  .cell.preview { box-shadow: inset 0 0 0 3px #ff4d4d; }
+  .cell.warn .warn { position: absolute; right: 2px; top: 1px; font-size: 12px; }
+  .cell.m-sel { outline: 2px solid var(--accent); outline-offset: -3px; }
+  .cell.m-target { outline: 2px dashed var(--ok); outline-offset: -3px; }
+  .ring {
+    width: 58%; height: 58%; border: 3px solid #4aa3ff; border-radius: 50%;
+    display: grid; place-items: center; color: #b9dcff; font-size: 12px;
+  }
+  .hollow { width: 46%; height: 46%; border: 2px solid #ff8b98; border-radius: 50%; }
+  .skull { font-size: 18px; }
+  .broken { width: 58%; height: 58%; border: 3px dashed #7eb6ff; border-radius: 50%; display: grid; place-items: center; color: #9cc7ff; }
+  .h-atk { outline: 2px dashed #ff5d6c; outline-offset: -3px; }
+  .h-scan { outline: 2px dashed #e6c15a; outline-offset: -3px; }
+  .h-ai { outline: 2px dashed #e67a2f; outline-offset: -4px; }
+  .h-group { box-shadow: inset 0 0 0 3px #d7ffe7; }
+.cell.picked { outline: 2px solid #3cb8b0; outline-offset: -3px; }
+.gmark { position: absolute; left: 3px; bottom: 2px; font-size: 10px; color: #bffaf4; }
+  .axis { display: grid; place-items: center; color: var(--muted); font-size: 11px; }
+  .badge {
+    position: absolute; transform: translate(-50%, -50%); z-index: 3;
+    font-size: 11px; padding: 1px 5px; border-radius: 99px; pointer-events: auto; white-space: nowrap;
+  }
+  .badge.perm { background: rgba(70, 150, 90, 0.9); }
+  .badge.fade { background: rgba(190, 150, 40, 0.92); color: #1a1404; }
+  .badge.ai { background: rgba(200, 100, 40, 0.9); }
+  .side { padding: 8px; display: flex; flex-direction: column; min-height: 280px; max-height: calc(100vh - 220px); }
+  .side h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+  .plan { margin: 0 0 8px; padding: 0; list-style: none; }
+  .plan li { padding: 3px 4px; border-radius: 4px; }
+  .plan li.now { background: #2a3348; }
+  .plan li.done { color: var(--muted); text-decoration: line-through; }
+  .log { overflow: auto; flex: 1; font-size: 12px; color: #c5d0e4; }
+  .log div { padding: 1px 0; border-bottom: 1px solid #262c3c; }
+  .legend { color: var(--muted); font-size: 11px; margin-top: 8px; line-height: 1.6; }
+  .battle-bottom { grid-column: 1 / -1; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .chain span { padding: 1px 4px; border-radius: 4px; }
+  .chain .hook { border: 1px dashed var(--line); }
+  .chain .flash { animation: flash 0.4s; }
+  @keyframes flash { 50% { background: #fff3; color: #fff; } }
+  .readout { color: var(--warn); }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button.on { border-color: var(--scan); color: var(--scan); }
+  .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 5; }
+  .modal { width: min(520px, calc(100% - 24px)); padding: 16px; }
+  .modal h2 { margin: 0 0 8px; }
+  .modal ul { margin: 8px 0; padding-left: 18px; }
+  .modal .row { display: flex; gap: 8px; margin-top: 12px; }
+  .battle.sep .cell { width: clamp(30px, 4.6vh, 46px); height: clamp(30px, 4.6vh, 46px); }
+  .battle.sep .cell .pct { font-size: 9px; }
+  @media (max-width: 1080px) {
+    .battle { grid-template-columns: 1fr; }
+    .side { max-height: 280px; }
+    .stats { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+
+/* ===================== 1. CONFIG ===================== */
+const CONFIG = {
+  SLOTS: 5,
+  BASE_SHOTS: 1,
+  BASE_SHAPE: 1,
+  BASE_CELLS: 4,
+  BASE_GROUPS: 1,
+  SHAPE_MAX: 4,
+  RECOIL: 0.3,
+  BOARD_MIN: 3,
+  BOARD_MAX: 7,
+  SHIP_MAX: 5,
+  MAX_ENUM: 2000000,
+  SAMPLE_TRIES: 200000,
+  ENEMY_STEP_MS: 700,
+  ENEMY_PAUSE_MS: 1000,
+  AI_SCAN_TOP: 8,
+};
+
+const SHAPE_NAME = { 1: "单格", 2: "直线双格", 3: "2×2", 4: "十字" };
+
+/* ===================== 2. PARTS ===================== */
+const PARTS = [
+  { id: "S1", name: "弹仓扩容", kind: "stat", attach: "attack", count: 2, desc: "弹数+1", apply(s) { s.shots += 1; } },
+  { id: "S2", name: "弹头扩口", kind: "stat", attach: "attack", count: 2, desc: "弹形+1级（上限Lv4）", apply(s) { s.shape = Math.min(CONFIG.SHAPE_MAX, s.shape + 1); } },
+  { id: "S3", name: "镜口扩大", kind: "stat", attach: "scan", count: 2, desc: "总格数+2", apply(s) { s.cells += 2; } },
+  { id: "S4", name: "分光片", kind: "stat", attach: "scan", count: 2, desc: "分组数+1", apply(s) { s.groups += 1; } },
+  { id: "H1", name: "链式弹头", kind: "hook", attach: "attack", count: 1, desc: "本发命中核心后，本次主动后续每发弹形+1级", hooks: {
+    onShotResolved(ctx) {
+      if (!ctx.event.hitEnemy) return;
+      ctx.raiseShape();
+      ctx.mark();
+      ctx.log("链式弹头：后续射击弹形+1");
+    },
+  } },
+  { id: "H2", name: "破片弹芯", kind: "hook", attach: "attack", count: 1, desc: "开火时额外随机覆盖1个相邻存活格", hooks: {
+    onShotFire(ctx) {
+      if (!ctx.addSplash()) return;
+      ctx.mark();
+      ctx.log("破片弹芯：额外覆盖1个相邻格");
+    },
+  } },
+  { id: "H3", name: "第七发", kind: "hook", attach: "attack", count: 1, desc: "命中核心且该格发射前未探测：获得1次额外主动", hooks: {
+    onShotResolved(ctx) {
+      if (!ctx.event.hitEnemy || !ctx.event.unprobedHit) return;
+      ctx.addBonus("any");
+      ctx.mark();
+      ctx.log("第七发：未探测命中，获得1次额外主动");
+    },
+  } },
+  { id: "H4", name: "退膛簧", kind: "hook", attach: "attack", count: 1, desc: "本次主动零命中：30%获得1次额外主动", hooks: {
+    onActiveEnd(ctx) {
+      if (ctx.event.hits !== 0) return;
+      if (!ctx.roll(CONFIG.RECOIL)) {
+        ctx.log("退膛簧：零命中，没有回弹");
+        return;
+      }
+      ctx.addBonus("any");
+      ctx.mark();
+      ctx.log("退膛簧：获得1次额外主动");
+    },
+  } },
+  { id: "H5", name: "静默回响", kind: "hook", attach: "scan", count: 1, desc: "某组结果为0：获得1次仅探查的额外主动（每次主动限1次）", hooks: {
+    onGroupResult(ctx) {
+      if (ctx.event.count !== 0 || !ctx.once("silent")) return;
+      ctx.addBonus("scan");
+      ctx.mark();
+      ctx.log("静默回响：结果为0，获得1次仅探查的额外主动");
+    },
+  } },
+  { id: "H6", name: "追迹连杆", kind: "hook", attach: "scan", count: 1, desc: "某组结果≥2：获得1次仅攻击的额外主动（每次主动限1次）", hooks: {
+    onGroupResult(ctx) {
+      if (ctx.event.count < 2 || !ctx.once("bonus")) return;
+      ctx.addBonus("attack");
+      ctx.mark();
+      ctx.log("追迹连杆：结果≥2，获得1次仅攻击的额外主动");
+    },
+  } },
+  { id: "H7", name: "替身符", kind: "hook", attach: "any", count: 1, desc: "每场1次：敌方攻击中首个落在己方核心上的目标被抹除", hooks: {
+    onEnemyShot(ctx) {
+      if (!ctx.event.targetsPlayerCore || !ctx.negate()) return;
+      ctx.mark();
+      ctx.log("替身符：抹除了这一发");
+    },
+  } },
+];
+const PART_BY_ID = Object.fromEntries(PARTS.map((p) => [p.id, p]));
+
+/* ===================== 3. RNG ===================== */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function makeRng(seed) {
+  const next = mulberry32(seed);
+  return { next };
+}
+function hashSeed(seed, salt) {
+  let h = (seed >>> 0) ^ 0x9E3779B9;
+  const s = String(salt);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+function parseSeed(text) {
+  const s = String(text || "").trim();
+  if (!s) {
+    const t = Date.now() >>> 0;
+    const p = (typeof performance !== "undefined") ? (Math.floor(performance.now() * 1000) >>> 0) : 0;
+    return (Math.imul(t ^ p, 0x9E3779B1) ^ (t >>> 3)) >>> 0 || 1;
+  }
+  if (/^\d+$/.test(s)) return (Number(s >>> 0) >>> 0) || 1;
+  return hashSeed(2166136261, s) || 1;
+}
+function shuffle(arr, rng) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng.next() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+/* ===================== 4. HEATMAP ===================== */
+function combCount(n, k) {
+  if (k < 0 || n < 0 || k > n) return 0;
+  if (k === 0 || k === n) return 1;
+  k = Math.min(k, n - k);
+  let c = 1;
+  for (let i = 1; i <= k; i++) c = (c * (n - k + i)) / i;
+  return Math.round(c);
+}
+function prepareCons(candidateIds, constraints) {
+  const index = new Map(candidateIds.map((id, i) => [id, i]));
+  return constraints.map((c) => {
+    const bits = new Uint8Array(candidateIds.length);
+    let listed = 0;
+    for (const id of c.cells) {
+      const at = index.get(id);
+      if (at !== undefined && !bits[at]) {
+        bits[at] = 1;
+        listed++;
+      }
+    }
+    return { bits, count: c.count, listed };
+  });
+}
+function enumerateLegal(n, k, cons, counts) {
+  const idx = new Uint16Array(k);
+  for (let i = 0; i < k; i++) idx[i] = i;
+  let legal = 0;
+  const nc = cons.length;
+  while (true) {
+    let ok = 1;
+    for (let c = 0; c < nc; c++) {
+      const bits = cons[c].bits;
+      let m = 0;
+      for (let j = 0; j < k; j++) m += bits[idx[j]];
+      if (m !== cons[c].count) { ok = 0; break; }
+    }
+    if (ok) {
+      legal++;
+      for (let j = 0; j < k; j++) counts[idx[j]]++;
+    }
+    let i = k - 1;
+    while (i >= 0 && idx[i] === n - k + i) i--;
+    if (i < 0) break;
+    idx[i]++;
+    for (let j = i + 1; j < k; j++) idx[j] = idx[j - 1] + 1;
+  }
+  return legal;
+}
+function randomComb(rng, n, k) {
+  const idx = [];
+  let need = k;
+  for (let i = 0; i < n && need > 0; i++) {
+    if (rng.next() < need / (n - i)) {
+      idx.push(i);
+      need--;
+    }
+  }
+  return idx;
+}
+function comboOk(idx, cons) {
+  for (let c = 0; c < cons.length; c++) {
+    let m = 0;
+    const bits = cons[c].bits;
+    for (let j = 0; j < idx.length; j++) m += bits[idx[j]];
+    if (m !== cons[c].count) return false;
+  }
+  return true;
+}
+function hashHeat(ids, k, constraints) {
+  let h = 2166136261 ^ k;
+  for (const id of ids) h = Math.imul(h ^ id, 16777619);
+  for (const c of constraints) {
+    h = Math.imul(h ^ (c.count + 17), 16777619);
+    const cells = c.cells.slice().sort((a, b) => a - b);
+    for (const id of cells) h = Math.imul(h ^ id, 16777619);
+  }
+  return h >>> 0;
+}
+function fillMap(ids, probs) {
+  const map = new Map();
+  for (let i = 0; i < ids.length; i++) map.set(ids[i], probs[i]);
+  return map;
+}
+function computeHeatmap(candidateIds, k, constraints, opts) {
+  const ids = candidateIds.slice();
+  const n = ids.length;
+  const options = opts || {};
+  const zeros = () => fillMap(ids, new Array(n).fill(0));
+  if (n === 0) return new Map();
+  if (k <= 0 || k > n) return zeros();
+  const cons = prepareCons(ids, constraints || []);
+  if (!options.forceEnum && cons.length === 0) {
+    const p = k / n;
+    return fillMap(ids, new Array(n).fill(p));
+  }
+  for (const c of cons) {
+    if (c.count < 0 || c.count > c.listed) {
+      const p = k / n;
+      return fillMap(ids, new Array(n).fill(p));
+    }
+  }
+  const total = combCount(n, k);
+  const maxEnum = options.maxEnum == null ? CONFIG.MAX_ENUM : options.maxEnum;
+  const counts = new Array(n).fill(0);
+  if (total > maxEnum) {
+    const rng = makeRng(hashHeat(ids, k, constraints || []));
+    let legal = 0;
+    const tries = CONFIG.SAMPLE_TRIES;
+    for (let t = 0; t < tries; t++) {
+      const comb = randomComb(rng, n, k);
+      if (!comboOk(comb, cons)) continue;
+      legal++;
+      for (const i of comb) counts[i]++;
+    }
+    if (!legal) return fillMap(ids, new Array(n).fill(k / n));
+    return fillMap(ids, counts.map((c) => c / legal));
+  }
+  const legal = enumerateLegal(n, k, cons, counts);
+  if (!legal) return fillMap(ids, new Array(n).fill(k / n));
+  return fillMap(ids, counts.map((c) => c / legal));
+}
+
+/* ===================== 5. RULES ===================== */
+function partOf(uid) {
+  return PART_BY_ID[String(uid).split("#")[0]];
+}
+function catalogUids() {
+  const out = [];
+  for (const p of PARTS) for (let i = 0; i < p.count; i++) out.push(p.id + "#" + i);
+  return out;
+}
+function createArmory() {
+  return { pool: catalogUids(), attack: [], scan: [] };
+}
+function locate(arm, uid) {
+  for (const zone of ["attack", "scan", "pool"]) {
+    const index = arm[zone].indexOf(uid);
+    if (index >= 0) return { zone, index };
+  }
+  return null;
+}
+function movePart(arm, uid, to, index) {
+  const loc = locate(arm, uid);
+  if (!loc) return { ok: false, reason: "找不到零件" };
+  const part = partOf(uid);
+  if (to !== "pool" && part.attach !== "any" && part.attach !== to) {
+    const name = part.attach === "attack" ? "攻击" : "探查";
+    return { ok: false, reason: part.name + "只能挂在" + name + "挂载区" };
+  }
+  if (to !== "pool" && loc.zone !== to && arm[to].length >= CONFIG.SLOTS) {
+    return { ok: false, reason: "挂载区已满" };
+  }
+  arm[loc.zone].splice(loc.index, 1);
+  if (to === "pool") {
+    const have = new Set(arm.pool);
+    have.add(uid);
+    arm.pool = catalogUids().filter((id) => have.has(id));
+    return { ok: true };
+  }
+  let i = index;
+  if (loc.zone === to && loc.index < i) i--;
+  if (i < 0) i = 0;
+  if (i > arm[to].length) i = arm[to].length;
+  arm[to].splice(i, 0, uid);
+  return { ok: true };
+}
+function compile(uids) {
+  const parts = uids.map(partOf);
+  const s = {
+    shots: CONFIG.BASE_SHOTS,
+    shape: CONFIG.BASE_SHAPE,
+    cells: CONFIG.BASE_CELLS,
+    groups: CONFIG.BASE_GROUPS,
+  };
+  for (const p of parts) if (p.apply) p.apply(s);
+  s.shape = Math.min(CONFIG.SHAPE_MAX, Math.max(1, s.shape));
+  s.parts = parts;
+  return s;
+}
+function parseSizes(text) {
+  const arr = [];
+  for (const part of String(text || "").split(",")) {
+    const n = Number(part.trim());
+    if (Number.isInteger(n) && n > 0) arr.push(n);
+  }
+  return arr;
+}
+function validateSettings(s) {
+  const reasons = [];
+  if (!s.rows || s.rows < CONFIG.BOARD_MIN || s.rows > CONFIG.BOARD_MAX) reasons.push("行数须为 3–7");
+  if (!s.cols || s.cols < CONFIG.BOARD_MIN || s.cols > CONFIG.BOARD_MAX) reasons.push("列数须为 3–7");
+  const maxLen = Math.max(s.rows, s.cols);
+  const badSizes = (arr) => !arr.length || arr.length > CONFIG.SHIP_MAX || arr.some((z) => z < 1 || z > maxLen);
+  if (badSizes(s.psizes)) reasons.push("我方核心尺寸须为 1–" + maxLen + " 的逗号列表（1–" + CONFIG.SHIP_MAX + " 个）");
+  if (badSizes(s.esizes)) reasons.push("敌方核心尺寸须为 1–" + maxLen + " 的逗号列表（1–" + CONFIG.SHIP_MAX + " 个）");
+  const psum = s.psizes.reduce((a, b) => a + b, 0);
+  const esum = s.esizes.reduce((a, b) => a + b, 0);
+  const cap = s.rows * s.cols;
+  if (s.sameBoard && psum + esum > cap) reasons.push("共享棋盘：双方核心总格数不能超过棋盘格数");
+  if (!s.sameBoard && (psum > cap || esum > cap)) reasons.push("分离棋盘：单方核心总格数不能超过棋盘格数");
+  if (!(s.scanTtl >= 0)) reasons.push("扫描生命周期须为 ≥0 的整数（0=永久）");
+  if (!s.moveCfg || !(s.moveCfg.uses >= 1)) reasons.push("移动次数须 ≥1");
+  if (s.enemyCfg && (s.enemyCfg.scanBase < 1 || s.enemyCfg.attackBase < 1)) reasons.push("敌方探查/攻击格数须 ≥1");
+  return reasons;
+}
+function boardOf(state, i) {
+  return state.sameBoard ? 0 : Math.floor(i / (state.rows * state.cols));
+}
+function cellLocal(state, i) {
+  return state.sameBoard ? i : i % (state.rows * state.cols);
+}
+function cellIdx(state, bd, r, c) {
+  return bd * state.rows * state.cols + r * state.cols + c;
+}
+function enemyBoardOf(state) {
+  return state.sameBoard ? 0 : 1;
+}
+function lab(state, i) {
+  const local = cellLocal(state, i);
+  const c = local % state.cols;
+  const r = Math.floor(local / state.cols);
+  const letter = String.fromCharCode(65 + c);
+  return (boardOf(state, i) === 1 ? letter.toLowerCase() : letter) + (r + 1);
+}
+function labs(state, ids) {
+  return ids.map((i) => lab(state, i)).join(" ");
+}
+function shipCellsAt(state, bd, r, c, size, orient) {
+  const cells = [];
+  for (let k = 0; k < size; k++) {
+    const rr = orient === "v" ? r + k : r;
+    const cc = orient === "h" ? c + k : c;
+    if (rr >= state.rows || cc >= state.cols) return null;
+    cells.push(cellIdx(state, bd, rr, cc));
+  }
+  return cells;
+}
+function shipPlaceCandidates(state, bd, size, rng) {
+  const occ = new Set();
+  for (const i of state.playerCores) if (boardOf(state, i) === bd) occ.add(i);
+  for (const i of state.enemyCores) if (boardOf(state, i) === bd) occ.add(i);
+  const tries = [];
+  for (let r = 0; r < state.rows; r++) {
+    for (let c = 0; c < state.cols; c++) {
+      for (const o of ["h", "v"]) {
+        const cells = shipCellsAt(state, bd, r, c, size, o);
+        if (cells && cells.every((i) => state.alive[i] && !occ.has(i))) tries.push(cells);
+      }
+    }
+  }
+  shuffle(tries, rng);
+  return tries[0] || null;
+}
+function shipAt(state, i) {
+  for (const sh of state.playerShips) if (sh.cells.indexOf(i) >= 0) return sh;
+  return null;
+}
+function coverageCells(rows, cols, r, c, level, orient) {
+  let deltas;
+  if (level <= 1) deltas = [[0, 0]];
+  else if (level === 2) deltas = orient === "v" ? [[0, 0], [1, 0]] : [[0, 0], [0, 1]];
+  else if (level === 3) deltas = [[0, 0], [0, 1], [1, 0], [1, 1]];
+  else deltas = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
+  const out = [];
+  for (const d of deltas) {
+    const rr = r + d[0];
+    const cc = c + d[1];
+    if (rr >= 0 && cc >= 0 && rr < rows && cc < cols) out.push(rr * cols + cc);
+  }
+  return out;
+}
+function neighborsOf(state, cells) {
+  const bd = cells.length ? boardOf(state, cells[0]) : enemyBoardOf(state);
+  const taken = new Set(cells);
+  const extra = [];
+  const seen = new Set();
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const i of cells) {
+    const local = cellLocal(state, i);
+    const r = Math.floor(local / state.cols);
+    const c = local % state.cols;
+    for (const d of dirs) {
+      const rr = r + d[0];
+      const cc = c + d[1];
+      if (rr < 0 || cc < 0 || rr >= state.rows || cc >= state.cols) continue;
+      const j = cellIdx(state, bd, rr, cc);
+      if (taken.has(j) || seen.has(j) || !state.alive[j]) continue;
+      seen.add(j);
+      extra.push(j);
+    }
+  }
+  return extra;
+}
+function createBattle(opts) {
+  const rows = opts.rows | 0;
+  const cols = opts.cols | 0;
+  const sameBoard = !!opts.sameBoard;
+  const n = rows * cols;
+  const total = sameBoard ? n : 2 * n;
+  const enemyCfg = opts.enemyCfg || defaultEnemyCfg("standard");
+  const moveCfg = opts.moveCfg || { mode: "directed", uses: 1 };
+  return {
+    rows,
+    cols,
+    sameBoard,
+    psizes: opts.psizes.slice(),
+    esizes: opts.esizes.slice(),
+    deployQueue: opts.psizes.slice(),
+    ff: !!opts.ff,
+    scanTtl: opts.scanTtl == null ? 2 : (opts.scanTtl | 0),
+    hitBonus: !!opts.hitBonus,
+    sinkBonus: !!opts.sinkBonus,
+    enemyCfg: {
+      type: enemyCfg.type,
+      scanBase: enemyCfg.scanBase | 0,
+      attackBase: enemyCfg.attackBase | 0,
+      upgradeEvery: enemyCfg.upgradeEvery | 0,
+      upgradeBy: enemyCfg.upgradeBy | 0,
+      moveOnHit: !!enemyCfg.moveOnHit,
+      sinkBonus: !!enemyCfg.sinkBonus,
+    },
+    moveCfg: { mode: moveCfg.mode === "random" ? "random" : "directed", uses: Math.max(1, moveCfg.uses | 0) },
+    seed: opts.seed >>> 0,
+    attack: opts.attack,
+    scan: opts.scan,
+    phase: "deploy",
+    subphase: "deploy",
+    turn: 0,
+    winner: null,
+    alive: Array(total).fill(1),
+    corpse: Array(total).fill(""),
+    playerProbed: Array(total).fill(0),
+    aiProbed: Array(total).fill(0),
+    playerCores: new Set(),
+    enemyCores: new Set(),
+    playerShips: [],
+    enemyShips: [],
+    playerScans: [],
+    aiScans: [],
+    aiVisual: [],
+    scanSeq: 0,
+    bonusQueue: [],
+    kind: null,
+    token: null,
+    shotsDone: 0,
+    extraShots: 0,
+    killsThisActive: 0,
+    sunkThisActive: 0,
+    shapeBonus: 0,
+    once: {},
+    groups: [],
+    activeGroup: 0,
+    scanConfirmed: false,
+    talismanUsed: false,
+    moveUsesLeft: 0,
+    moveDone: false,
+    cycle: 0,
+    enemyPlan: [],
+    enemyCursor: 0,
+    enemyShotCursor: 0,
+    chainThisTurn: 0,
+    trace: [],
+    flashes: [],
+    log: [],
+    rngBattle: makeRng(hashSeed(opts.seed, "battle")),
+    rngDeploy: makeRng(hashSeed(opts.seed, "deploy")),
+    stats: { actives: 0, shots: 0, hits: 0, sinks: 0, longest: 0, thermal: 0, triggers: {} },
+  };
+}
+function pushLog(state, msg) {
+  state.log.push(msg);
+  if (state.log.length > 400) state.log.splice(0, state.log.length - 400);
+}
+function noteChain(state) {
+  if (state.chainThisTurn > state.stats.longest) state.stats.longest = state.chainThisTurn;
+}
+function checkEnd(state) {
+  if (state.phase === "end") return true;
+  if (state.enemyCores.size === 0 && state.phase !== "deploy") {
+    state.phase = "end";
+    state.winner = "player";
+    pushLog(state, "敌方核心全部摧毁。胜利。");
+    noteChain(state);
+    return true;
+  }
+  if (state.playerCores.size === 0 && state.phase !== "deploy") {
+    state.phase = "end";
+    state.winner = "enemy";
+    pushLog(state, "己方核心全部摧毁。失败。");
+    noteChain(state);
+    return true;
+  }
+  return false;
+}
+function emit(state, zone, eventName, event, api) {
+  let parts;
+  if (zone === "attack") parts = state.attack.parts;
+  else if (zone === "scan") parts = state.scan.parts;
+  else parts = state.attack.parts.concat(state.scan.parts);
+  for (const part of parts) {
+    if (!part.hooks || !part.hooks[eventName]) continue;
+    const ctx = {
+      event,
+      log(msg) { pushLog(state, msg); },
+      mark() {
+        state.stats.triggers[part.id] = (state.stats.triggers[part.id] || 0) + 1;
+        state.flashes.push(part.id);
+      },
+      once(key) {
+        const k = part.id + ":" + key;
+        if (state.once[k]) return false;
+        state.once[k] = true;
+        return true;
+      },
+      addBonus(limit) { state.bonusQueue.push({ limit, source: part.id }); },
+      roll(p) { return state.rngBattle.next() < p; },
+      raiseShape() { state.shapeBonus += 1; },
+      addSplash() { return api && api.addSplash ? api.addSplash() : false; },
+      negate() { return api && api.negate ? api.negate() : false; },
+    };
+    part.hooks[eventName](ctx);
+  }
+}
+function deployClick(state, i) {
+  if (state.phase !== "deploy") return { ok: false, reason: "现在不能部署" };
+  if (boardOf(state, i) !== 0) return { ok: false, reason: "只能部署在己方棋盘" };
+  const ship = shipAt(state, i);
+  if (ship) {
+    for (const j of ship.cells) state.playerCores.delete(j);
+    state.playerShips.splice(state.playerShips.indexOf(ship), 1);
+    state.deployQueue.push(ship.size);
+    return { ok: true };
+  }
+  const size = state.deployQueue[0];
+  if (size == null) return { ok: false, reason: "核心已放满" };
+  const local = cellLocal(state, i);
+  const cells = shipCellsAt(state, 0, Math.floor(local / state.cols), local % state.cols, size, app.orient);
+  if (!cells || cells.some((j) => !state.alive[j] || state.playerCores.has(j))) {
+    return { ok: false, reason: "这里放不下" };
+  }
+  state.playerShips.push({ size, cells });
+  for (const j of cells) state.playerCores.add(j);
+  state.deployQueue.shift();
+  return { ok: true };
+}
+function randomFill(state) {
+  if (state.phase !== "deploy") return { ok: false, reason: "现在不能部署" };
+  while (state.deployQueue.length) {
+    const size = state.deployQueue[0];
+    const cells = shipPlaceCandidates(state, 0, size, state.rngDeploy);
+    if (!cells) return { ok: false, reason: "放不下剩余核心" };
+    state.playerShips.push({ size, cells });
+    for (const j of cells) state.playerCores.add(j);
+    state.deployQueue.shift();
+  }
+  return { ok: true };
+}
+function beginCombat(state) {
+  if (state.deployQueue.length > 0) return { ok: false, reason: "请先放满己方核心" };
+  const rng = makeRng(hashSeed(state.seed, "enemy"));
+  const bd = enemyBoardOf(state);
+  for (const size of state.esizes) {
+    const cells = shipPlaceCandidates(state, bd, size, rng);
+    if (!cells) return { ok: false, reason: "敌方核心放不下，请换种子或减小尺寸" };
+    state.enemyShips.push({ size, cells });
+    for (const i of cells) state.enemyCores.add(i);
+  }
+  state.phase = "player";
+  state.subphase = "choose";
+  state.turn = 1;
+  state.chainThisTurn = 0;
+  pushLog(state, "战斗开始。种子 " + state.seed + "。友伤" + (state.ff ? "开" : "关") + "。扫描" + (state.scanTtl === 0 ? "永久" : state.scanTtl + "回合") + "。命中奖励" + (state.hitBonus ? "开" : "关") + "。击沉奖励" + (state.sinkBonus ? "开" : "关") + "。敌方：" + (state.enemyCfg.type === "mover" ? "游走" : "标准") + "（探" + state.enemyCfg.scanBase + "打" + state.enemyCfg.attackBase + (state.enemyCfg.upgradeEvery > 0 ? "，每" + state.enemyCfg.upgradeEvery + "回合+" + state.enemyCfg.upgradeBy : "，不升级") + "）。移动：" + (state.moveCfg.mode === "directed" ? "有向" : "随机") + "×" + state.moveCfg.uses + "。");
+  pushLog(state, "—— 回合 1 ——");
+  return { ok: true };
+}
+function canBegin(state, kind) {
+  if (state.phase !== "player") return false;
+  if (state.subphase === "choose") return true;
+  if (state.subphase !== "bonus") return false;
+  return state.bonusQueue.some((t) => t.limit === "any" || t.limit === kind);
+}
+function beginActive(state, kind) {
+  if (state.phase === "end") return { ok: false, reason: "战斗已结束" };
+  if (state.phase !== "player") return { ok: false, reason: "现在不能行动" };
+  if (state.subphase === "aim" || state.subphase === "scan" || state.subphase === "move") return { ok: false, reason: "先完成当前主动" };
+  let token = null;
+  if (state.subphase === "bonus") {
+    const idx = state.bonusQueue.findIndex((t) => t.limit === "any" || t.limit === kind);
+    if (idx < 0) return { ok: false, reason: "这个额外主动不能用于" + (kind === "attack" ? "攻击" : kind === "scan" ? "探查" : "移动") };
+    token = state.bonusQueue.splice(idx, 1)[0];
+  } else if (state.subphase !== "choose") {
+    return { ok: false, reason: "现在不能发起主动" };
+  }
+  state.token = token;
+  state.kind = kind;
+  state.killsThisActive = 0;
+  state.sunkThisActive = 0;
+  state.shapeBonus = 0;
+  state.once = {};
+  state.shotsDone = 0;
+  state.extraShots = 0;
+  state.stats.actives += 1;
+  state.chainThisTurn += 1;
+  if (kind === "attack") {
+    state.subphase = "aim";
+    emit(state, "attack", "onActiveStart", {});
+    pushLog(state, "攻击。弹数 " + state.attack.shots + "，弹形 Lv" + state.attack.shape + "。");
+  } else if (kind === "scan") {
+    state.subphase = "scan";
+    state.scanConfirmed = false;
+    state.groups = Array.from({ length: state.scan.groups }, () => []);
+    state.activeGroup = 0;
+    emit(state, "scan", "onActiveStart", {});
+    pushLog(state, "探查。格数 " + state.scan.cells + "，分组 " + state.scan.groups + "。");
+  } else {
+    state.subphase = "move";
+    state.moveUsesLeft = state.moveCfg.uses;
+    state.moveDone = false;
+    pushLog(state, "移动核心。次数 " + state.moveCfg.uses + "，模式 " + (state.moveCfg.mode === "directed" ? "有向" : "随机") + "。");
+  }
+  return { ok: true };
+}
+function currentLevel(state) {
+  return Math.min(CONFIG.SHAPE_MAX, state.attack.shape + state.shapeBonus);
+}
+function noteEnemyKilled(state, i) {
+  for (const sc of state.playerScans) if (sc.cells.indexOf(i) >= 0) sc.killed += 1;
+}
+function notePlayerKilled(state, i) {
+  for (const sc of state.aiScans) if (sc.cells.indexOf(i) >= 0) sc.killed += 1;
+}
+function fireShot(state, i, orient) {
+  if (state.kind !== "attack" || state.subphase !== "aim") return { ok: false, reason: "当前不是瞄准" };
+  if (state.phase === "end") return { ok: false, reason: "战斗已结束" };
+  const bd = enemyBoardOf(state);
+  if (boardOf(state, i) !== bd) return { ok: false, reason: "目标不在敌方棋盘" };
+  const local = cellLocal(state, i);
+  const r = Math.floor(local / state.cols);
+  const c = local % state.cols;
+  const level = currentLevel(state);
+  const geom = coverageCells(state.rows, state.cols, r, c, level, orient || "h")
+    .map((l) => cellIdx(state, bd, Math.floor(l / state.cols), l % state.cols));
+  const footprint = geom.filter((cell) => state.alive[cell]);
+  if (!footprint.length) return { ok: false, reason: "覆盖范围内没有存活格" };
+  const api = {
+    addSplash() {
+      const extra = neighborsOf(state, geom);
+      if (!extra.length) return false;
+      const pick = extra[Math.floor(state.rngBattle.next() * extra.length)];
+      footprint.push(pick);
+      return true;
+    },
+  };
+  emit(state, "attack", "onShotFire", { cells: footprint.slice() }, api);
+  const snap = footprint.map((cell) => ({
+    i: cell,
+    probed: state.playerProbed[cell] === 1,
+    enemy: state.enemyCores.has(cell),
+    player: state.playerCores.has(cell),
+  }));
+  let hitEnemy = false;
+  let unprobedHit = false;
+  const destroyed = [];
+  for (const cell of snap) {
+    state.playerProbed[cell.i] = 1;
+    if (cell.player && !state.ff) continue;
+    if (cell.enemy) {
+      hitEnemy = true;
+      state.killsThisActive += 1;
+      state.stats.hits += 1;
+      if (!cell.probed) unprobedHit = true;
+      state.enemyCores.delete(cell.i);
+      state.corpse[cell.i] = "enemy";
+      noteEnemyKilled(state, cell.i);
+    } else if (cell.player) {
+      state.playerCores.delete(cell.i);
+      state.corpse[cell.i] = "player";
+      notePlayerKilled(state, cell.i);
+    }
+    state.alive[cell.i] = 0;
+    destroyed.push(cell.i);
+  }
+  state.stats.shots += 1;
+  state.shotsDone += 1;
+  if (hitEnemy && state.hitBonus) {
+    state.extraShots += 1;
+    pushLog(state, "命中核心：+1 打击点");
+  }
+  for (const ship of state.enemyShips) {
+    if (!ship.sunk && ship.cells.every((j) => !state.alive[j])) {
+      ship.sunk = true;
+      state.sunkThisActive += 1;
+      state.stats.sinks += 1;
+      pushLog(state, "击沉了一艘敌方核心（" + ship.size + " 格）");
+    }
+  }
+  pushLog(state, "第 " + state.shotsDone + "/" + (state.attack.shots + state.extraShots) + " 发 Lv" + level + " 覆盖 " + labs(state, footprint) + (destroyed.length ? "，击碎 " + labs(state, destroyed) : "，没有击碎") + (hitEnemy ? "，命中" : ""));
+  emit(state, "attack", "onShotResolved", { hitEnemy, unprobedHit, cells: footprint.slice() });
+  if (checkEnd(state)) return { ok: true, ended: true };
+  if (state.enemyCfg.moveOnHit && hitEnemy) relocateEnemyShip(state);
+  if (state.shotsDone >= state.attack.shots + state.extraShots) finishActive(state);
+  return { ok: true };
+}
+function finishActive(state) {
+  if (state.phase === "end") {
+    noteChain(state);
+    return;
+  }
+  emit(state, state.kind, "onActiveEnd", { hits: state.killsThisActive });
+  if (state.sunkThisActive > 0 && state.sinkBonus) {
+    state.bonusQueue.push({ limit: "any", source: "base" });
+    pushLog(state, "击沉核心：获得1次额外主动");
+  }
+  noteChain(state);
+  state.kind = null;
+  state.token = null;
+  if (state.phase === "end") return;
+  if (state.bonusQueue.length > 0) {
+    state.subphase = "bonus";
+    return;
+  }
+  endPlayerPhase(state);
+}
+function cancelActive(state) {
+  if (state.kind === "attack") {
+    if (state.shotsDone > 0) return { ok: false, reason: "已经开过火，不能取消" };
+  } else if (state.kind === "scan") {
+    if (state.scanConfirmed) return { ok: false, reason: "已经确认过探查" };
+  } else if (state.kind === "move") {
+    if (state.moveDone) return { ok: false, reason: "已经移动过，不能取消" };
+  } else return { ok: false, reason: "没有可取消的主动" };
+  state.stats.actives -= 1;
+  state.chainThisTurn -= 1;
+  if (state.token) state.bonusQueue.unshift(state.token);
+  state.subphase = state.token ? "bonus" : "choose";
+  state.kind = null;
+  state.token = null;
+  pushLog(state, "取消了本次主动");
+  return { ok: true };
+}
+function selectedScanCount(state) {
+  let n = 0;
+  for (const g of state.groups) n += g.length;
+  return n;
+}
+function toggleScanCell(state, i) {
+  if (state.kind !== "scan") return { ok: false, reason: "当前不是探查" };
+  if (boardOf(state, i) !== enemyBoardOf(state)) return { ok: false, reason: "只能探查敌方棋盘" };
+  if (!state.alive[i]) return { ok: false, reason: "已击碎的格子不能探查" };
+  for (let g = 0; g < state.groups.length; g++) {
+    const at = state.groups[g].indexOf(i);
+    if (at < 0) continue;
+    state.groups[g].splice(at, 1);
+    if (g !== state.activeGroup) state.groups[state.activeGroup].push(i);
+    return { ok: true };
+  }
+  if (selectedScanCount(state) >= state.scan.cells) return { ok: false, reason: "已达到探查格数上限" };
+  state.groups[state.activeGroup].push(i);
+  return { ok: true };
+}
+function confirmScan(state) {
+  if (state.kind !== "scan") return { ok: false, reason: "当前不是探查" };
+  const groups = [];
+  for (let g = 0; g < state.groups.length; g++) if (state.groups[g].length) groups.push({ i: g, cells: state.groups[g].slice() });
+  if (!groups.length) return { ok: false, reason: "至少选择1格" };
+  for (const g of groups) {
+    let count = 0;
+    for (const cell of g.cells) if (state.enemyCores.has(cell)) count += 1;
+    state.playerScans.push({
+      id: ++state.scanSeq,
+      cells: g.cells.slice(),
+      measured: count,
+      killed: 0,
+      ttl: state.scanTtl,
+      left: state.scanTtl === 0 ? Infinity : state.scanTtl,
+    });
+    for (const cell of g.cells) state.playerProbed[cell] = 1;
+    pushLog(state, "探查 G" + (g.i + 1) + " " + labs(state, g.cells) + " → ×" + count);
+    emit(state, "scan", "onGroupResult", { count, cells: g.cells.slice(), group: g.i });
+  }
+  state.scanConfirmed = true;
+  state.groups = Array.from({ length: state.scan.groups }, () => []);
+  state.activeGroup = 0;
+  finishActive(state);
+  return { ok: true };
+}
+function clearScanSelection(state) {
+  if (state.kind !== "scan") return { ok: false };
+  state.groups = Array.from({ length: state.scan.groups }, () => []);
+  return { ok: true };
+}
+function decayScans(state) {
+  const next = [];
+  for (const sc of state.playerScans) {
+    if (sc.ttl === 0) {
+      next.push(sc);
+      continue;
+    }
+    sc.left -= 1;
+    if (sc.left > 0) next.push(sc);
+    else pushLog(state, "一组扫描过期了");
+  }
+  state.playerScans = next;
+}
+function endTurn(state) {
+  if (state.phase !== "player") return { ok: false, reason: "现在不能结束回合" };
+  if (state.subphase === "aim" || state.subphase === "scan" || state.subphase === "move") return { ok: false, reason: "先完成或取消当前主动" };
+  if (state.subphase === "bonus") {
+    pushLog(state, "放弃了剩余的额外主动");
+    state.bonusQueue = [];
+  } else if (state.subphase === "choose") {
+    pushLog(state, "跳过了这个回合");
+  }
+  endPlayerPhase(state);
+  return { ok: true };
+}
+function endPlayerPhase(state) {
+  if (state.phase === "end") return;
+  decayScans(state);
+  if (checkEnd(state)) return;
+  planIntent(state);
+  state.phase = "pause";
+  state.subphase = "pause";
+  state.enemyCursor = 0;
+  state.enemyShotCursor = 0;
+}
+function shipShift(state, ship, dr, dc) {
+  const bd = boardOf(state, ship.cells[0]);
+  const out = [];
+  for (const i of ship.cells) {
+    const local = cellLocal(state, i);
+    const rr = Math.floor(local / state.cols) + dr;
+    const cc = (local % state.cols) + dc;
+    if (rr < 0 || cc < 0 || rr >= state.rows || cc >= state.cols) return null;
+    const j = cellIdx(state, bd, rr, cc);
+    if (!state.alive[j]) return null;
+    if (state.playerCores.has(j) && ship.cells.indexOf(j) < 0) return null;
+    if (state.sameBoard && state.enemyCores.has(j)) return null;
+    out.push(j);
+  }
+  return out;
+}
+function moveOptions(state, ship) {
+  const out = [];
+  for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const cells = shipShift(state, ship, d[0], d[1]);
+    if (cells) out.push({ cells });
+  }
+  return out;
+}
+function performMove(state, ship, newCells, tag) {
+  for (const i of ship.cells) state.playerCores.delete(i);
+  ship.cells = newCells.slice();
+  for (const i of newCells) state.playerCores.add(i);
+  state.moveUsesLeft -= 1;
+  state.moveDone = true;
+  pushLog(state, tag + "：核心移动到 " + labs(state, newCells));
+  if (state.moveUsesLeft <= 0) finishActive(state);
+  return { ok: true };
+}
+function moveClick(state, i, api) {
+  if (state.kind !== "move" || state.subphase !== "move") return { ok: false, reason: "当前不是移动" };
+  if (boardOf(state, i) !== 0) return { ok: false, reason: "只能移动己方核心" };
+  const ui = api.app;
+  if (state.moveCfg.mode === "directed") {
+    if (ui.moveSel == null) {
+      const ship = shipAt(state, i);
+      if (!ship) return { ok: false, reason: "请点击己方核心" };
+      ui.moveSel = ship;
+      ui.moveTargets = moveOptions(state, ship);
+      if (!ui.moveTargets.length) {
+        ui.moveSel = null;
+        return { ok: false, reason: "这个核心无处可去" };
+      }
+      return { ok: true, selOnly: true };
+    }
+    const tgt = ui.moveTargets.find((t) => t.cells.indexOf(i) >= 0);
+    if (!tgt) {
+      const ship = shipAt(state, i);
+      if (!ship) return { ok: false, reason: "请点击高亮的相邻格" };
+      ui.moveSel = ship;
+      ui.moveTargets = moveOptions(state, ship);
+      if (!ui.moveTargets.length) {
+        ui.moveSel = null;
+        return { ok: false, reason: "这个核心无处可去" };
+      }
+      return { ok: true, selOnly: true };
+    }
+    const res = performMove(state, ui.moveSel, tgt.cells, "有向移动");
+    ui.moveSel = null;
+    ui.moveTargets = [];
+    return res;
+  }
+  const ship = shipAt(state, i);
+  if (!ship) return { ok: false, reason: "请点击己方核心" };
+  const opts = moveOptions(state, ship);
+  if (!opts.length) return { ok: false, reason: "这个核心无处可去" };
+  const pick = opts[Math.floor(state.rngBattle.next() * opts.length)];
+  return performMove(state, ship, pick.cells, "随机移动");
+}
+function playerHeat(state) {
+  const bd = enemyBoardOf(state);
+  const ids = [];
+  for (let i = 0; i < state.alive.length; i++) {
+    if (boardOf(state, i) !== bd) continue;
+    if (!state.alive[i] || state.playerCores.has(i)) continue;
+    ids.push(i);
+  }
+  const cons = [];
+  for (const sc of state.playerScans) {
+    const cells = sc.cells.filter((i) => state.alive[i] && !state.playerCores.has(i));
+    const count = sc.measured - sc.killed;
+    if (cells.length === 0 && count <= 0) continue;
+    cons.push({ cells, count });
+  }
+  return computeHeatmap(ids, state.enemyCores.size, cons);
+}
+function applyScanBias(state, heat) {
+  if (!state.playerScans.length) return heat;
+  const certain = [];
+  const rest = [];
+  for (const [i, p] of heat) {
+    if (p >= 0.999) certain.push(i);
+    else rest.push(i);
+  }
+  if (!rest.length) return heat;
+  const factor = new Map();
+  for (const [i] of heat) {
+    let f = 1;
+    for (const scan of state.playerScans) {
+      for (const cell of scan.cells) {
+        const l1 = cellLocal(state, cell);
+        const l2 = cellLocal(state, i);
+        const d = Math.abs(Math.floor(l1 / state.cols) - Math.floor(l2 / state.cols)) + Math.abs((l1 % state.cols) - (l2 % state.cols));
+        let m = 1;
+        if (d === 0) m = 0.15;
+        else if (d === 1) m = 0.6;
+        else if (d === 2) m = 0.85;
+        if (m < f) f = m;
+      }
+    }
+    factor.set(i, f);
+  }
+  const target = state.playerCores.size - certain.length;
+  if (target <= 0) return heat;
+  let sum = 0;
+  for (const i of rest) sum += heat.get(i) * factor.get(i);
+  if (sum <= 1e-12) return heat;
+  const scale = target / sum;
+  const out = new Map();
+  for (const i of certain) out.set(i, heat.get(i));
+  for (const i of rest) out.set(i, heat.get(i) * factor.get(i) * scale);
+  return out;
+}
+function aiHeat(state) {
+  const ids = [];
+  for (let i = 0; i < state.alive.length; i++) {
+    if (boardOf(state, i) !== 0) continue;
+    if (!state.alive[i] || state.enemyCores.has(i)) continue;
+    ids.push(i);
+  }
+  const cons = [];
+  for (const sc of state.aiScans) {
+    const cells = sc.cells.filter((i) => state.alive[i] && !state.enemyCores.has(i));
+    const count = sc.measured - sc.killed;
+    if (cells.length === 0 && count <= 0) continue;
+    cons.push({ cells, count });
+  }
+  let heat = computeHeatmap(ids, state.playerCores.size, cons);
+  if (state.sameBoard) heat = applyScanBias(state, heat);
+  return heat;
+}
+
+/* ===================== 6. AI ===================== */
+function rankedIds(ids, prob) {
+  return ids.slice().sort((a, b) => {
+    const d = (prob.get(b) || 0) - (prob.get(a) || 0);
+    if (Math.abs(d) > 1e-12) return d;
+    return a - b;
+  });
+}
+function sampleN(rng, arr, n) {
+  const a = arr.slice();
+  const m = Math.min(n, a.length);
+  for (let i = 0; i < m; i++) {
+    const j = i + Math.floor(rng.next() * (a.length - i));
+    const tmp = a[i];
+    a[i] = a[j];
+    a[j] = tmp;
+  }
+  return a.slice(0, m);
+}
+function defaultEnemyCfg(type) {
+  if (type === "mover") {
+    return { type: "mover", scanBase: 4, attackBase: 2, upgradeEvery: 0, upgradeBy: 1, moveOnHit: true, sinkBonus: true };
+  }
+  return { type: "standard", scanBase: 3, attackBase: 1, upgradeEvery: 2, upgradeBy: 1, moveOnHit: false, sinkBonus: true };
+}
+function enemyNextStep(state) {
+  const cfg = state.enemyCfg;
+  const type = state.cycle % 2 === 0 ? "scan" : "attack";
+  const level = cfg.upgradeEvery > 0 ? Math.floor(state.cycle / cfg.upgradeEvery) : 0;
+  state.cycle += 1;
+  return { type, level };
+}
+function buildEnemyAction(state, step) {
+  const prob = aiHeat(state);
+  const base = step.type === "scan" ? state.enemyCfg.scanBase : state.enemyCfg.attackBase;
+  const k = base + step.level * state.enemyCfg.upgradeBy;
+  const pool = [];
+  for (let i = 0; i < state.alive.length; i++) {
+    if (boardOf(state, i) !== 0) continue;
+    if (!state.alive[i] || state.enemyCores.has(i)) continue;
+    if (step.type === "scan" && state.aiProbed[i]) continue;
+    pool.push(i);
+  }
+  const top = rankedIds(pool, prob).slice(0, Math.max(k, CONFIG.AI_SCAN_TOP));
+  const pick = sampleN(state.rngBattle, top, k);
+  return { type: step.type, cells: pick };
+}
+function planIntent(state) {
+  state.aiVisual = [];
+  const step = enemyNextStep(state);
+  const action = buildEnemyAction(state, step);
+  state.enemyPlan = [action];
+  state.enemyPlanText = (action.type === "scan" ? "探查 " : "攻击 ") + (action.cells.length ? labs(state, action.cells) : "（无目标）");
+}
+function relocateEnemyShip(state) {
+  const aliveShips = state.enemyShips.filter((s) => !s.sunk && s.cells.some((i) => state.alive[i]));
+  if (!aliveShips.length) return;
+  const heat = playerHeat(state);
+  let ship = null;
+  let best = -1;
+  for (const s of aliveShips) {
+    let risk = 0;
+    for (const i of s.cells) risk += heat.get(i) || 0;
+    if (risk > best) {
+      best = risk;
+      ship = s;
+    }
+  }
+  const cells = shipPlaceCandidates(state, enemyBoardOf(state), ship.size, state.rngBattle);
+  if (!cells) return;
+  for (const i of ship.cells) state.enemyCores.delete(i);
+  ship.cells = cells.slice();
+  for (const i of ship.cells) state.enemyCores.add(i);
+  pushLog(state, "敌方游走：一个核心转移了位置");
+}
+function resolveEnemyScan(state, cells) {
+  state.trace.push({ type: "scan", cells: cells.slice() });
+  if (!cells.length) {
+    pushLog(state, "敌方探查没有目标");
+    return;
+  }
+  let count = 0;
+  for (const i of cells) if (state.alive[i] && state.playerCores.has(i)) count += 1;
+  const rec = { cells: cells.slice(), measured: count, killed: 0, id: "ai" + state.aiScans.length };
+  state.aiScans.push(rec);
+  state.aiVisual.push(rec);
+  for (const i of cells) if (state.alive[i]) state.aiProbed[i] = 1;
+  pushLog(state, "敌方探查 " + labs(state, cells) + " → ×" + count);
+}
+function resolveEnemyShot(state, cell) {
+  state.trace.push({ type: "attack", cell });
+  if (boardOf(state, cell) !== 0) {
+    pushLog(state, "敌方攻击 " + lab(state, cell) + "：不在己方棋盘，跳过");
+    return;
+  }
+  if (!state.alive[cell]) {
+    pushLog(state, "敌方攻击 " + lab(state, cell) + "：目标已击碎，跳过");
+    return;
+  }
+  const hitsPlayer = state.playerCores.has(cell);
+  const flag = { negated: false };
+  emit(state, "both", "onEnemyShot", { cell, targetsPlayerCore: hitsPlayer }, {
+    negate() {
+      if (!hitsPlayer || state.talismanUsed) return false;
+      state.talismanUsed = true;
+      flag.negated = true;
+      return true;
+    },
+  });
+  if (flag.negated) {
+    pushLog(state, "敌方对 " + lab(state, cell) + " 的攻击被替身符抹除");
+    return;
+  }
+  if (hitsPlayer) {
+    state.playerCores.delete(cell);
+    state.corpse[cell] = "player";
+    notePlayerKilled(state, cell);
+    pushLog(state, "敌方击毁己方核心 " + lab(state, cell));
+  } else {
+    pushLog(state, "敌方击碎 " + lab(state, cell));
+  }
+  state.alive[cell] = 0;
+  state.playerProbed[cell] = 1;
+  let sunkNow = false;
+  for (const ship of state.playerShips) {
+    if (!ship.sunk && ship.cells.every((j) => !state.alive[j])) {
+      ship.sunk = true;
+      sunkNow = true;
+      state.stats.sinks += 1;
+      pushLog(state, "己方一艘核心被击沉（" + ship.size + " 格）");
+    }
+  }
+  checkEnd(state);
+  if (state.phase !== "end" && sunkNow && state.enemyCfg.sinkBonus) {
+    state.enemyPlan.push(buildEnemyAction(state, enemyNextStep(state)));
+  }
+}
+function stepEnemy(state) {
+  if (state.phase === "end") return { done: true };
+  if (state.phase !== "intent" && state.phase !== "enemy") return { done: true };
+  if (state.phase === "intent") state.phase = "enemy";
+  if (state.enemyCursor >= state.enemyPlan.length) {
+    startPlayerTurn(state);
+    return { done: true };
+  }
+  const act = state.enemyPlan[state.enemyCursor];
+  if (act.type === "scan") {
+    resolveEnemyScan(state, act.cells);
+    state.enemyCursor += 1;
+    state.enemyShotCursor = 0;
+  } else if (!act.cells.length) {
+    state.enemyCursor += 1;
+    state.enemyShotCursor = 0;
+    pushLog(state, "敌方攻击没有目标");
+  } else {
+    resolveEnemyShot(state, act.cells[state.enemyShotCursor]);
+    state.enemyShotCursor += 1;
+    if (state.enemyShotCursor >= act.cells.length) {
+      state.enemyShotCursor = 0;
+      state.enemyCursor += 1;
+    }
+  }
+  if (state.phase === "end") return { done: true };
+  if (state.enemyCursor >= state.enemyPlan.length) {
+    startPlayerTurn(state);
+    return { done: true };
+  }
+  return { done: false };
+}
+function startPlayerTurn(state) {
+  state.phase = "player";
+  state.subphase = "choose";
+  state.turn += 1;
+  state.chainThisTurn = 0;
+  state.kind = null;
+  pushLog(state, "—— 回合 " + state.turn + " ——");
+}
+function bonusLabel(state) {
+  if (!state.bonusQueue.length) return "额外主动 ×0";
+  let any = 0;
+  let atk = 0;
+  let scn = 0;
+  for (const t of state.bonusQueue) {
+    if (t.limit === "attack") atk += 1;
+    else if (t.limit === "scan") scn += 1;
+    else any += 1;
+  }
+  const bits = [];
+  if (any) bits.push("任意×" + any);
+  if (atk) bits.push("仅攻击×" + atk);
+  if (scn) bits.push("仅探查×" + scn);
+  return "额外主动 ×" + state.bonusQueue.length + "（" + bits.join(" ") + "）";
+}
+
+/* ===================== 7/8. UI ===================== */
+const app = {
+  screen: "assembly",
+  settings: {
+    rows: 7, cols: 7,
+    psizes: "3,2,2,1", esizes: "3,2,2,1",
+    sameBoard: true, ff: true, hitBonus: true, sinkBonus: true, esinkBonus: true,
+    scanTtl: 2,
+    etype: "standard", escan: 3, eattack: 1, eupgEvery: 2, eupgBy: 1,
+    moveMode: "directed", moveUses: 1,
+    seedText: "",
+  },
+  armory: null,
+  battle: null,
+  thermal: false,
+  orient: "h",
+  hover: null,
+  hlScan: null,
+  error: "",
+  tests: null,
+  enemyTimer: null,
+  flashUid: null,
+  moveSel: null,
+  moveTargets: [],
+};
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function chainNames(parts, flashes) {
+  if (!parts.length) return "（空）";
+  return parts.map((p) => {
+    const on = flashes && flashes.has(p.id) ? " flash" : "";
+    const kind = p.kind === "hook" ? " hook" : "";
+    return '<span class="' + kind + on + '" data-part="' + p.id + '">' + esc(p.name) + "</span>";
+  }).join(" → ");
+}
+function hookChain(parts) {
+  const hooks = parts.filter((p) => p.kind === "hook");
+  if (!hooks.length) return "（无钩子）";
+  return hooks.map((p) => p.name).join(" → ");
+}
+function fmtPct(p) {
+  if (p <= 0) return "0%";
+  if (p >= 1) return "100%";
+  const r = Math.round(p * 1000) / 10;
+  return (Number.isInteger(r) ? r.toFixed(0) : r.toFixed(1)) + "%";
+}
+function heatColor(t) {
+  const u = Math.max(0, Math.min(1, t));
+  const h = 210 + (8 - 210) * u;
+  const s = 72 + 16 * u;
+  const l = 42 + 8 * u;
+  return "hsl(" + h + " " + s + "% " + l + "%)";
+}
+function settingVals() {
+  const s = app.settings;
+  return {
+    rows: s.rows | 0,
+    cols: s.cols | 0,
+    psizes: parseSizes(s.psizes),
+    esizes: parseSizes(s.esizes),
+    sameBoard: !!s.sameBoard,
+    ff: !!s.ff,
+    hitBonus: !!s.hitBonus,
+    sinkBonus: !!s.sinkBonus,
+    scanTtl: s.scanTtl | 0,
+    enemyCfg: {
+      type: s.etype,
+      scanBase: s.escan | 0,
+      attackBase: s.eattack | 0,
+      upgradeEvery: s.eupgEvery | 0,
+      upgradeBy: s.eupgBy | 0,
+      moveOnHit: s.etype === "mover",
+      sinkBonus: !!s.esinkBonus,
+    },
+    moveCfg: { mode: s.moveMode === "random" ? "random" : "directed", uses: s.moveUses | 0 },
+  };
+}
+function assemblyHTML() {
+  const s = app.settings;
+  const reasons = validateSettings(settingVals());
+  const atk = compile(app.armory.attack);
+  const sc = compile(app.armory.scan);
+  const field = (id, label, val, extra) => '<label>' + label + '<input id="' + id + '" type="number" value="' + val + '"' + (extra || "") + "></label>";
+  return (
+    '<h1>认知射击 · 原型</h1>' +
+    '<div class="sub">拼装武器，每回合一个主动。击中核心+1打击点、击沉核心+1额外主动（战前可开关）。 <a href="' + (TEST ? "?" : "?test=1") + '">' + (TEST ? "关闭自测" : "运行自测") + "</a></div>" +
+    testsHTML() +
+    '<div class="settings">' +
+      field("rows", "行", s.rows, 'min="3" max="7"') +
+      field("cols", "列", s.cols, 'min="3" max="7"') +
+      '<label>我方核心尺寸<input id="psizes" type="text" value="' + esc(s.psizes) + '" placeholder="如 3,2,2,1"></label>' +
+      '<label>敌方核心尺寸<input id="esizes" type="text" value="' + esc(s.esizes) + '" placeholder="如 3,2,2,1"></label>' +
+      '<label class="check"><input id="sameboard" type="checkbox"' + (s.sameBoard ? " checked" : "") + ">共享棋盘</label>" +
+      '<label class="check"><input id="ff" type="checkbox"' + (s.ff ? " checked" : "") + ">友伤</label>" +
+      '<label class="check"><input id="hitbonus" type="checkbox"' + (s.hitBonus ? " checked" : "") + ">命中奖励（击中核心+1打击点）</label>" +
+      '<label class="check"><input id="sinkbonus" type="checkbox"' + (s.sinkBonus ? " checked" : "") + ">击沉奖励（击沉核心+1额外主动）</label>" +
+      '<label class="check"><input id="esinkbonus" type="checkbox"' + (s.esinkBonus ? " checked" : "") + ">敌方击沉奖励</label>" +
+      '<label>扫描生命周期<input id="ttl" type="number" min="0" max="99" value="' + s.scanTtl + '">（0=永久）</label>' +
+      '<label>敌方类型<select id="etype">' +
+        '<option value="standard"' + (s.etype === "standard" ? " selected" : "") + ">标准（探3打1，每2回合+1）</option>" +
+        '<option value="mover"' + (s.etype === "mover" ? " selected" : "") + ">游走（探4打2，被击中转移核心）</option>" +
+      "</select></label>" +
+      '<label>敌方探查格数<input id="escan" type="number" min="1" max="20" value="' + s.escan + '"></label>' +
+      '<label>敌方攻击格数<input id="eattack" type="number" min="1" max="20" value="' + s.eattack + '"></label>' +
+      '<label>升级间隔<input id="eupgevery" type="number" min="0" max="99" value="' + s.eupgEvery + '">（0=不升级）</label>' +
+      '<label>升级幅度<input id="eupgby" type="number" min="0" max="9" value="' + s.eupgBy + '"></label>' +
+      '<label>移动模式<select id="movemode">' +
+        '<option value="directed"' + (s.moveMode === "directed" ? " selected" : "") + ">有向</option>" +
+        '<option value="random"' + (s.moveMode === "random" ? " selected" : "") + ">随机</option>" +
+      "</select></label>" +
+      '<label>移动次数<input id="moveuses" type="number" min="1" max="9" value="' + s.moveUses + '"></label>' +
+      '<label>种子<input id="seed" type="text" maxlength="24" placeholder="空则随机" value="' + esc(s.seedText) + '"></label>' +
+      '<button class="primary" id="start"' + (reasons.length ? " disabled" : "") + ">开始对战</button>" +
+    "</div>" +
+    '<div class="banner' + (reasons.length || app.error ? " err" : "") + '">' + esc(app.error || reasons.join("；")) + "</div>" +
+    weaponRow("attack", "攻击", app.armory.attack, "弹数 " + atk.shots + " · 弹形 Lv" + atk.shape + " " + SHAPE_NAME[atk.shape], "触发链：" + hookChain(atk.parts)) +
+    weaponRow("scan", "探查", app.armory.scan, sc.cells + "格 / " + sc.groups + "组", "触发链：" + hookChain(sc.parts)) +
+    '<div class="pool" data-drop="pool"><div class="pool-head"><span>零件池</span><button id="reset">重置</button></div><div class="cards">' +
+      app.armory.pool.map((uid) => cardHTML(uid, "pool")).join("") +
+    "</div></div>"
+  );
+}
+function weaponRow(zone, name, uids, stat, chain) {
+  let slots = "";
+  for (let i = 0; i < CONFIG.SLOTS; i++) {
+    if (i < uids.length) slots += '<div class="slot filled" data-i="' + i + '">' + cardHTML(uids[i], zone) + "</div>";
+    else slots += '<div class="slot empty" data-i="' + i + '">槽' + (i + 1) + "</div>";
+  }
+  return '<div class="weapon"><div class="wname ' + zone + '">' + name + '</div><div class="mount" data-drop="' + zone + '">' + slots + '</div><div class="stats"><div><b>' + esc(stat) + "</b></div><div>" + esc(chain) + "</div></div></div>";
+}
+function cardHTML(uid, zone) {
+  const p = partOf(uid);
+  const attach = p.attach === "attack" ? "攻击" : p.attach === "scan" ? "探查" : "任意";
+  const kind = p.kind === "hook" ? "钩子" : "数值";
+  const bad = app.flashUid === uid ? " bad" : "";
+  return '<div class="pcard ' + p.attach + " " + p.kind + bad + '" data-uid="' + uid + '" data-zone="' + zone + '"><b>' + esc(p.name) + "</b><small>" + attach + "·" + kind + "</small></div>";
+}
+let tipEl = null;
+function tooltipShow(card) {
+  const uid = card.dataset.uid;
+  if (app._tipUid === uid) {
+    tooltipPlace(card);
+    return;
+  }
+  const p = partOf(uid);
+  if (!tipEl) {
+    tipEl = document.createElement("div");
+    tipEl.id = "tip";
+    document.body.appendChild(tipEl);
+  }
+  const attach = p.attach === "attack" ? "攻击" : p.attach === "scan" ? "探查" : "任意";
+  const kind = p.kind === "hook" ? "钩子" : "数值";
+  tipEl.innerHTML = "<b>" + esc(p.name) + '</b><span class="tip-meta">' + attach + " · " + kind + "</span>" + esc(p.desc);
+  tipEl.style.display = "block";
+  app._tipUid = uid;
+  tooltipPlace(card);
+}
+function tooltipPlace(card) {
+  const r = card.getBoundingClientRect();
+  let top = r.bottom + 6;
+  if (top + tipEl.offsetHeight > window.innerHeight - 4) top = Math.max(4, r.top - tipEl.offsetHeight - 6);
+  let left = r.left;
+  if (left + tipEl.offsetWidth > window.innerWidth - 4) left = Math.max(4, window.innerWidth - tipEl.offsetWidth - 4);
+  tipEl.style.left = left + "px";
+  tipEl.style.top = top + "px";
+}
+function tooltipHide() {
+  app._tipUid = null;
+  if (tipEl) tipEl.style.display = "none";
+}
+function tooltipAt(x, y) {
+  const over = document.elementFromPoint(x, y);
+  const card = over && over.closest && over.closest(".pcard");
+  if (app.screen === "assembly" && card) tooltipShow(card);
+  else tooltipHide();
+}
+function testsHTML() {
+  if (!app.tests) return "";
+  const bad = app.tests.filter((t) => !t.ok).length;
+  const head = bad ? '<b class="bad">自测失败 ' + bad + " / " + app.tests.length + "</b>" : '<b class="ok">自测通过 ' + app.tests.length + " / " + app.tests.length + "</b>";
+  return '<div class="tests">' + head + app.tests.map((t) => '<div class="' + (t.ok ? "ok" : "bad") + '">' + (t.ok ? "通过" : "失败") + " · " + esc(t.name) + (t.msg ? " — " + esc(t.msg) : "") + "</div>").join("") + "</div>";
+}
+function hintText(b) {
+  if (b.phase === "deploy") {
+    const size = b.deployQueue.length ? b.deployQueue[0] : null;
+    if (size == null) return "部署完毕：核心已放满，可以开始战斗。";
+    return "部署：放置 " + size + "×1 核心（" + (app.orient === "h" ? "横" : "竖") + "）。悬停预览位置，点击放置，点击已放置的核心取消并重新放，R 或按钮旋转方向。已放置 " + b.playerShips.length + "/" + b.psizes.length + "。";
+  }
+  if (b.phase === "end") return b.winner === "player" ? "胜利。" : "失败。";
+  if (b.phase === "intent") return "敌方意图已锁定，即将执行。攻击是红色虚线，探查是黄色虚线。";
+  if (b.phase === "enemy") return "敌方行动中。";
+  if (b.phase === "pause") return "行动结束，等待敌方行动。";
+  if (b.subphase === "aim") {
+    const lv = currentLevel(b);
+    return "瞄准：第 " + (b.shotsDone + 1) + "/" + (b.attack.shots + b.extraShots) + " 发 · Lv" + lv + " " + SHAPE_NAME[lv] + " · " + (app.orient === "h" ? "横" : "竖") + "。悬停预览，点击发射。" + (lv === 2 ? " R 切换横竖。" : " R 只对直线双格有效。");
+  }
+  if (b.subphase === "scan") {
+    return "探查：已选 " + selectedScanCount(b) + "/" + b.scan.cells + " · 当前 G" + (b.activeGroup + 1) + "。点格子编组，再确认。";
+  }
+  if (b.subphase === "move") {
+    return b.moveCfg.mode === "directed"
+      ? "移动核心：剩余 " + b.moveUsesLeft + " 次。点击己方核心选中（蓝色框），再点击绿色相邻格移动。"
+      : "移动核心：剩余 " + b.moveUsesLeft + " 次。点击己方核心，随机移动到相邻格。";
+  }
+  if (b.subphase === "bonus") return bonusLabel(b) + "。选择一个允许的主动，或结束回合放弃。";
+  return "选择一个主动。回合结束后会先锁定敌方意图，间隔片刻再执行。";
+}
+function pendingMarks(b) {
+  const atk = new Set();
+  const scan = new Set();
+  if (b.phase === "intent" || b.phase === "enemy") {
+    for (let a = b.enemyCursor; a < b.enemyPlan.length; a++) {
+      const act = b.enemyPlan[a];
+      const start = a === b.enemyCursor && act.type === "attack" ? b.enemyShotCursor : 0;
+      for (let k = start; k < act.cells.length; k++) {
+        if (act.type === "attack") atk.add(act.cells[k]);
+        else scan.add(act.cells[k]);
+      }
+    }
+  }
+  return { atk, scan };
+}
+function previewOf(b) {
+  if (!b || b.subphase !== "aim" || app.hover == null) return null;
+  if (boardOf(b, app.hover) !== enemyBoardOf(b)) return null;
+  const local = cellLocal(b, app.hover);
+  const r = Math.floor(local / b.cols);
+  const c = local % b.cols;
+  const level = currentLevel(b);
+  const geom = coverageCells(b.rows, b.cols, r, c, level, app.orient)
+    .map((l) => cellIdx(b, enemyBoardOf(b), Math.floor(l / b.cols), l % b.cols));
+  const living = geom.filter((i) => b.alive[i]);
+  return { level, geom, living };
+}
+function cachedHeat(b) {
+  const bd = enemyBoardOf(b);
+  const bits = [];
+  for (let i = 0; i < b.alive.length; i++) if (boardOf(b, i) === bd && b.alive[i] && !b.playerCores.has(i)) bits.push(i);
+  let key = b.enemyCores.size + "|" + bits.join(",");
+  for (const sc of b.playerScans) key += "|" + sc.measured + "-" + sc.killed + ":" + sc.cells.join(".");
+  if (b._heatKey === key && b._heat) return b._heat;
+  b._heatKey = key;
+  b._heat = playerHeat(b);
+  return b._heat;
+}
+function boardCellsHTML(b, bd) {
+  const marks = pendingMarks(b);
+  const prev = previewOf(b);
+  const prevSet = new Set(prev ? prev.geom.filter((i) => b.alive[i]) : []);
+  const warnSet = new Set();
+  if (prev) for (const i of prev.geom) if (b.playerCores.has(i)) warnSet.add(i);
+  let deployPrev = null;
+  if (b.phase === "deploy" && bd === 0 && app.hover != null && boardOf(b, app.hover) === 0) {
+    const size = b.deployQueue[0];
+    if (size != null) {
+      const local = cellLocal(b, app.hover);
+      const cells = shipCellsAt(b, 0, Math.floor(local / b.cols), local % b.cols, size, app.orient);
+      if (cells && cells.every((j) => !b.playerCores.has(j))) deployPrev = new Set(cells);
+    }
+  }
+  const showHeat = app.thermal && b.phase !== "deploy" && bd === enemyBoardOf(b);
+  const heat = showHeat || b.subphase === "aim" ? cachedHeat(b) : null;
+  let maxP = 0;
+  if (showHeat && heat) heat.forEach((p) => { if (p > maxP) maxP = p; });
+  const scanOf = new Map();
+  for (const sc of b.playerScans) for (const i of sc.cells) {
+    if (!scanOf.has(i)) scanOf.set(i, []);
+    scanOf.get(i).push(String(sc.id));
+  }
+  for (const sc of b.aiVisual) for (const i of sc.cells) {
+    if (!scanOf.has(i)) scanOf.set(i, []);
+    scanOf.get(i).push(String(sc.id));
+  }
+  const picked = new Map();
+  if (b.subphase === "scan") {
+    for (let g = 0; g < b.groups.length; g++) for (const i of b.groups[g]) picked.set(i, g + 1);
+  }
+  let html = "";
+  for (let r = 0; r < b.rows; r++) {
+    for (let c = 0; c < b.cols; c++) {
+      const i = cellIdx(b, bd, r, c);
+      const cls = ["cell"];
+      let style = "";
+      if (!b.alive[i]) cls.push("dead");
+      if (prevSet.has(i) || (deployPrev && deployPrev.has(i))) cls.push("preview");
+      if (marks.atk.has(i)) cls.push("h-atk");
+      else if (marks.scan.has(i)) cls.push("h-scan");
+      if (b.aiVisual.some((sc) => sc.cells.indexOf(i) >= 0)) cls.push("h-ai");
+      if (app.hlScan != null && (scanOf.get(i) || []).indexOf(String(app.hlScan)) >= 0) cls.push("h-group");
+      if (picked.has(i)) cls.push("picked");
+      if (b.subphase === "move" && app.moveSel) {
+        if (app.moveSel.cells.indexOf(i) >= 0) cls.push("m-sel");
+        else if (app.moveTargets.some((t) => t.cells.indexOf(i) >= 0)) cls.push("m-target");
+      }
+      let inner = '<span class="tag">' + lab(b, i) + "</span>";
+      if (b.playerCores.has(i)) inner += '<span class="ring">我</span>';
+      else if (!b.alive[i] && b.corpse[i] === "enemy") inner += '<span class="skull">☠</span>';
+      else if (!b.alive[i] && b.corpse[i] === "player") inner += '<span class="broken">✕</span>';
+      else if (!b.alive[i]) inner += '<span class="hollow"></span>';
+      if (warnSet.has(i)) inner += '<span class="warn">⚠</span>';
+      if (picked.has(i)) inner += '<span class="gmark">G' + picked.get(i) + "</span>";
+      if (b.alive[i] && b.playerProbed[i]) inner += '<i class="probed"></i>';
+      if (showHeat && b.alive[i] && !b.playerCores.has(i) && heat) {
+        const p = heat.get(i) || 0;
+        inner += '<span class="pct">' + fmtPct(p) + "</span>";
+        if (p <= 0) cls.push("dim");
+        else style = "background:" + heatColor(maxP ? p / maxP : 0);
+        if (p >= 0.999) cls.push("certain");
+      }
+      const scansAttr = (scanOf.get(i) || []).join(",");
+      html += '<button type="button" class="' + cls.join(" ") + '" data-i="' + i + '" data-scans="' + scansAttr + '"' + (style ? ' style="' + style + '"' : "") + ">" + inner + "</button>";
+    }
+  }
+  return html;
+}
+function badgesHTML(b, bd) {
+  const items = [];
+  for (const sc of b.playerScans) {
+    if (boardOf(b, sc.cells[0]) !== bd) continue;
+    const perm = sc.ttl === 0 || sc.left === Infinity;
+    const ttl = perm ? "" : "<sup>" + sc.left + "</sup>";
+    items.push({ sc, cls: perm ? "perm" : "fade", label: "×" + (sc.measured - sc.killed) + ttl });
+  }
+  for (const sc of b.aiVisual) {
+    if (boardOf(b, sc.cells[0]) !== bd) continue;
+    items.push({ sc, cls: "ai", label: "×" + (sc.measured - sc.killed) });
+  }
+  return items.map((item, n) => {
+    let r = 0;
+    let c = 0;
+    for (const i of item.sc.cells) {
+      const local = cellLocal(b, i);
+      r += Math.floor(local / b.cols);
+      c += local % b.cols;
+    }
+    r /= item.sc.cells.length;
+    c /= item.sc.cells.length;
+    const left = ((c + 0.5) / b.cols) * 100;
+    const top = ((r + 0.5) / b.rows) * 100;
+    return '<div class="badge ' + item.cls + '" data-scan="' + item.sc.id + '" style="left:calc(' + left + "% + " + (n * 8) + 'px);top:calc(' + top + "% + " + (n * 6) + 'px)">' + item.label + "</div>";
+  }).join("");
+}
+function readoutHTML(b) {
+  if (b.subphase !== "aim") return "";
+  const prev = previewOf(b);
+  if (app.hover == null || !prev) return '<div class="readout">悬停棋盘以预览弹着点。期望命中会显示在这里。</div>';
+  const heat = cachedHeat(b);
+  let exp = 0;
+  for (const i of prev.living) exp += heat.get(i) || 0;
+  const warn = prev.geom.some((i) => b.playerCores.has(i));
+  return '<div class="readout">期望命中 ' + exp.toFixed(2) + (warn ? " · 覆盖到己方核心" + (b.ff ? "（友伤开，会被击毁）" : "（友伤关，不会被击碎）") : "") + (prev.living.length ? "" : " · 没有可击碎的格子") + "</div>";
+}
+function planHTML(b) {
+  if (b.phase !== "intent" && b.phase !== "enemy") return "";
+  const items = b.enemyPlan.map((act, i) => {
+    let cls = "";
+    if (i < b.enemyCursor) cls = "done";
+    else if (i === b.enemyCursor) cls = "now";
+    const name = act.type === "scan" ? "探查" : "攻击";
+    return '<li class="' + cls + '">' + (i + 1) + ". " + name + " " + (act.cells.length ? esc(labs(b, act.cells)) : "（无目标）") + "</li>";
+  }).join("");
+  return "<h3>敌方意图</h3><ul class=\"plan\">" + items + "</ul>";
+}
+function boardsHTML(b) {
+  const wrap = (bd) => {
+    const isEnemy = bd === enemyBoardOf(b);
+    const cap = b.phase === "deploy" ? "己方棋盘" : (b.sameBoard ? "棋盘（共用）" : (isEnemy ? "敌方棋盘" : "己方棋盘"));
+    return '<div class="board-wrap"><div class="board-cap">' + cap + '</div><div class="board" id="board-' + bd + '" style="grid-template-columns:repeat(' + b.cols + ',max-content);grid-template-rows:repeat(' + b.rows + ',max-content)">' + boardCellsHTML(b, bd) + '</div><div id="badges-' + bd + '">' + badgesHTML(b, bd) + "</div></div>";
+  };
+  if (b.phase === "deploy" || b.sameBoard) return wrap(0);
+  return '<div class="boards">' + wrap(0) + wrap(1) + "</div>";
+}
+function battleHTML() {
+  const b = app.battle;
+  const flashes = new Set(b.flashes || []);
+  b.flashes = [];
+  const atkDis = canBegin(b, "attack") ? "" : " disabled";
+  const scanDis = canBegin(b, "scan") ? "" : " disabled";
+  const moveDis = canBegin(b, "move") ? "" : " disabled";
+  const endDis = (b.phase === "player" && (b.subphase === "choose" || b.subphase === "bonus")) ? "" : " disabled";
+  const thermDis = b.phase === "deploy" ? " disabled" : "";
+  let scanCtrl = "";
+  if (b.subphase === "scan") {
+    const tabs = b.groups.map((g, i) => '<button type="button" data-act="group" data-g="' + i + '" class="' + (i === b.activeGroup ? "on" : "") + '">G' + (i + 1) + " " + g.length + "</button>").join("");
+    scanCtrl = '<div class="tabs">' + tabs + "</div>" +
+      '<button type="button" data-act="confirm">确认探查</button>' +
+      '<button type="button" data-act="clear">清空</button>' +
+      (b.scanConfirmed ? "" : '<button type="button" data-act="cancel">取消</button>');
+  } else if (b.subphase === "aim") {
+    scanCtrl = '<button type="button" data-act="rot">旋转 (R)</button>' +
+      (b.shotsDone === 0 ? '<button type="button" data-act="cancel">取消瞄准</button>' : "");
+  } else if (b.subphase === "move") {
+    scanCtrl = b.moveUsesLeft === b.moveCfg.uses && !b.moveDone ? '<button type="button" data-act="cancel">取消移动</button>' : "";
+  }
+  const deploy = b.phase === "deploy"
+    ? '<button type="button" data-act="rot">旋转：' + (app.orient === "h" ? "横 → 竖" : "竖 → 横") + " (R)</button>" +
+      '<button type="button" data-act="fill">随机补全</button><button type="button" class="primary" data-act="fight"' + (b.deployQueue.length === 0 ? "" : " disabled") + ">开始战斗</button>"
+    : "";
+  const enemyShipsTotal = b.phase === "deploy" ? b.esizes.length : b.enemyShips.length;
+  const enemyShipsAlive = b.phase === "deploy" ? 0 : b.enemyShips.filter((s) => !s.sunk).length;
+  return (
+    '<h1>认知射击 · 原型</h1>' +
+    '<div class="sub">种子 ' + b.seed + " · 友伤" + (b.ff ? "开" : "关") + " · 扫描" + (b.scanTtl === 0 ? "永久" : b.scanTtl + "回合") + " · " + (b.sameBoard ? "同棋盘" : "分离棋盘") + " · 命中奖励" + (b.hitBonus ? "开" : "关") + " · 击沉奖励" + (b.sinkBonus ? "开" : "关") + ' · <a href="' + (TEST ? "?" : "?test=1") + '">' + (TEST ? "关闭自测" : "自测") + "</a></div>" +
+    testsHTML() +
+    '<div class="battle' + (b.sameBoard ? "" : " sep") + '">' +
+      '<div class="battle-top">' +
+        '<span class="phase">' + phaseName(b) + "</span>" +
+        "<span>回合 " + (b.turn || "—") + "</span>" +
+        "<span>我方核心 " + b.playerShips.filter((s) => !s.sunk).length + "/" + b.playerShips.length + "</span>" +
+        "<span>敌方核心 " + enemyShipsAlive + "/" + enemyShipsTotal + "</span>" +
+        "<span>" + bonusLabel(b) + "</span>" +
+        '<button type="button" id="thermal"' + thermDis + ">热像仪 " + (app.thermal ? "开" : "关") + " (T)</button>" +
+        '<button type="button" id="endturn"' + endDis + ">结束回合</button>" +
+      "</div>" +
+      '<div class="hint">' + esc(app.error || hintText(b)) + "</div>" +
+      '<div class="board-scroll">' + boardsHTML(b) + "</div>" +
+      '<div class="side"><div id="plan">' + planHTML(b) + '</div><h3>日志</h3><div class="log" id="log">' +
+        b.log.map((line) => "<div>" + esc(line) + "</div>").join("") +
+      '</div><div class="legend">绿点＝已探测。绿/黄角标＝我方扫描（黄会过期，上标是剩余回合）。橙色＝敌方探查结果。红虚线＝敌方将要攻击，黄虚线＝敌方将要探查。</div></div>' +
+      '<div class="battle-bottom">' +
+        '<button type="button" id="do-attack"' + atkDis + ">攻击 " + b.attack.shots + "发 · Lv" + b.attack.shape + " " + SHAPE_NAME[b.attack.shape] + "</button>" +
+        '<button type="button" id="do-scan"' + scanDis + ">探查 " + b.scan.cells + "格/" + b.scan.groups + "组</button>" +
+        '<button type="button" id="do-move"' + moveDis + ">移动核心 ×" + b.moveCfg.uses + (b.moveCfg.mode === "directed" ? "（有向）" : "（随机）") + "</button>" +
+        deploy + scanCtrl +
+        '<div id="readout">' + readoutHTML(b) + "</div>" +
+        '<div class="chain">攻击：' + chainNames(b.attack.parts, flashes) + "　探查：" + chainNames(b.scan.parts, flashes) + "</div>" +
+      "</div>" +
+    "</div>" +
+    (b.phase === "end" ? modalHTML(b) : "")
+  );
+}
+function phaseName(b) {
+  if (b.phase === "deploy") return "部署";
+  if (b.phase === "pause") return "等待敌方";
+  if (b.phase === "intent") return "意图揭示";
+  if (b.phase === "enemy") return "敌方回合";
+  if (b.phase === "end") return "结算";
+  if (b.subphase === "aim") return "瞄准";
+  if (b.subphase === "scan") return "探查";
+  if (b.subphase === "move") return "移动核心";
+  if (b.subphase === "bonus") return "额外主动";
+  return "玩家回合";
+}
+function modalHTML(b) {
+  const triggers = ["H1", "H2", "H3", "H4", "H5", "H6", "H7"].map((id) => PART_BY_ID[id].name + " ×" + (b.stats.triggers[id] || 0)).join("，");
+  return '<div class="modal-back"><div class="modal"><h2>' + (b.winner === "player" ? "胜利" : "失败") + "</h2><ul>" +
+    "<li>回合数 " + b.turn + "</li>" +
+    "<li>总主动数 " + b.stats.actives + "</li>" +
+    "<li>发射 " + b.stats.shots + " · 摧毁敌方核心格 " + b.stats.hits + " · 击沉 " + b.stats.sinks + "</li>" +
+    "<li>单回合最长主动链 " + b.stats.longest + "</li>" +
+    "<li>热像仪开启 " + b.stats.thermal + " 次</li>" +
+    "<li>钩子：" + esc(triggers) + "</li>" +
+    "</ul><div class=\"row\"><button type=\"button\" id=\"back\">返回装配</button><button type=\"button\" class=\"primary\" id=\"again\">同配置再来一局</button></div></div></div>";
+}
+function render(mode) {
+  const root = document.getElementById("app");
+  if (!root) return;
+  if (mode === "board" && app.screen === "battle" && document.getElementById("board-0")) {
+    const b = app.battle;
+    const upd = (bd) => {
+      const el = document.getElementById("board-" + bd);
+      if (el) el.innerHTML = boardCellsHTML(b, bd);
+      const bg = document.getElementById("badges-" + bd);
+      if (bg) bg.innerHTML = badgesHTML(b, bd);
+    };
+    upd(0);
+    if (!b.sameBoard && b.phase !== "deploy") upd(1);
+    const readout = document.getElementById("readout");
+    if (readout) readout.innerHTML = readoutHTML(b);
+    return;
+  }
+  const log = document.getElementById("log");
+  const stick = !log || (log.scrollTop + log.clientHeight >= log.scrollHeight - 24);
+  const ae = document.activeElement;
+  const focusId = ae && ae.id ? ae.id : "";
+  const caret = ae && ae.selectionStart;
+  root.innerHTML = app.screen === "assembly" ? assemblyHTML() : battleHTML();
+  tooltipHide();
+  if (focusId && app.screen === "assembly") {
+    const el = document.getElementById(focusId);
+    if (el) {
+      el.focus();
+      if (caret != null && el.setSelectionRange) {
+        try { el.setSelectionRange(caret, caret); } catch (e) { /* number inputs */ }
+      }
+    }
+  }
+  const log2 = document.getElementById("log");
+  if (log2 && stick) log2.scrollTop = log2.scrollHeight;
+}
+function setError(msg) {
+  app.error = msg || "";
+  render();
+  clearTimeout(app._errTimer);
+  if (!msg) return;
+  app._errTimer = setTimeout(() => {
+    app.error = "";
+    render();
+  }, 2400);
+}
+function stopEnemy() {
+  clearTimeout(app.enemyTimer);
+  app.enemyTimer = null;
+}
+function maybeEnemy() {
+  stopEnemy();
+  const b = app.battle;
+  if (!b) return;
+  if (b.phase === "pause") {
+    app.enemyTimer = setTimeout(() => {
+      const cur = app.battle;
+      if (!cur || cur.phase !== "pause") return;
+      cur.phase = "intent";
+      cur.subphase = "intent";
+      pushLog(cur, "敌方意图：" + cur.enemyPlanText);
+      render();
+      app.enemyTimer = setTimeout(enemyTick, CONFIG.ENEMY_STEP_MS);
+    }, CONFIG.ENEMY_PAUSE_MS);
+    return;
+  }
+  if (b.phase !== "intent") return;
+  app.enemyTimer = setTimeout(enemyTick, CONFIG.ENEMY_STEP_MS);
+}
+function enemyTick() {
+  const b = app.battle;
+  if (!b || (b.phase !== "intent" && b.phase !== "enemy")) return;
+  stepEnemy(b);
+  render();
+  if (b.phase === "intent" || b.phase === "enemy") app.enemyTimer = setTimeout(enemyTick, CONFIG.ENEMY_STEP_MS);
+}
+function afterAct(res) {
+  if (res && res.ok === false && res.reason) setError(res.reason);
+  else {
+    app.error = "";
+    render();
+    maybeEnemy();
+  }
+}
+function readSettingsFromDom() {
+  const rows = document.getElementById("rows");
+  if (!rows) return;
+  const num = (id, fallback) => {
+    const el = document.getElementById(id);
+    if (!el || el.value === "") return fallback;
+    return Number(el.value);
+  };
+  const txt = (id, fallback) => {
+    const el = document.getElementById(id);
+    if (!el) return fallback;
+    return el.value;
+  };
+  app.settings.rows = num("rows", app.settings.rows);
+  app.settings.cols = num("cols", app.settings.cols);
+  app.settings.psizes = txt("psizes", app.settings.psizes);
+  app.settings.esizes = txt("esizes", app.settings.esizes);
+  app.settings.sameBoard = document.getElementById("sameboard").checked;
+  app.settings.ff = document.getElementById("ff").checked;
+  app.settings.hitBonus = document.getElementById("hitbonus").checked;
+  app.settings.sinkBonus = document.getElementById("sinkbonus").checked;
+  app.settings.esinkBonus = document.getElementById("esinkbonus").checked;
+  app.settings.scanTtl = num("ttl", app.settings.scanTtl);
+  app.settings.etype = document.getElementById("etype").value;
+  app.settings.escan = num("escan", app.settings.escan);
+  app.settings.eattack = num("eattack", app.settings.eattack);
+  app.settings.eupgEvery = num("eupgevery", app.settings.eupgEvery);
+  app.settings.eupgBy = num("eupgby", app.settings.eupgBy);
+  app.settings.moveMode = document.getElementById("movemode").value;
+  app.settings.moveUses = num("moveuses", app.settings.moveUses);
+  app.settings.seedText = document.getElementById("seed").value;
+}
+function startBattle() {
+  readSettingsFromDom();
+  const s = settingVals();
+  const reasons = validateSettings(s);
+  if (reasons.length) return setError(reasons.join("；"));
+  const seed = parseSeed(app.settings.seedText);
+  app.settings.seedText = String(seed);
+  app.battle = createBattle({
+    rows: s.rows, cols: s.cols, psizes: s.psizes, esizes: s.esizes,
+    sameBoard: s.sameBoard, ff: s.ff, scanTtl: s.scanTtl, hitBonus: s.hitBonus, sinkBonus: s.sinkBonus,
+    enemyCfg: s.enemyCfg, moveCfg: s.moveCfg,
+    seed,
+    attack: compile(app.armory.attack),
+    scan: compile(app.armory.scan),
+  });
+  app.screen = "battle";
+  app.thermal = false;
+  app.hover = null;
+  app.orient = "h";
+  app.moveSel = null;
+  app.moveTargets = [];
+  app.error = "";
+  stopEnemy();
+  render();
+}
+function toggleThermal() {
+  const b = app.battle;
+  if (!b || b.phase === "deploy") return;
+  app.thermal = !app.thermal;
+  if (app.thermal) b.stats.thermal += 1;
+  render();
+}
+function onClick(e) {
+  if (app.suppressClick) {
+    app.suppressClick = false;
+    return;
+  }
+  const t = e.target.closest("button, .cell");
+  if (!t) return;
+  if (t.id === "start") return startBattle();
+  if (t.id === "reset") {
+    app.armory = createArmory();
+    app.error = "";
+    return render();
+  }
+  if (t.id === "thermal") return toggleThermal();
+  if (t.id === "endturn") return afterAct(endTurn(app.battle));
+  if (t.id === "do-attack") return afterAct(beginActive(app.battle, "attack"));
+  if (t.id === "do-scan") return afterAct(beginActive(app.battle, "scan"));
+  if (t.id === "do-move") return afterAct(beginActive(app.battle, "move"));
+  if (t.id === "back") {
+    stopEnemy();
+    app.screen = "assembly";
+    app.error = "";
+    return render();
+  }
+  if (t.id === "again") {
+    stopEnemy();
+    return startBattle();
+  }
+  const act = t.dataset.act;
+  const b = app.battle;
+  if (!b) return;
+  if (act === "fill") return afterAct(randomFill(b));
+  if (act === "fight") return afterAct(beginCombat(b));
+  if (act === "cancel") return afterAct(cancelActive(b));
+  if (act === "confirm") return afterAct(confirmScan(b));
+  if (act === "clear") return afterAct(clearScanSelection(b));
+  if (act === "group") {
+    b.activeGroup = Number(t.dataset.g);
+    return render();
+  }
+  if (act === "rot") {
+    app.orient = app.orient === "h" ? "v" : "h";
+    return render();
+  }
+  if (t.classList.contains("cell")) {
+    const i = Number(t.dataset.i);
+    if (b.phase === "deploy") return afterAct(deployClick(b, i));
+    if (b.subphase === "aim") return afterAct(fireShot(b, i, app.orient));
+    if (b.subphase === "scan") return afterAct(toggleScanCell(b, i));
+    if (b.subphase === "move") {
+      const res = moveClick(b, i, { app });
+      if (res.selOnly) return render("board");
+      return afterAct(res);
+    }
+  }
+}
+function onInput(e) {
+  if (app.screen !== "assembly") return;
+  if (!e.target.id) return;
+  if (e.target.id === "etype" && app.settings.etype !== e.target.value) {
+    const cfg = defaultEnemyCfg(e.target.value);
+    app.settings.etype = e.target.value;
+    app.settings.escan = cfg.scanBase;
+    app.settings.eattack = cfg.attackBase;
+    app.settings.eupgEvery = cfg.upgradeEvery;
+    app.settings.eupgBy = cfg.upgradeBy;
+    render();
+    return;
+  }
+  readSettingsFromDom();
+  const reasons = validateSettings(settingVals());
+  const banner = document.querySelector(".banner");
+  const start = document.getElementById("start");
+  if (banner) {
+    banner.textContent = app.error || reasons.join("；");
+    banner.classList.toggle("err", !!(app.error || reasons.length));
+  }
+  if (start) start.disabled = reasons.length > 0;
+}
+let drag = null;
+function onPointerDown(e) {
+  const card = e.target.closest(".pcard");
+  if (!card || app.screen !== "assembly") return;
+  tooltipHide();
+  drag = {
+    uid: card.dataset.uid,
+    x: e.clientX,
+    y: e.clientY,
+    moved: false,
+    pointerId: e.pointerId,
+  };
+  card.classList.add("dragging");
+  card.setPointerCapture(e.pointerId);
+  const ghost = card.cloneNode(true);
+  ghost.classList.add("ghost");
+  ghost.style.position = "fixed";
+  ghost.style.left = e.clientX + "px";
+  ghost.style.top = e.clientY + "px";
+  ghost.style.transform = "translate(-50%,-50%)";
+  ghost.style.zIndex = "20";
+  ghost.style.pointerEvents = "none";
+  ghost.style.margin = "0";
+  document.body.appendChild(ghost);
+  drag.ghost = ghost;
+  drag.card = card;
+}
+function onPointerMove(e) {
+  if (drag && e.pointerId === drag.pointerId) {
+    if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) drag.moved = true;
+    drag.ghost.style.left = e.clientX + "px";
+    drag.ghost.style.top = e.clientY + "px";
+    return;
+  }
+  if (app.screen === "assembly") {
+    const card = e.target.closest && e.target.closest(".pcard");
+    if (card) tooltipShow(card);
+    else tooltipHide();
+    return;
+  }
+  if (app.screen !== "battle" || !app.battle) return;
+  const cell = e.target.closest && e.target.closest(".cell");
+  const i = cell ? Number(cell.dataset.i) : null;
+  if (i === app.hover) return;
+  app.hover = i;
+  if (app.battle.subphase === "aim" || app.thermal || app.battle.phase === "deploy") render("board");
+}
+function dropIndex(zoneEl, x) {
+  const filled = [...zoneEl.querySelectorAll(".slot.filled")];
+  for (let i = 0; i < filled.length; i++) {
+    const r = filled[i].getBoundingClientRect();
+    if (x < r.left + r.width / 2) return i;
+  }
+  return filled.length;
+}
+function onPointerUp(e) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const info = drag;
+  drag = null;
+  if (info.card) info.card.classList.remove("dragging");
+  if (info.ghost) info.ghost.remove();
+  if (!info.moved) {
+    tooltipAt(e.clientX, e.clientY);
+    return;
+  }
+  app.suppressClick = true;
+  const prev = document.elementFromPoint(e.clientX, e.clientY);
+  const drop = prev && prev.closest("[data-drop]");
+  let to = "pool";
+  let index = 0;
+  if (drop && drop.dataset.drop !== "pool") {
+    to = drop.dataset.drop;
+    index = dropIndex(drop, e.clientX);
+  }
+  const fromMount = info.card && info.card.closest(".mount");
+  if (!drop && !fromMount) return;
+  if (!drop && fromMount) to = "pool";
+  const res = movePart(app.armory, info.uid, to, index);
+  if (!res.ok) {
+    app.flashUid = info.uid;
+    app.error = res.reason;
+    render();
+    clearTimeout(app._errTimer);
+    app._errTimer = setTimeout(() => {
+      app.flashUid = null;
+      app.error = "";
+      render();
+    }, 900);
+    return;
+  }
+  app.error = "";
+  render();
+  tooltipAt(e.clientX, e.clientY);
+}
+function paintScanHighlight(id) {
+  const want = id == null ? "" : String(id);
+  document.querySelectorAll(".board .cell").forEach((el) => {
+    const scans = el.getAttribute("data-scans") || "";
+    el.classList.toggle("h-group", !!want && scans.split(",").indexOf(want) >= 0);
+  });
+}
+function onOver(e) {
+  const badge = e.target.closest && e.target.closest(".badge");
+  if (badge) {
+    if (app.hlScan !== badge.dataset.scan) {
+      app.hlScan = badge.dataset.scan;
+      paintScanHighlight(app.hlScan);
+    }
+    return;
+  }
+  if (app.screen === "assembly" && !drag) {
+    const card = e.target.closest && e.target.closest(".pcard");
+    if (card) tooltipShow(card);
+  }
+}
+function onOut(e) {
+  const badge = e.target.closest && e.target.closest(".badge");
+  if (badge) {
+    const next = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(".badge");
+    if (next) return;
+    app.hlScan = null;
+    paintScanHighlight(null);
+    return;
+  }
+  const card = e.target.closest && e.target.closest(".pcard");
+  if (card) {
+    const next = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(".pcard");
+    if (!next) tooltipHide();
+  }
+}
+function onKey(e) {
+  if (e.target && e.target.matches && e.target.matches("input, select, textarea")) return;
+  if (e.key === "t" || e.key === "T") {
+    toggleThermal();
+    e.preventDefault();
+  } else if (e.key === "r" || e.key === "R") {
+    app.orient = app.orient === "h" ? "v" : "h";
+    if (app.battle && (app.battle.subphase === "aim" || app.battle.phase === "deploy")) render();
+    e.preventDefault();
+  } else if (e.key === "Escape" && app.battle) {
+    const res = cancelActive(app.battle);
+    if (res.ok) afterAct(res);
+  }
+}
+function boot() {
+  app.armory = createArmory();
+  if (TEST) app.tests = runSelfTest();
+  const root = document.getElementById("app");
+  root.addEventListener("click", onClick);
+  root.addEventListener("input", onInput);
+  root.addEventListener("change", onInput);
+  root.addEventListener("pointerdown", onPointerDown);
+  root.addEventListener("pointermove", onPointerMove);
+  root.addEventListener("pointerup", onPointerUp);
+  root.addEventListener("pointercancel", onPointerUp);
+  root.addEventListener("pointerover", onOver);
+  root.addEventListener("pointerout", onOut);
+  root.addEventListener("pointerleave", () => {
+    if (app.hover != null) {
+      app.hover = null;
+      if (app.screen === "battle") render("board");
+    }
+    tooltipHide();
+  });
+  window.addEventListener("keydown", onKey);
+  render();
+}
+
+/* ===================== 9. SELFTEST ===================== */
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg || "断言失败");
+}
+function bare(over) {
+  const sameBoard = over.sameBoard !== false;
+  const rows = over.rows || 5;
+  const cols = over.cols || 5;
+  const b = createBattle({
+    rows,
+    cols,
+    psizes: over.psizes || (over.player || [0]).map(() => 1),
+    esizes: over.esizes || (over.enemy || [1]).map(() => 1),
+    sameBoard,
+    ff: over.ff !== false,
+    scanTtl: over.ttl == null ? 0 : over.ttl,
+    hitBonus: over.hitBonus !== false,
+    sinkBonus: over.sinkBonus !== false,
+    enemyCfg: over.enemyCfg || defaultEnemyCfg("standard"),
+    moveCfg: over.moveCfg || { mode: "directed", uses: 1 },
+    seed: over.seed == null ? 1 : over.seed,
+    attack: compile(over.attack || []),
+    scan: compile(over.scan || []),
+  });
+  const playerCells = over.playerCells || (over.player || []).map((i) => [i]);
+  const enemyCells = over.enemyCells || (over.enemy || []).map((i) => [i]);
+  for (const cells of playerCells) {
+    b.playerShips.push({ size: cells.length, cells: cells.slice() });
+    for (const i of cells) b.playerCores.add(i);
+  }
+  for (const cells of enemyCells) {
+    b.enemyShips.push({ size: cells.length, cells: cells.slice() });
+    for (const i of cells) b.enemyCores.add(i);
+  }
+  b.deployQueue = [];
+  b.phase = "player";
+  b.subphase = "choose";
+  b.turn = 1;
+  return b;
+}
+function near(a, b) {
+  return Math.abs(a - b) < 1e-9;
+}
+function runSelfTest() {
+  const out = [];
+  function check(name, fn) {
+    try {
+      fn();
+      out.push({ name, ok: true });
+    } catch (err) {
+      out.push({ name, ok: false, msg: err && err.message ? err.message : String(err) });
+    }
+  }
+  check("热像仪 3/22", () => {
+    const ids = [];
+    for (let i = 0; i < 22; i++) ids.push(i);
+    const map = computeHeatmap(ids, 3, []);
+    for (const id of ids) assert(near(map.get(id), 3 / 22), "概率不是 3/22");
+    const forced = computeHeatmap(ids, 3, [], { forceEnum: true });
+    for (const id of ids) assert(near(forced.get(id), 3 / 22), "枚举不是 3/22");
+    const b = bare({ rows: 5, cols: 5, player: [0, 1, 2], enemy: [3, 4, 5] });
+    const heat = playerHeat(b);
+    for (let i = 0; i < 25; i++) {
+      if (i < 3) assert(!heat.has(i), "己方核心不应出现在热图里");
+      else assert(near(heat.get(i), 3 / 22), lab(b, i));
+    }
+  });
+  check("探查为 0 则该组归零，等于格数则全为 100%", () => {
+    const b = bare({ player: [0, 1, 2], enemy: [10, 11, 12], attack: [], scan: [] });
+    beginActive(b, "scan");
+    toggleScanCell(b, 20);
+    toggleScanCell(b, 21);
+    confirmScan(b);
+    let heat = playerHeat(b);
+    assert(heat.get(20) === 0 && heat.get(21) === 0, "空组没有归零");
+    const c = bare({ player: [0, 1, 2], enemy: [10, 11, 12] });
+    beginActive(c, "scan");
+    toggleScanCell(c, 10);
+    toggleScanCell(c, 11);
+    toggleScanCell(c, 12);
+    confirmScan(c);
+    heat = playerHeat(c);
+    assert(heat.get(10) === 1 && heat.get(11) === 1 && heat.get(12) === 1, "满组不是 100%");
+    assert(heat.get(13) === 0, "组外还应有概率");
+    const d = bare({ player: [0], enemy: [10, 11, 12], attack: ["S1#0"] });
+    d.playerScans.push({ id: 1, cells: [10, 11, 12], measured: 3, killed: 0, ttl: 0, left: Infinity });
+    beginActive(d, "attack");
+    fireShot(d, 10, "h");
+    heat = playerHeat(d);
+    assert(!d.alive[10], "没有击毁");
+    assert(heat.get(11) === 1 && heat.get(12) === 1, "剩余核心没有收束到组内");
+  });
+  check("弹形覆盖", () => {
+    assert(coverageCells(5, 5, 1, 1, 1, "h").join() === "6", "Lv1");
+    assert(coverageCells(5, 5, 1, 1, 2, "h").join() === "6,7", "Lv2横");
+    assert(coverageCells(5, 5, 1, 1, 2, "v").join() === "6,11", "Lv2竖");
+    assert(coverageCells(5, 5, 1, 1, 3, "h").join() === "6,7,11,12", "Lv3");
+    assert(coverageCells(5, 5, 2, 2, 4, "h").sort((a, b) => a - b).join() === "7,11,12,13,17", "Lv4");
+    assert(coverageCells(5, 5, 0, 4, 2, "h").join() === "4", "出界被裁掉");
+    const b = bare({ player: [24], enemy: [0] });
+    b.alive[0] = 0;
+    beginActive(b, "attack");
+    const res = fireShot(b, 0, "h");
+    assert(res.ok === false, "已击碎的格子不该能发射");
+  });
+  check("命中与击沉奖励：基础、H3、H4、H6、H5", () => {
+    const one = bare({ player: [24], enemy: [0, 8, 16], sinkBonus: false });
+    beginActive(one, "attack");
+    fireShot(one, 0, "h");
+    assert(one.extraShots === 1 && one.shotsDone === 1 && one.subphase === "aim", "命中应+1打击点并继续瞄准");
+    fireShot(one, 8, "h");
+    assert(one.extraShots === 2 && one.subphase === "aim", "再命中再+1");
+    fireShot(one, 20, "h");
+    assert(one.shotsDone === 3 && one.phase === "pause" && one.bonusQueue.length === 0, "1+2 发打完，关闭击沉奖励不给额外主动");
+    const off = bare({ player: [24], enemy: [0, 8], hitBonus: false, sinkBonus: false });
+    beginActive(off, "attack");
+    fireShot(off, 0, "h");
+    assert(off.extraShots === 0 && off.phase === "pause", "关闭命中奖励不加打击点");
+    const sink = bare({ player: [24], enemy: [0, 8], hitBonus: false });
+    beginActive(sink, "attack");
+    fireShot(sink, 0, "h");
+    assert(sink.extraShots === 0 && sink.bonusQueue.length === 1 && sink.bonusQueue[0].source === "base" && sink.subphase === "bonus", "击沉应给1次额外主动");
+    const big = bare({ player: [24], enemyCells: [[0, 1], [20]], attack: ["S1#0"], hitBonus: false });
+    beginActive(big, "attack");
+    fireShot(big, 0, "h");
+    fireShot(big, 1, "h");
+    assert(big.bonusQueue.length === 1 && big.bonusQueue[0].source === "base" && big.subphase === "bonus", "击沉多格核心应给1次额外主动");
+    const half = bare({ player: [24], enemyCells: [[0, 1], [20]], attack: ["S1#0"], hitBonus: false, sinkBonus: false });
+    beginActive(half, "attack");
+    fireShot(half, 0, "h");
+    assert(half.bonusQueue.length === 0 && half.subphase === "aim", "未击沉不应给额外主动");
+    fireShot(half, 1, "h");
+    assert(half.bonusQueue.length === 0 && half.phase === "pause", "关闭击沉奖励击沉也不给");
+    const h3 = bare({ player: [24], enemy: [0, 8], attack: ["H3#0"] });
+    beginActive(h3, "attack");
+    fireShot(h3, 0, "h");
+    assert(h3.bonusQueue.map((t) => t.source).join() === "H3", "未探测命中应有第七发");
+    assert(h3.extraShots === 1, "命中基础奖励同时生效");
+    const seen = bare({ player: [24], enemy: [0, 8], attack: ["H3#0"] });
+    seen.playerProbed[0] = 1;
+    beginActive(seen, "attack");
+    fireShot(seen, 0, "h");
+    assert(seen.bonusQueue.length === 0 && seen.extraShots === 1, "已探测命中只给打击点");
+    const spring = bare({ player: [24], enemy: [8], attack: ["H4#0"] });
+    spring.rngBattle = { next: () => 0 };
+    beginActive(spring, "attack");
+    fireShot(spring, 0, "h");
+    assert(spring.bonusQueue.length === 1 && spring.stats.triggers.H4 === 1, "零命中且掷中应回弹");
+    const miss = bare({ player: [24], enemy: [8], attack: ["H4#0"] });
+    miss.rngBattle = { next: () => 0.9 };
+    beginActive(miss, "attack");
+    fireShot(miss, 0, "h");
+    assert(miss.bonusQueue.length === 0 && !miss.stats.triggers.H4, "没掷中不应给额外主动");
+    const link = bare({ player: [24], enemy: [0, 1, 8], scan: ["H6#0", "S4#0"] });
+    beginActive(link, "scan");
+    toggleScanCell(link, 0);
+    toggleScanCell(link, 1);
+    link.activeGroup = 1;
+    toggleScanCell(link, 3);
+    confirmScan(link);
+    assert(link.bonusQueue.length === 1 && link.bonusQueue[0].limit === "attack", "追迹连杆应为仅攻击");
+    assert(beginActive(link, "scan").ok === false, "仅攻击时不能探查");
+    assert(beginActive(link, "attack").ok === true, "仅攻击时可以攻击");
+    const h5 = bare({ player: [24], enemy: [0, 1, 8], scan: ["H5#0", "S4#0"] });
+    beginActive(h5, "scan");
+    toggleScanCell(h5, 3);
+    toggleScanCell(h5, 4);
+    confirmScan(h5);
+    assert(h5.bonusQueue.length === 1 && h5.bonusQueue[0].limit === "scan", "静默回响应给仅探查");
+    assert(beginActive(h5, "attack").ok === false, "仅探查时不能攻击");
+    assert(beginActive(h5, "scan").ok === true, "仅探查时可以探查");
+  });
+  check("友伤与破片", () => {
+    const on = bare({ player: [4], enemy: [8], ff: true, attack: ["H2#0"], rows: 3, cols: 3 });
+    on.alive[0] = 0;
+    on.alive[2] = 0;
+    beginActive(on, "attack");
+    fireShot(on, 1, "h");
+    assert(!on.playerCores.has(4) && !on.alive[4], "友伤开时破片应打掉己方核心");
+    const off = bare({ player: [4], enemy: [8], ff: false, attack: ["H2#0"], rows: 3, cols: 3 });
+    off.alive[0] = 0;
+    off.alive[2] = 0;
+    beginActive(off, "attack");
+    fireShot(off, 1, "h");
+    assert(off.playerCores.has(4) && off.alive[4], "友伤关时不应打掉己方核心");
+    assert(!off.alive[1], "友伤关时其它格子仍应被击碎");
+  });
+  check("种子可复现敌方、AI 与退膛簧", () => {
+    function mk(rows, cols, psizes, esizes, seed) {
+      return createBattle({
+        rows, cols, psizes, esizes, sameBoard: true, ff: true, scanTtl: 0, hitBonus: true,
+        enemyCfg: defaultEnemyCfg("standard"), moveCfg: { mode: "directed", uses: 1 },
+        seed, attack: compile([]), scan: compile([]),
+      });
+    }
+    function enemies(seed) {
+      const b = mk(5, 5, [1, 1, 1], [1, 1, 1], seed);
+      for (const i of [0, 6, 12]) {
+        b.playerShips.push({ size: 1, cells: [i] });
+        b.playerCores.add(i);
+      }
+      b.deployQueue = [];
+      beginCombat(b);
+      return [...b.enemyCores].sort((a, c) => a - c).join(",");
+    }
+    assert(enemies(42) === enemies(42), "同一种子敌方布置不同");
+    function planOf(seed) {
+      const b = mk(6, 6, [1, 1, 1, 1], [1, 1, 1], seed);
+      for (const i of [0, 1, 2, 3]) {
+        b.playerShips.push({ size: 1, cells: [i] });
+        b.playerCores.add(i);
+      }
+      b.deployQueue = [];
+      beginCombat(b);
+      endTurn(b);
+      return JSON.stringify(b.enemyPlan);
+    }
+    assert(planOf(7) === planOf(7), "同一种子 AI 目标不同");
+    function spring(seed) {
+      const b = bare({ seed, player: [24], enemy: [8], attack: ["H4#0"] });
+      beginActive(b, "attack");
+      fireShot(b, 0, "h");
+      return b.bonusQueue.length;
+    }
+    assert(spring(99) === spring(99), "退膛簧结果不可复现");
+  });
+  check("敌方每回合单一行动：探3打1交替并升级", () => {
+    const b = createBattle({
+      rows: 7, cols: 7, psizes: [1, 1, 1, 1, 1], esizes: [1, 1, 1],
+      sameBoard: true, ff: false, scanTtl: 0, hitBonus: true,
+      enemyCfg: Object.assign(defaultEnemyCfg("standard"), { sinkBonus: false }),
+      moveCfg: { mode: "directed", uses: 1 },
+      seed: 5, attack: compile([]), scan: compile([]),
+    });
+    for (const cells of [[0], [1], [2], [3], [4]]) {
+      b.playerShips.push({ size: 1, cells });
+      for (const i of cells) b.playerCores.add(i);
+    }
+    b.deployQueue = [];
+    beginCombat(b);
+    const run = (expectType, expectCells) => {
+      endTurn(b);
+      assert(b.phase === "pause", "回合结束应先进入等待");
+      assert(b.enemyPlan.length === 1, "一回合应只有一个敌方行动");
+      const act = b.enemyPlan[0];
+      assert(act.type === expectType, "敌方行动类型不对");
+      assert(act.cells.length === expectCells, "敌方行动格数不对");
+      const expect = act.type === "scan" ? ["scan:" + act.cells.join(".")] : act.cells.map((c) => "atk:" + c);
+      b.phase = "intent";
+      b.subphase = "intent";
+      b.trace = [];
+      let guard = 0;
+      while ((b.phase === "intent" || b.phase === "enemy") && guard < 20) {
+        stepEnemy(b);
+        guard += 1;
+      }
+      assert(b.phase === "player", "敌方行动后应回到玩家回合");
+      const got = b.trace.map((t) => t.type === "scan" ? "scan:" + t.cells.join(".") : "atk:" + t.cell);
+      assert(got.join("|") === expect.join("|"), "执行目标与意图不一致");
+    };
+    run("scan", 3);
+    run("attack", 1);
+    run("scan", 4);
+    run("attack", 2);
+    run("scan", 5);
+  });
+  check("敌方击沉己方核心获得行动步", () => {
+    const on = bare({ player: [0, 1], enemy: [5, 6] });
+    on.enemyCfg.sinkBonus = true;
+    on.enemyPlan = [{ type: "attack", cells: [0] }];
+    on.phase = "intent";
+    on.enemyCursor = 0;
+    on.enemyShotCursor = 0;
+    stepEnemy(on);
+    assert(on.phase === "enemy" || on.phase === "intent", "还有核心不应结束");
+    assert(on.enemyPlan.length === 2, "击沉后应追加一个行动步");
+    assert(on.enemyPlan[1].type === "scan", "追加的应是下一循环步（探查）");
+    const off = bare({ player: [0, 1], enemy: [5, 6] });
+    off.enemyCfg.sinkBonus = false;
+    off.enemyPlan = [{ type: "attack", cells: [0] }];
+    off.phase = "intent";
+    off.enemyCursor = 0;
+    off.enemyShotCursor = 0;
+    stepEnemy(off);
+    assert(off.enemyPlan.length === 1, "关闭时不应追加");
+  });
+  check("游走型敌方被击中后转移核心", () => {
+    const cfg = Object.assign(defaultEnemyCfg("mover"), { sinkBonus: false });
+    const b = bare({ player: [24], enemyCells: [[0, 1], [5, 6]], enemyCfg: cfg, attack: ["S1#0"] });
+    const before = JSON.stringify(b.enemyShips.map((s) => s.cells.slice().sort((x, y) => x - y)));
+    beginActive(b, "attack");
+    fireShot(b, 0, "h");
+    assert(!b.alive[0], "应击毁目标格");
+    const after = JSON.stringify(b.enemyShips.map((s) => s.cells.slice().sort((x, y) => x - y)));
+    assert(before !== after, "游走敌方应转移一个核心");
+    assert(b.enemyCores.size === 3, "转移后核心格数不变");
+  });
+  check("分开棋盘：双棋盘与目标校验", () => {
+    const b = bare({ sameBoard: false, rows: 4, cols: 4, player: [0], enemy: [16] });
+    assert([...b.enemyCores][0] === 16, "敌方核心应在第二块棋盘");
+    beginActive(b, "attack");
+    assert(fireShot(b, 0, "h").ok === false, "不能攻击己方棋盘");
+    fireShot(b, 16, "h");
+    assert(b.phase === "end" && b.winner === "player", "攻击敌方棋盘应命中");
+    const b2 = createBattle({
+      rows: 4, cols: 4, psizes: [1, 1, 1], esizes: [1, 1, 1],
+      sameBoard: false, ff: true, scanTtl: 0, hitBonus: true,
+      enemyCfg: defaultEnemyCfg("standard"), moveCfg: { mode: "directed", uses: 1 },
+      seed: 3, attack: compile([]), scan: compile([]),
+    });
+    for (const i of [0, 1, 2]) {
+      b2.playerShips.push({ size: 1, cells: [i] });
+      b2.playerCores.add(i);
+    }
+    b2.deployQueue = [];
+    beginCombat(b2);
+    for (const i of [...b2.enemyCores]) assert(i >= 16, "敌方核心应全部在第二块棋盘");
+    assert(b2.enemyCores.size === 3, "敌方核心数不对");
+  });
+  check("敌方根据玩家探查位置调整矩阵", () => {
+    const b = bare({ player: [0, 1, 2, 3], enemy: [10], rows: 5, cols: 5 });
+    b.playerScans.push({ id: 1, cells: [8], measured: 0, killed: 0, ttl: 0, left: Infinity });
+    const heat = aiHeat(b);
+    assert(heat.get(8) < heat.get(9), "探查位置概率应最低");
+    assert(heat.get(9) < heat.get(12), "距离1应低于距离2");
+    assert(heat.get(12) < heat.get(20), "距离2应低于距离3以上");
+    let sum = 0;
+    heat.forEach((p) => { sum += p; });
+    assert(near(sum, 4), "归一化后总和应等于核心数");
+    const sep = bare({ sameBoard: false, rows: 4, cols: 4, player: [0, 1], enemy: [16] });
+    sep.playerScans.push({ id: 1, cells: [16], measured: 0, killed: 0, ttl: 0, left: Infinity });
+    const sepHeat = aiHeat(sep);
+    let sumSep = 0;
+    sepHeat.forEach((p) => { sumSep += p; });
+    assert(near(sumSep, 2), "分离棋盘矩阵不受玩家探查影响");
+  });
+  check("扫描生命周期（回合数）", () => {
+    const t0 = bare({ ttl: 0, player: [0], enemy: [10, 11, 12] });
+    beginActive(t0, "scan");
+    toggleScanCell(t0, 10);
+    confirmScan(t0);
+    assert(t0.playerScans.length === 1 && t0.playerScans[0].left === Infinity, "0 应为永久");
+    decayScans(t0);
+    assert(t0.playerScans.length === 1, "永久扫描不应消失");
+    const t1 = bare({ ttl: 1, player: [0], enemy: [10, 11, 12] });
+    beginActive(t1, "scan");
+    toggleScanCell(t1, 10);
+    confirmScan(t1);
+    assert(t1.playerScans.length === 0, "1 回合后应过期（回合结束即失效）");
+    const t2 = bare({ ttl: 2, player: [0], enemy: [10, 11, 12] });
+    beginActive(t2, "scan");
+    toggleScanCell(t2, 10);
+    confirmScan(t2);
+    assert(t2.playerScans.length === 1 && t2.playerScans[0].left === 1, "还剩 1 回合");
+    decayScans(t2);
+    assert(t2.playerScans.length === 0, "2 回合后应过期");
+  });
+  check("移动核心主动", () => {
+    const api = { app: { moveSel: null, moveTargets: [] } };
+    const b = bare({ playerCells: [[6, 7]], enemy: [20], moveCfg: { mode: "directed", uses: 2 } });
+    beginActive(b, "move");
+    assert(b.subphase === "move" && b.moveUsesLeft === 2, "移动主动应开始");
+    const sel = moveClick(b, 6, api);
+    assert(sel.ok && sel.selOnly, "有向模式应先选中");
+    assert(api.app.moveSel && api.app.moveSel.cells.join() === "6,7", "选中的应是核心");
+    assert(api.app.moveTargets.length === 4, "四个方向都应可移动");
+    const moved = moveClick(b, 11, api);
+    assert(moved.ok === true && !moved.selOnly, "点击相邻格应执行移动");
+    assert(b.playerCores.has(11) && b.playerCores.has(12) && !b.playerCores.has(6), "核心应平移到新位置");
+    assert(b.moveUsesLeft === 1, "剩余次数应为 1");
+    const sel2 = moveClick(b, 12, api);
+    assert(sel2.ok && sel2.selOnly, "应能再次选中");
+    moveClick(b, 17, api);
+    assert(b.playerCores.has(16) && b.playerCores.has(17), "第二次移动应执行");
+    assert(b.subphase !== "move", "次数用尽应结束主动");
+    api.app.moveSel = null;
+    api.app.moveTargets = [];
+    const blk = bare({ playerCells: [[6, 7]], enemyCells: [[11]], moveCfg: { mode: "directed", uses: 1 } });
+    beginActive(blk, "move");
+    moveClick(blk, 6, api);
+    const down = api.app.moveTargets.filter((t) => t.cells.indexOf(11) >= 0);
+    assert(down.length === 0, "被敌方核心占据的方向应不可选");
+    const rnd = bare({ playerCells: [[6, 7]], enemy: [20], moveCfg: { mode: "random", uses: 1 } });
+    beginActive(rnd, "move");
+    const rres = moveClick(rnd, 6, api);
+    assert(rres.ok && !rres.selOnly, "随机模式点击即移动");
+    assert(rnd.subphase !== "move", "次数用尽应结束主动");
+    assert(rnd.playerCores.size === 2, "随机移动后仍是 2 格");
+    const hm = bare({ playerCells: [[6, 7]], enemy: [20] });
+    const before = playerHeat(hm);
+    assert(!before.has(6) && !before.has(7), "己方核心格不在热图里");
+    hm.playerCores.delete(6);
+    hm.playerCores.delete(7);
+    hm.playerCores.add(8);
+    hm.playerCores.add(9);
+    const after = playerHeat(hm);
+    assert(after.has(6) && after.has(7), "移动后原位置回到候选");
+  });
+  check("胜负在一发后立即判定", () => {
+    const b = bare({ player: [24], enemyCells: [[0, 1]], attack: ["S1#0", "S2#0"] });
+    beginActive(b, "attack");
+    fireShot(b, 0, "h");
+    assert(b.phase === "end" && b.winner === "player", "打掉最后核心后应立刻胜利");
+    assert(b.shotsDone === 1, "不应继续打后面的弹");
+    const loss = bare({ player: [4], enemy: [8], rows: 3, cols: 3 });
+    loss.enemyPlan = [{ type: "attack", cells: [4] }];
+    loss.phase = "intent";
+    loss.enemyCursor = 0;
+    loss.enemyShotCursor = 0;
+    stepEnemy(loss);
+    assert(loss.phase === "end" && loss.winner === "enemy", "己方核心被毁应立刻失败");
+  });
+  check("替身符只抹除第一发打在核心上的攻击", () => {
+    const b = bare({ player: [0], enemy: [8], attack: ["H7#0"], rows: 3, cols: 3 });
+    b.enemyPlan = [{ type: "attack", cells: [0, 1] }];
+    b.phase = "intent";
+    b.enemyCursor = 0;
+    b.enemyShotCursor = 0;
+    stepEnemy(b);
+    assert(b.playerCores.has(0) && b.alive[0] && b.talismanUsed, "第一发应被抹除");
+    stepEnemy(b);
+    assert(!b.alive[1], "同一行动的下一格仍应被击碎");
+    b.enemyPlan = [{ type: "attack", cells: [0] }];
+    b.phase = "intent";
+    b.enemyCursor = 0;
+    b.enemyShotCursor = 0;
+    stepEnemy(b);
+    assert(!b.playerCores.has(0), "替身符用过后应正常命中");
+  });
+  check("装配：类型、满槽、换序、重置与属性", () => {
+    const arm = createArmory();
+    assert(movePart(arm, "S1#0", "scan", 0).ok === false, "攻击件不该进探查");
+    assert(movePart(arm, "H7#0", "scan", 0).ok === true, "任意件应能进探查");
+    assert(movePart(arm, "H7#0", "attack", 0).ok === true, "任意件应能改挂到攻击");
+    assert(movePart(arm, "H7#0", "pool", 0).ok === true, "卸下失败");
+    ["S1#0", "S1#1", "S2#0", "S2#1", "H1#0"].forEach((uid, i) => {
+      const res = movePart(arm, uid, "attack", i);
+      assert(res.ok, uid + " " + (res.reason || ""));
+    });
+    assert(movePart(arm, "H2#0", "attack", 5).ok === false, "第 6 件应被拒绝");
+    assert(movePart(arm, "H1#0", "attack", 0).ok === true, "换序失败");
+    assert(arm.attack[0] === "H1#0", "钩子没有换到最左");
+    const built = compile(["S1#0", "S1#1", "S2#0", "S2#1", "S2#0"]);
+    assert(built.shots === 3 && built.shape === 4, "数值或上限不对");
+    const scan = compile(["S3#0", "S3#1", "S4#0", "S4#1"]);
+    assert(scan.cells === 8 && scan.groups === 3, "探查属性不对");
+    assert(hookChain(compile(["S1#0", "H2#0", "H1#0"]).parts) === "破片弹芯 → 链式弹头", "触发链顺序不对");
+    assert(!PART_BY_ID["S5"], "次数零件应已移除");
+    resetCheck(arm);
+  });
+  check("部署：横竖放置、回收与补全", () => {
+    const b = createBattle({
+      rows: 7, cols: 7, psizes: [3, 2, 1], esizes: [1, 1, 1],
+      sameBoard: true, ff: true, scanTtl: 0, hitBonus: true,
+      enemyCfg: defaultEnemyCfg("standard"), moveCfg: { mode: "directed", uses: 1 },
+      seed: 7, attack: compile([]), scan: compile([]),
+    });
+    assert(b.phase === "deploy" && b.deployQueue.join() === "3,2,1", "应进入部署");
+    app.orient = "v";
+    assert(deployClick(b, 42).ok === false, "越界竖放应被拒");
+    app.orient = "h";
+    assert(deployClick(b, 0).ok === true, "横放 3 格");
+    assert(JSON.stringify(b.playerShips[0].cells) === JSON.stringify([0, 1, 2]), "横放位置不对");
+    app.orient = "v";
+    assert(deployClick(b, 14).ok === true, "竖放 2 格");
+    assert(JSON.stringify(b.playerShips[1].cells) === JSON.stringify([14, 21]), "竖放位置不对");
+    assert(deployClick(b, 21).ok === true, "点击已放置核心应回收");
+    assert(b.playerShips.length === 1 && b.deployQueue.indexOf(2) >= 0, "回收后应回到队列");
+    assert(beginCombat(b).ok === false, "未放满不能开战");
+    assert(randomFill(b).ok === true && b.deployQueue.length === 0, "随机补全应放满");
+    assert(beginCombat(b).ok === true, "放满后可开战");
+    app.orient = "h";
+  });
+  check("设置校验", () => {
+    const base = { sameBoard: true, scanTtl: 2, moveCfg: { mode: "directed", uses: 1 }, enemyCfg: { type: "standard", scanBase: 3, attackBase: 1, upgradeEvery: 2, upgradeBy: 1, moveOnHit: false, sinkBonus: true } };
+    assert(validateSettings(Object.assign({}, base, { rows: 7, cols: 7, psizes: [3, 2, 2, 1], esizes: [3, 2, 2, 1] })).length === 0, "默认设置应合法");
+    assert(validateSettings(Object.assign({}, base, { rows: 2, cols: 5, psizes: [1], esizes: [1] })).length > 0, "行数过小");
+    assert(validateSettings(Object.assign({}, base, { rows: 8, cols: 5, psizes: [1], esizes: [1] })).length > 0, "行数过大");
+    assert(validateSettings(Object.assign({}, base, { rows: 3, cols: 3, psizes: [5], esizes: [5] })).length > 0, "核心总格数超过共享棋盘");
+    assert(validateSettings(Object.assign({}, base, { rows: 3, cols: 3, psizes: [9], esizes: [1] })).length > 0, "尺寸超过棋盘边长");
+    assert(validateSettings(Object.assign({}, base, { rows: 4, cols: 4, psizes: [4], esizes: [4], sameBoard: false })).length === 0, "分离棋盘两边各 4 格应合法");
+    assert(validateSettings(Object.assign({}, base, { rows: 3, cols: 3, psizes: [1], esizes: [1], scanTtl: -1 })).length > 0, "TTL 不能为负");
+    assert(validateSettings(Object.assign({}, base, { rows: 3, cols: 3, psizes: [1], esizes: [1], moveCfg: { mode: "directed", uses: 0 } })).length > 0, "移动次数至少 1");
+  });
+  check("链式弹头会提高后续弹的弹形", () => {
+    const b = bare({ player: [24], enemy: [0, 11], attack: ["S1#0", "H1#0"] });
+    beginActive(b, "attack");
+    fireShot(b, 0, "h");
+    assert(b.shapeBonus === 1, "命中后没有升级");
+    fireShot(b, 10, "h");
+    assert(!b.enemyCores.has(11), "升级后的双格没有打到旁边的核心");
+  });
+  check("无约束采样与矛盾约束退回均匀分布", () => {
+    const ids = [];
+    for (let i = 0; i < 10; i++) ids.push(i);
+    const map = computeHeatmap(ids, 3, [], { forceEnum: true, maxEnum: 1 });
+    for (const id of ids) assert(Math.abs(map.get(id) - 0.3) < 0.02, "采样偏离均匀先验");
+    const bad = computeHeatmap([0, 1, 2, 3], 2, [{ cells: [0], count: 5 }]);
+    for (const id of [0, 1, 2, 3]) assert(near(bad.get(id), 0.5), "矛盾约束应退化为均匀");
+  });
+  return out;
+  function resetCheck(arm) {
+    arm.pool = [];
+    arm.attack = ["S1#0"];
+    arm.scan = ["S3#0"];
+    const fresh = createArmory();
+    arm.pool = fresh.pool;
+    arm.attack = [];
+    arm.scan = [];
+    assert(arm.pool.length === catalogUids().length && arm.attack.length === 0, "重置后挂载区应为空");
+  }
+}
+
+const TEST = (typeof location !== "undefined") && new URLSearchParams(location.search).get("test") === "1";
+if (typeof window !== "undefined") window.__cogTest = runSelfTest;
+if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", boot);
+</script>
+</body>
+</html>
